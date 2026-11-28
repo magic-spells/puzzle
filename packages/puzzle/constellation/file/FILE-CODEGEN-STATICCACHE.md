@@ -7,8 +7,8 @@ summary: Detects maximal fully-static subtrees and emits them as per-owner build
 connections:
   - COMPONENT-CODEGEN
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
-verified_at: '2026-11-01T19:28:54.178Z'
-verified_sha: eec9ac3752f9949b92e3d63609700f34a3ae241f
+verified_at: '2026-11-28T20:03:00.640Z'
+verified_sha: 452186a7514abd10e5e041c96f02a605801a3ba0
 ---
 
 # staticcache.go

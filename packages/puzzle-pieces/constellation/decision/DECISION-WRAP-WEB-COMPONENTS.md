@@ -75,8 +75,8 @@ notes:
       present snap attribute other than center/proximity as `start`, so it would turn snapping ON.
       Upstream does NOT warn on an unknown `effect`, so a typo means no effect.
     sha: 0c470749
-verified_at: '2026-11-24T18:13:21.786Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-28T20:03:00.950Z'
+verified_sha: 452186a7514abd10e5e041c96f02a605801a3ba0
 ---
 
 # Wrap @magic-spells web components; port only when wrapping can't work

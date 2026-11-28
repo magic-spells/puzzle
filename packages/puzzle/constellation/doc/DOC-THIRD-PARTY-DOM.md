@@ -1,10 +1,12 @@
 ---
 name: Wrapping third-party DOM libraries — island vs shared subtree
 kind: guide
-status: built
+status: verified
 connections:
   - DECISION-D44-DOM-ISLANDS
   - COMPONENT-VIEW-MANAGER
+verified_at: '2026-11-28T20:03:00.640Z'
+verified_sha: 452186a7514abd10e5e041c96f02a605801a3ba0
 ---
 
 # Wrapping third-party DOM libraries — island vs shared subtree

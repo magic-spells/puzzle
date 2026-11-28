@@ -7,8 +7,8 @@ summary: 'Item-form {#for} lowering: the __l list call, the __L site meta, row s
 connections:
   - COMPONENT-CODEGEN
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
-verified_at: '2026-11-21T18:49:58.010Z'
-verified_sha: 2166a6dbdbd6d290441b38f41a12245f62b12980
+verified_at: '2026-11-28T20:03:00.640Z'
+verified_sha: 452186a7514abd10e5e041c96f02a605801a3ba0
 notes:
   - kind: state
     text: >-
