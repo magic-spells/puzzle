@@ -2505,7 +2505,7 @@ export class Router {
 	 * reused-layout / mid-chain path (where the keyed patch's own unmount() →
 	 * destroyAnimated() drives removal off the SAME memoised playOut()) the element
 	 * is already out of flow when the patch mounts the incoming view into the slot,
-	 * and never gets used as a leavingEls insertion ref.
+	 * and never gets used as an insertion ref (refs come only from newChildren).
 	 *
 	 * #pendingOut holds the leaver for the overlap window (a newer navigation reads
 	 * it and tears the leaver down synchronously via #swap's skipOut path). The

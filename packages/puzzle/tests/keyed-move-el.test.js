@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
-// The keyed move guard reads `newChild.el` with no null check
-// (patchKeyedChildren: `nextPersistentSibling(newChild.el)`, then
+// The keyed move pass reads `newChild.el` with no null check
+// (patchKeyedChildren moves `newChild.el`, then sets
 // `ref = newChild.el`). These tests reorder keyed lists while each row is in a
 // state that could plausibly leave its vnode without a node: a component row
 // still waiting on async data(), one whose mount failed (bare placeholder, or the
@@ -113,7 +113,7 @@ function gatedRow({ skeleton = false } = {}) {
 	return { Row, open: () => gates.splice(0).forEach((resolve) => resolve()) };
 }
 
-describe('keyed move guard: every paired row carries a node', () => {
+describe('keyed move pass: every paired row carries a node', () => {
 	it('component rows still waiting on async data()', async () => {
 		const { Row, open } = gatedRow();
 		const { host, ul, errors } = await setup(rowList(Row), items('a', 'b', 'c'));
