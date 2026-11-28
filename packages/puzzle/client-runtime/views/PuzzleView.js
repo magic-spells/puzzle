@@ -2020,7 +2020,7 @@ export class PuzzleView {
 		// __ref removal setter bails while #destroyed is true, so #vm.clear()'s
 		// teardown removals above leave this.refs pointing at now-detached DOM;
 		// clear them here so a torn-down instance never hands out stale elements.
-		for (const key of Object.keys(this.refs)) this.refs[key] = null;
+		for (const key in this.refs) this.refs[key] = null;
 		// A USER hook must never wedge the teardown cascade — a throw here would
 		// propagate up through the parent's #vm.clear(), router.stop(), and
 		// PuzzleApp.#teardown(), leaving the app half-torn-down. Same
