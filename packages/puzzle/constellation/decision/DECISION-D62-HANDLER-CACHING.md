@@ -12,6 +12,7 @@ connections:
 code_refs:
   - compiler/internal/codegen/codegen.go
   - compiler/internal/codegen/lower.go
+  - compiler/internal/codegen/listblock.go
 verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 ---
 
@@ -24,7 +25,7 @@ A fresh arrow per render defeats `patchComponent`'s prop equality (a child takin
 The compiler decides per site in `lowerer.handler` (`lower.go`), reading the expression tree — the arguments' template-binding refs, data roots and function calls — never source text (a string literal containing `"__d."` still caches).
 
 - **Instance cache** — the bare form `@click={ h }`, or a call whose arguments read only literals, `event` and its chains, arrow params and allowed globals: `((this.__h ??= {})[N] ??= (event) => this.events.h(event))`. `N` is a per-file site counter shared by `render()` and `renderSkeleton()`, so an unchanged file recompiles byte-stable.
-- **Row cache** — inside a lowered item-form `{#for}` (D170), arguments that read only loop bindings cache on the row's live scope: `(s.h0 ??= (event) => this.events.deleteTodo(s.item))`. `s.item` is the row's current item, so one closure survives updates, reorders and same-key replacement. Every captured binding must belong to a lowered loop; a range-loop variable or `<Snippet>` parameter is rebound per iteration, so its closure stays fresh.
+- **Row cache** — inside a lowered item-form `{#for}` (D170), arguments that read only loop bindings cache on the row's live scope: `(s.h0 ??= (event) => this.events.deleteTodo(s.item))`. `s.item` is the row's current item, so one closure survives updates, reorders and same-key replacement. Every captured binding must belong to a lowered loop; a range-loop variable or `<Snippet>` parameter is rebound per iteration, so its closure stays fresh. That check is one function, `rowStable` (`listblock.go`), which returns the row scope to cache on or nil. The static-subtree classifier asks the same `rowStable`, so a cell holding a row-cached handler is cached on the row with it ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]] item 3).
 - **Fresh closure** — arguments that read a data root (`__d`, a per-render snapshot) or call a library function (`__f`); caching would freeze them. Those roots join the loop site's dirty mask. A handler-valued conditional (`c ? h1 : h2`) is never cached.
 - `this.__h` is a reserved instance field beside `__d`/`__f`. The `:once` spent flag lives on the element's listener record, not the function.
 
@@ -33,6 +34,7 @@ The compiler decides per site in `lowerer.handler` (`lower.go`), reading the exp
 - **Prop equality treats functions as equal / compares source** — a closure over changing data must count as a changed prop; any such hack silently reintroduces stale handlers.
 - **Module-level hoisting** — handlers need instance `this`.
 - **Leave loop captures fresh** — measured: every row re-ran `data()` for one changed record, and listeners churned on every render.
+- **A separate stability test in the static-subtree classifier** — one that accepts only instance-cached handlers leaves a cell holding a row-cached handler rebuilt and diffed on every render, although every part of it is stable for the row. Two rules for one question drift apart; the classifier asks `rowStable`.
 
 ## Gotchas
 

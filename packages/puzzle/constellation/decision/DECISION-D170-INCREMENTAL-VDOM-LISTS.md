@@ -71,7 +71,11 @@ templates rebuild thousands of vnodes for zero DOM writes.
    children and walks through `<Portal>` children.
 3. **Static subtrees are built once** per instance (`this.__c[n]`) or per row
    (`s.c[n]`): a maximal fully-static subtree of ≥3 vnodes, or a fully static
-   `island` element's children at any size. A **dynamic** island seed is never
+   `island` element's children at any size. A handler the emitter caches, on
+   the instance ([[DECISION-D62-HANDLER-CACHING]]) or on the row (item 5),
+   counts as static, so a cell holding a row-cached handler
+   (`<td><a @click={ remove(row.id) }>…</a></td>`) is cached on the row with
+   it. A **dynamic** island seed is never
    cached — [[DECISION-D44-DOM-ISLANDS]] re-seeds on key-reset and hide/show
    remount, and a cache would replay the first render's values. Never cached:
    inside a snippet body, inside a non-lowered loop body, a subtree holding
@@ -89,8 +93,11 @@ templates rebuild thousands of vnodes for zero DOM writes.
    the current item at fire time (`remove(todo.id)` →
    `this.events.remove(s.item?.id)`). A handler reading a data root (`__d`) or
    calling a library function (`__f`) gets a fresh closure per render, and its
-   roots join the mask. Handler arguments add no other row facts:
-   `listRows` reassigns `s.item`/`s.i` every pass.
+   roots join the mask, so its cell stays dynamic. Handler arguments add no
+   other row facts: `listRows` reassigns `s.item`/`s.i` every pass. One rule
+   decides "stable for the row" (`rowStable` in `codegen/listblock.go`), asked
+   by both the handler emitter and the static-subtree classifier, so the two
+   cannot disagree about a cell.
 6. **One flush, one `data()` run** for a child that both receives a record
    prop and queries it, in either delivery order. A refresh reads
    `Store._notifySeq` and the prop revisions before `data()` runs, and

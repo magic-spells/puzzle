@@ -29,8 +29,10 @@ Store flushes, view renders and `app.idle()` checks batch onto `requestAnimation
 
 - **A `visibilitychange` listener that flushes on hide** — per-store listener lifecycle, and it misses work that starts while hidden (the schedule-time branch is needed anyway).
 - **Always `setTimeout`, drop rAF** — loses frame-aligned batching on the visible path.
+- **Flush at the end of the current task (a microtask), as Vue and Svelte do** — work would start in the click's task instead of the next frame, and the frame and timer code would go. But the frame is the one point after everything a task and its promises wrote and still before paint. On a microtask, writes on either side of an `await` render separately; a render lands between two handlers of one bubbling event; N tasks in one frame cost N flushes, `data()` runs, renders and whole-store storage writes; and a self-sustaining update loop freezes the tab in production instead of running once per frame. The frame wait is shorter than a frame and costs nothing when the update fits in the frame that follows.
 
 ## Gotchas
 
 - Hidden-tab delivery is delayed by browser timer throttling (≥1s, ~1/min after 5 min), never dropped.
 - rAF-driven work outside the scheduler (animation flights) still freezes in hidden tabs, so browser checks run in a background tab can't be trusted for timing.
+- A `setState()` made inside a `requestAnimationFrame` callback (a drag or scroll handler) renders on the following frame, since that frame's callbacks are already running; code that must paint in the same frame calls `refresh()`.

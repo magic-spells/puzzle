@@ -220,11 +220,25 @@ one is *not* a compile error; it silently builds a different product.
 
 ## 0.10.1
 
-Production sizes: hello-world **23.7 KB gzip** (23.9 in 0.10.0), todos
-**27.6 KB gzip** (27.8).
+Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos
+**27.7 KB gzip** (27.8).
 
 ### Changed
 
+- **A keyed reorder moves only the rows that changed position.** A keyed
+  `{#for}` keeps the longest run of rows that are still in their old order and
+  re-inserts only the others, so a swap of two distant rows re-inserts 2 rows
+  and a row lifted any distance re-inserts 1, where every row in between used
+  to be re-inserted. A one-place move, a drop and a full reverse re-insert the
+  same row as before. On a lift of more than one place, a distant swap or a
+  shuffle, the row that moved is now the one re-inserted: it loses focus, its
+  running CSS transitions stop and its keyframe animations restart, so a "move
+  to top" button inside the row loses its own focus. Every other row now keeps
+  its focus, transitions and scroll position, which it used to lose. Rows that
+  outside code reordered in the DOM without updating app state are no longer
+  put back on the next render, and a node injected among keyed rows stays
+  where it is instead of moving to the front; code that rearranges a view's
+  DOM needs `island`.
 - **Each model schema is normalized once.** A model's fields, relationships,
   primary key and `date()` fields are worked out the first time they are asked
   for and shared after that, so default-keyed lists and record
@@ -238,9 +252,21 @@ Production sizes: hello-world **23.7 KB gzip** (23.9 in 0.10.0), todos
   one node emits that node instead of a one-item list, and a lone list-valued
   child is the children list itself. Across 341 templates the compiled output
   is about half a percent smaller (−0.52% min+gzip).
+- **A row cell that holds a row-cached handler is cached with the row.** In a
+  `{#for}` row, a cell such as
+  `<td><a @click={ remove(row.id) }>…</a></td>`, whose handler reads only
+  loop variables, is now built once for the row and skipped on later renders,
+  as a cell with a view-level handler already was. A handler that also reads
+  render data keeps its cell dynamic. In a row with an unkeyed inner loop
+  (which warns in development), the cell beside that loop is now kept when the
+  inner list grows, where it used to be recreated.
 - **Internal simplifications** in the router (one record for the navigation in
   flight), views and the view manager, with no behavior change beyond the
   fixes below.
+- **Fewer allocations when a record validates, a component mounts and a view
+  is destroyed.** Field errors collect into one array, a component's enter
+  animation no longer feeds an unread `.then`, and `destroy()` clears refs
+  without first copying their keys.
 - **Testing: a hand-built `ctx.formatters` needs `get(name)`.** Compiled render
   code now calls the registry's `get(name)` instead of reading `getAll()`. The
   `/testing` context builds a real registry, so tests that use it are
@@ -255,6 +281,15 @@ Production sizes: hello-world **23.7 KB gzip** (23.9 in 0.10.0), todos
 - **`router.stop()` clears the navigation in flight.** Under locale prefix
   routing, a locale switch after `stop()` interrupted a navigation reloads the
   page in the address bar, not the stopped navigation's destination.
+- **A moved or replaced keyed row carries its live DOM.** When a row's root is
+  a component that later swaps its own root element (a nested view that
+  finishes async data, leaves its skeleton or shows an error view), the row
+  kept pointing at the old, detached node: a later reorder could put that node
+  back in the list or leave the live one behind, and a prepend or a same-order
+  render could throw and empty the list. A row showing the app's `errorView`
+  also ended its range before its recovery marker, so a move left the marker
+  at the old position. A row now moves, recovers and is replaced as its whole
+  live range, error view and marker included.
 
 ## 0.10.0 — 2026-11-20
 

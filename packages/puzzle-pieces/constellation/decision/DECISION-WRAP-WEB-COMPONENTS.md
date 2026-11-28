@@ -13,14 +13,15 @@ notes:
       Sibling nodes: a component may set attributes and inline styles on itself or its slotted
       children, and may create ONE node the template can pre-author (dialog-panel's
       <dialog-backdrop>). A component that inserts, moves or removes nodes among template-rendered
-      siblings is unsafe under a KEYED child list: patchKeyedChildren's move guard
-      (nextPersistentSibling) skips only leaving elements, not foreign nodes, so it re-inserts on
-      every patch. Unkeyed fixed lists survive, which is why ScrollStack works. (2) Attribute
-      drivability: many components observe few or no attributes, so the wrapper drives them from
-      mounted()/afterUpdate() (show()/hide()/setActiveTab()). That is fine for a few methods, and
-      more glue than the port when the whole API is imperative. A wrapper can only expose callbacks
-      the component actually emits. (3) Published upstream: piece.json dependencies resolve from
-      npm, so an unpublished component cannot be wrapped.
+      siblings is unsafe under a KEYED child list: keyed moves are decided from the rows' old order
+      and never re-read the DOM (framework COMPONENT-VIEW-MANAGER), so rows the component reordered
+      are not put back, a row it removed breaks the next insertion, and new rows land after any node
+      it injected at the end. Unkeyed fixed lists survive, which is why ScrollStack works. (2)
+      Attribute drivability: many components observe few or no attributes, so the wrapper drives
+      them from mounted()/afterUpdate() (show()/hide()/setActiveTab()). That is fine for a few
+      methods, and more glue than the port when the whole API is imperative. A wrapper can only
+      expose callbacks the component actually emits. (3) Published upstream: piece.json dependencies
+      resolve from npm, so an unpublished component cannot be wrapped.
   - kind: state
     text: >-
       BottomSheet: the bottom-sheet ESM bundle does not import its dialog-panel peer (sheet's does),

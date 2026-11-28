@@ -52,19 +52,44 @@ the views can read it without importing each other.
   children shape (string `{#svg}` seed vs array), same `isText`. Anything else is
   a replacement. `isText` is `tag === 'text' && 'value' in attrs`, because an
   authored SVG `<text>` compiles to the same tag.
-- **Leaving nodes** (mid out-animation, in `leavingEls`) stay in the DOM; the move
-  guard uses `nextPersistentSibling`, so a fade-out never reorders survivors.
+- **Moves are decided from old positions, never DOM neighbours** (`inPlace`).
+  The kept children on the longest run still in their old order stay; only the
+  rest are re-inserted. When nothing moved (the common render) one forward scan
+  returns `null`; otherwise a longest increasing subsequence of old positions,
+  by binary search. The scan runs right to left, so a tie keeps the child later
+  in the OLD order: a one-place move, a drop and a full reverse re-insert the
+  same row a neighbour check would, while a multi-place lift, a distant swap or
+  a shuffle re-inserts the row that moved (it loses focus and running CSS
+  transitions; every other row keeps them). A swap costs two moves, a lift any
+  distance one.
+- **Invariant the move rule relies on: kept children's DOM order equals their
+  old vnode order.** Nothing re-reads the DOM to repair it, so a mid-leave node
+  never causes a move, an injected foreign sibling is left in place, and rows
+  outside code reordered stay reordered ([[DOC-THIRD-PARTY-DOM]]). It also means
+  a vnode's range must be its LIVE range: `ViewManager.element` follows a
+  component root to the instance's live element (a nested component can swap
+  its root after the row's vnode was cached), and `PuzzleView.elementEnd` ends a
+  failed position at its recovery marker, which mounts after the error view. A
+  stale start or a short end makes a move or a replacement splice the wrong
+  nodes: a detached root back into the list, a marker left at the old spot, or
+  a throwing `insertBefore` that empties the list. Rejected: the per-row
+  neighbour guard (re-insert any kept row whose next sibling was not the next
+  new row); it re-inserted every row between a swap's ends, pushed foreign
+  siblings to the front, and needed a registry of mid-leave elements to skip so
+  a fade-out did not reorder the survivors.
 - **The replace arm unmounts before it mounts.** A cached row or `__c[n]` subtree
   is the SAME object in both trees, so mounting first would let the outgoing
   unmount destroy the new child. The insertion ref is the first old-range node
   still in the parent afterward, else the sibling captured after the range.
   Reused vnodes also go through `keepOutgoing`/`outgoingOf`: when the new tree
   overwrites a shared vnode's links first, the old side reads a snapshot.
-- **Invariant: `newChild.el` is never null at the keyed move guard.** `mount()`
-  creates a node for every non-component kind, `unmount()` never clears `el`, a
-  component vnode takes `child.element` (its anchor comment exists before the first
-  await), and a destroyed instance is routed to a recovery arm before
-  `patchComponent`. `tests/keyed-move-el.test.js` pins this.
+- **Invariant: `newChild.el` is never null in the keyed pass.** It is both the
+  start of the range a move re-inserts and the next child's insertion ref.
+  `mount()` creates a node for every non-component kind, `unmount()` never
+  clears `el`, a component vnode takes `child.element` (its anchor comment
+  exists before the first await), and a destroyed instance is routed to a
+  recovery arm before `patchComponent`. `tests/keyed-move-el.test.js` pins this
+  and the live-range cases above.
 - Controlled `value`/`checked` re-sync from the new value on every patch,
   including browser-drifted values: `patchAttrs` writes an input's or textarea's
   against the live DOM, and `syncControl` (which checks `isControlTag(vnode.tag)`

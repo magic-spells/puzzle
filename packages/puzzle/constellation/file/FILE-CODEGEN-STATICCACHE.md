@@ -18,9 +18,11 @@ fully-static subtree of three or more vnodes is emitted as
 `(this.__c[n] ??= …)` (or `s.c[n]` inside a row) and returned by reference, so the
 patcher's identity short-circuit skips it.
 
-- **Static** = static attributes (including `ref`, `key`, `island`, `flip`), D62
-  cacheable handlers, literal text, static element children. A controlled form
-  value, component, marker, snippet, portal or control flow makes it dynamic.
+- **Static** = static attributes (including `ref`, `key`, `island`, `flip`),
+  handlers the emitter caches (D62: on the instance, or on the row when
+  `rowStable` returns a row scope — the same call the emitter makes), literal
+  text, static element children. A controlled form value, component, marker,
+  snippet, portal or control flow makes it dynamic.
 - A static `island`'s children are cached at any size; a dynamic island seed is
   never cached, because the cache is per instance while an island re-seeds on
   remount (D44) — a cached seed would show the first render's values forever.

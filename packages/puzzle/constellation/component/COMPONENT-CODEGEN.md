@@ -221,7 +221,9 @@ which a site degrades to `volatile`.
 ## Static subtrees and handler caching (`staticcache.go`)
 
 Maximal static subtrees of ≥3 vnodes emit `(this.__c[n] ??= new ViewNode(…))` (or `s.c[n]` in
-a row). A STATIC `island` children array is cached at any size
+a row). An `@event` counts as static when the handler emitter caches it, on the instance or on
+the row, so a cell holding a row-cached handler is cached with its row. A STATIC `island`
+children array is cached at any size
 ([[DECISION-D44-DOM-ISLANDS]] never patches it); a dynamic seed is not, since D44 re-seeds on
 remount. Excluded: nested subtrees of a cached one, snippet bodies, `mapDepth` bodies, subtrees
 holding controlled `value`/`checked`, and the render root. The `??=` prefix counts toward
@@ -229,9 +231,12 @@ holding controlled `value`/`checked`, and the render root. The `??=` prefix coun
 
 Handler caching ([[DECISION-D62-HANDLER-CACHING]]): arguments are lowered into a scratch fact
 set (binding reads, data roots, library calls); `cacheable` = none → `this.__h`;
-`rowCacheable` = binding reads of the lowered loop only → `(s.h<n> ??= …)`, reading the row's
-current item at fire time. Range-var or snippet-param captures stay fresh; a handler-valued
-conditional is never cached. Modifiers stay in the attribute name for the ViewManager.
+`rowCacheable` = binding reads only, and `rowStable(ev, scope)` (`listblock.go`) returns the row
+scope to cache on when every one belongs to a lowered loop → `(s.h<n> ??= …)`, reading the row's
+current item at fire time. The emitter (`attrKV`) and the static-subtree classifier
+(`staticElementAttrs`) both ask `rowStable`, so the two cannot disagree about a cell. Range-var
+or snippet-param captures stay fresh; a handler-valued conditional is never cached. Modifiers
+stay in the attribute name for the ViewManager.
 
 ## Two-way binding, conditional arity, inline SVG, scoped CSS
 
