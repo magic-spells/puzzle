@@ -120,6 +120,40 @@ describe('keyed identity — type-preserving (tag, key) pairs', () => {
 	});
 });
 
+describe('keyed moves — only rows off the longest in-order run move', () => {
+	const keys = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+	/** Render `next` over `keys` and list the rows already in the list it re-inserts. */
+	function moves(next) {
+		const { vm, container } = mount(list(keys));
+		const ul = container.querySelector('ul');
+		const insert = ul.insertBefore;
+		const moved = [];
+		ul.insertBefore = function (node, ref) {
+			if (node.parentNode === this) moved.push(node.textContent);
+			return insert.call(this, node, ref);
+		};
+		vm.render(list(next));
+		expect([...ul.children].map((li) => li.textContent)).toEqual(next.map(stamp));
+		return moved;
+	}
+
+	it('an adjacent swap re-inserts the row that moves down', () => {
+		expect(moves([0, 1, 2, 4, 3, 5, 6, 7, 8, 9])).toEqual([stamp(3)]);
+	});
+
+	it('a swap of two distant rows moves those two, not the rows between them', () => {
+		expect(moves([0, 8, 2, 3, 4, 5, 6, 7, 1, 9])).toHaveLength(2);
+	});
+
+	it('lifting a row to the top moves that one row', () => {
+		expect(moves([5, 0, 1, 2, 3, 4, 6, 7, 8, 9])).toHaveLength(1);
+	});
+
+	it('removals and inserts that keep the order move nothing', () => {
+		expect(moves([0, 2, 10, 3, 4, 5, 6, 7, 9, 11])).toHaveLength(0);
+	});
+});
+
 describe('first-mount failure recovery', () => {
 	it('a child whose first mount throws is replaced by a fresh working instance next render', async () => {
 		const err = vi.spyOn(console, 'error').mockImplementation(() => {});

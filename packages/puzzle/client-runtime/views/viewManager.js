@@ -1255,7 +1255,7 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 	// re-reads `newVnode.el = child.element` on every parent render because a
 	// child can REPLACE its root between renders (a component-mode skeleton whose
 	// real template root has a different tag is the common one), and
-	// patchKeyedChildren uses `newChild.el` both for its move guard and as the
+	// patchKeyedChildren uses `newChild.el` both as the node it moves and as the
 	// next insertion ref. Skipping the refresh leaves a cached row pointing at a
 	// detached node, which the next reorder then splices back into the list.
 	//
@@ -1675,18 +1675,6 @@ function propsEqual(a, b, child) {
 	return true;
 }
 
-/**
- * DOM elements currently lingering mid-leave-animation. They stay in the DOM
- * (in normal flow, in place) until destroyAnimated() removes them, but they are
- * no longer part of any vnode tree — the keyed move-guard must skip them when
- * comparing sibling positions (see nextPersistentSibling), or every survivor
- * ABOVE a leaver reads the leaver as its nextSibling, fails the guard, and gets
- * re-inserted BELOW it — cumulatively bubbling the fading element to the top of
- * the list. Entries are removed when the leave completes; WeakSet so an entry
- * can never outlive its element either way.
- */
-const leavingEls = new WeakSet();
-
 // A selection swap also destroys descendants whose rendered root is another
 // component. Carry synchronous teardown through their own ViewManager.clear().
 let immediateUnmount = false;
@@ -1759,15 +1747,15 @@ function unmount(vnode, immediate = false) {
 		// LEAVE animation (constellation/doc/DOC-SPEC.md §12): when the leaving
 		// instance declares `animations.out`, defer DOM removal + destroy() until
 		// the out-animation finishes (destroyAnimated). The element stays in place
-		// meanwhile — siblings patch AROUND it: it is registered in leavingEls so
-		// the keyed move-guard ignores it, and it is never used as an insertBefore
-		// reference (refs come only from newChildren). Best-effort edges: during a
-		// GENUINE reorder concurrent with a leave, survivors order correctly but
-		// the leaver's resting spot among them is unspecified; a newly mounted
-		// sibling inserts relative to survivors and may land before or after a
-		// leaver. Pure removals keep the leaver exactly in place. Declaring NEITHER
-		// an out-animation nor a hide hook keeps the original synchronous, instant
-		// destroy() — zero behaviour change (the whole existing suite is the
+		// meanwhile — siblings patch AROUND it: keyed moves are decided from old
+		// positions, never DOM neighbours (inPlace), and it is never used as an
+		// insertBefore reference (refs come only from newChildren). Best-effort
+		// edges: during a GENUINE reorder concurrent with a leave, survivors order
+		// correctly but the leaver's resting spot among them is unspecified; a newly
+		// mounted sibling inserts relative to survivors and may land before or after
+		// a leaver. Pure removals keep the leaver exactly in place. Declaring
+		// NEITHER an out-animation nor a hide hook keeps the original synchronous,
+		// instant destroy() — zero behaviour change (the whole existing suite is the
 		// regression net). Declaring a hide hook WITHOUT an animation still routes
 		// through destroyAnimated(), because viewWillHide()/viewDidHide() are
 		// lifecycle, not animation callbacks (D28): they fire in order with
@@ -1783,13 +1771,7 @@ function unmount(vnode, immediate = false) {
 		// rule for the router's leave paths, which never come through here.
 		if (!((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) && immediateUnmount) &&
 			child.__isMounted && (child.animations?.out || child.__hasHideHooks)) {
-			const leavingEl = child.element;
-			if (leavingEl && leavingEl.nodeType === 1 /* ELEMENT_NODE */) {
-				leavingEls.add(leavingEl);
-				child.destroyAnimated().finally(() => leavingEls.delete(leavingEl));
-			} else {
-				child.destroyAnimated();
-			}
+			child.destroyAnimated();
 		} else {
 			child.destroy();
 		}
@@ -2237,17 +2219,16 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	}
 
 	// Second pass: patch/mount and move into position, back to front so the
-	// insertBefore reference (the next new child's el) is always final. The
-	// move-guard compares against the next PERSISTENT sibling — elements
-	// lingering mid-leave-animation don't count, so a pure removal leaves every
-	// survivor (and the fading element) exactly where it was.
+	// insertBefore reference (the next new child's el) is always final. Only a
+	// kept child off the longest run still in old order moves (see inPlace).
+	const stay = inPlace(pairs, oldChildren);
 	let ref = tail;
 	for (let i = pairs.length - 1; i >= 0; i--) {
 		const [oldChild, newChild] = pairs[i];
 		if (oldChild) {
 			patch(oldChild, newChild, el, ctx, owner);
-			const end = lastNode(newChild);
-			if (nextPersistentSibling(end) !== ref) {
+			if (stay && !stay.has(i)) {
+				const end = lastNode(newChild);
 				if (((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) ||
 					(typeof __PUZZLE_HAS_RAW_HTML__ === 'undefined' || __PUZZLE_HAS_RAW_HTML__)) &&
 					end !== newChild.el) {
@@ -2271,15 +2252,44 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 }
 
 /**
- * The next sibling that is not a leaving (mid-out-animation) element.
+ * The pairs a keyed pass leaves where they are: null when every kept child is
+ * still in old order (the common render, one forward scan), else the longest
+ * run already in old order (LIS by binary search). Moves are decided from old
+ * positions, never DOM neighbours, so a leaving element or a foreign sibling
+ * cannot cause one — and a swap costs two moves, a row lifted k places one.
+ * Scanned right to left, so a tie keeps the row later in the old order (the
+ * earlier one in the new order): a row moved one place re-inserts the same
+ * row the old neighbour check did.
  *
- * @param {Node} node
- * @returns {ChildNode | null}
+ * @param {[ViewNode | null, ViewNode][]} pairs
+ * @param {ViewNode[]} oldChildren
+ * @returns {Set<number> | null}
  */
-function nextPersistentSibling(node) {
-	let n = node.nextSibling;
-	while (n && leavingEls.has(n)) n = n.nextSibling;
-	return n;
+function inPlace(pairs, oldChildren) {
+	let p = 0;
+	for (const [old] of pairs) if (old && (p = oldChildren.indexOf(old, p)) < 0) break;
+	if (p >= 0) return null;
+	const at = new Map(oldChildren.map((c, i) => [c, i]));
+	const pos = pairs.map(([old]) => (old ? at.get(old) : -1));
+	/** @type {number[]} */
+	const tails = [];
+	/** @type {number[]} */
+	const prev = [];
+	for (let i = pos.length - 1; i >= 0; i--) {
+		const x = pos[i];
+		if (x < 0) continue;
+		let lo = 0, hi = tails.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			if (pos[tails[mid]] > x) lo = mid + 1;
+			else hi = mid;
+		}
+		prev[i] = tails[lo - 1];
+		tails[lo] = i;
+	}
+	const stay = new Set();
+	for (let i = tails.at(-1); i !== undefined; i = prev[i]) stay.add(i);
+	return stay;
 }
 
 // ---- attributes / properties / listeners --------------------------------------

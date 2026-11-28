@@ -203,7 +203,7 @@ describe('a cached component vnode across an unmount', () => {
 		// to a node the parent's cached vnode has never seen. patchComponent re-reads
 		// `child.element` on every parent render for exactly this reason; the
 		// identity short-circuit has to do the same, because patchKeyedChildren uses
-		// `newChild.el` as its move guard AND as the next insertion ref — a stale one
+		// `newChild.el` as the node it moves AND as the next insertion ref — a stale one
 		// splices the detached skeleton node back into the list.
 		class Row extends PuzzleView {
 			async data() {
