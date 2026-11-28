@@ -501,7 +501,7 @@ export class ViewManager {
 
 	/** The DOM node currently occupying this subtree's position (or null). */
 	get element() {
-		return /** @type {Element | Comment | null} */ (this.currentTree?.el ?? this.anchor ?? null);
+		return /** @type {Element | Comment | null} */ (this.currentTree?.component?.element ?? this.currentTree?.el ?? this.anchor ?? null);
 	}
 
 	/** The last DOM node occupying this subtree's position (or null). */

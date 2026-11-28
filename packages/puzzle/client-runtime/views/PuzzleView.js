@@ -1292,11 +1292,14 @@ export class PuzzleView {
 		);
 	}
 
-	/** @returns {Node | null} The end of this component's DOM range. */
+	/**
+	 * @returns {Node | null} The end of this component's DOM range. A failed
+	 * position ends at its recovery marker; the error view mounts before it.
+	 */
 	get elementEnd() {
 		return (
-			this.#errorView?.elementEnd ??
 			(this.__failedPlaceholder?.parentNode ? this.__failedPlaceholder : null) ??
+			this.#errorView?.elementEnd ??
 			this.#vm?.elementEnd ??
 			null
 		);
