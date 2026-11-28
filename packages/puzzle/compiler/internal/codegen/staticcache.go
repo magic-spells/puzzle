@@ -19,7 +19,8 @@ import (
 //
 // Static means: only static attributes (the framework-owned `ref`, `key`,
 // `island` and `flip` included — they are per-instance stable) plus `@event`
-// values the D62 rule already caches; literal text; static element children.
+// values the handler emitter caches, on the instance (D62) or on the row
+// (rowStable); literal text; static element children.
 // Anything that can differ between renders makes the subtree dynamic:
 // interpolation, a dynamic or mixed attribute, a non-cacheable handler, a
 // component, a composition marker, a snippet, a portal, or control flow. A
@@ -203,7 +204,7 @@ func (c *compiler) staticElementAttrs(el *parser.Element, scope scopeMap) bool {
 			// per-instance stable, so they survive caching (D170, static subtree caches).
 		case *parser.EventAttr:
 			ev, err := c.compileEvent(at, scope, nil)
-			if err != nil || !ev.cacheable {
+			if err != nil || !ev.cacheable && c.rowStable(ev, scope) == nil {
 				return false
 			}
 		default:

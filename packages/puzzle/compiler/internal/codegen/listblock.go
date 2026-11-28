@@ -242,17 +242,24 @@ func (c *compiler) rowScope() *loopSite {
 	return c.loops[len(c.loops)-1]
 }
 
-// rowStableRefs reports whether every binding a handler's arguments captured
-// belongs to a lowered loop. A range-loop variable or a snippet parameter is
-// re-bound per iteration/expansion, so a closure over it must stay fresh even
-// when a row scope is available to cache it on.
-func (c *compiler) rowStableRefs(refs []string, scope scopeMap) bool {
-	for _, name := range refs {
+// rowStable returns the row scope a handler is cached on, or nil when it must
+// stay a fresh closure. A handler is the same function for the life of the
+// innermost row when every binding its arguments captured belongs to a lowered
+// loop: it reads them off the live row scopes when it fires. A range-loop
+// variable or a snippet parameter is re-bound per iteration/expansion, so a
+// closure over one stays fresh even when a row scope is available. The handler
+// emitter and the static-subtree classifier both ask here, so a cell holding
+// such a handler is cached with it (D170).
+func (c *compiler) rowStable(ev eventValue, scope scopeMap) *loopSite {
+	if !ev.rowCacheable {
+		return nil
+	}
+	for _, name := range ev.refs {
 		if siteOwning(c.loops, scope, name) == nil {
-			return false
+			return nil
 		}
 	}
-	return true
+	return c.rowScope()
 }
 
 // emitListCall emits the lowered item-form loop. The call replaces the `.map(…)`
