@@ -983,8 +983,8 @@ type eventValue struct {
 	// rowCacheable marks a handler that captures template bindings and nothing
 	// else: not `__h`-cacheable (its capture differs per row), but stable for
 	// the LIFE of a row, so a persistent list block caches it on the row scope
-	// (`s.h0 ??= …`, D170 stable loop handlers). The emitter still checks that
-	// every captured binding belongs to a lowered loop before using it.
+	// (`s.h0 ??= …`, D170 stable loop handlers). rowStable checks that every
+	// captured binding belongs to a lowered loop before it is cached there.
 	rowCacheable bool
 	// refs are the template bindings the handler ARGUMENTS read (the DOM event
 	// and arrow parameters are not bindings).

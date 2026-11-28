@@ -125,6 +125,32 @@ func TestStaticCacheInsideRowUsesRowScope(t *testing.T) {
 	}
 }
 
+// A handler the emitter caches on the row (`s.h<n>`) is the same function for
+// the life of the row, so the cell holding it is static for the row too: one
+// rule, asked by both. A handler that reads render data stays a fresh closure
+// and keeps its cell dynamic.
+func TestStaticCacheRowStableHandler(t *testing.T) {
+	row := func(handler string) string {
+		return compileSrc(t, cacheSrc(
+			"  {#for todo in todos}\n"+
+				"    <tr>\n"+
+				"      <td>{ todo.text }</td>\n"+
+				"      <td class=\"x\"><a @click={ "+handler+" }><span class=\"icon\"></span></a></td>\n"+
+				"    </tr>\n"+
+				"  {/for}",
+		))
+	}
+	got := row("remove(todo.id)")
+	want := "(s.c[0] ??= new ViewNode('td', { class: 'x' }, [\n" +
+		"        new ViewNode('a', { '@click': (s.h0 ??= (event) => this.events.remove(s.item?.id)) }, ["
+	if !strings.Contains(got, want) {
+		t.Errorf("a cell holding a row-cached handler must cache on the row scope:\n%s", got)
+	}
+	if got := row("remove(todo.id, filter)"); strings.Contains(got, ".c[") {
+		t.Errorf("a handler reading render data must keep its cell dynamic:\n%s", got)
+	}
+}
+
 // A STATIC island seed is cached as a unit at any size — the size threshold does
 // not apply, because a seed that is rebuilt and thrown away is pure waste however
 // small it is — even when the element itself is dynamic (D44 + D170).

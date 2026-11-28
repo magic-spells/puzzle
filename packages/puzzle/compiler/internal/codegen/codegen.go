@@ -1651,7 +1651,7 @@ func (c *compiler) attrKV(tag string, a parser.Attr, scope scopeMap, isComponent
 		if cacheable {
 			val = fmt.Sprintf("((this.__h ??= {})[%d] ??= %s)", c.handlerSites, val)
 			c.handlerSites++
-		} else if ev.rowCacheable && c.rowStableRefs(ev.refs, scope) {
+		} else if site := c.rowStable(ev, scope); site != nil {
 			// A handler capturing ONLY loop locals is identity-stable for the
 			// life of the row once the locals are read off the row scope at fire
 			// time, so it caches there instead of being rebuilt per render
@@ -1659,10 +1659,8 @@ func (c *compiler) attrKV(tag string, a parser.Attr, scope scopeMap, isComponent
 			// independent counter from `__h`. Component callback props ride the
 			// same path — that is what stops a row's child re-running data() on
 			// every parent render.
-			if site := c.rowScope(); site != nil {
-				val = fmt.Sprintf("(%s.h%d ??= %s)", site.scope, site.handlerSites, val)
-				site.handlerSites++
-			}
+			val = fmt.Sprintf("(%s.h%d ??= %s)", site.scope, site.handlerSites, val)
+			site.handlerSites++
 		}
 		// DOM listener → '@name' key; component callback prop → bare `name`
 		// (D16, constellation/doc/DOC-EVENTS.md, "Component events: callbacks down, calls up").
