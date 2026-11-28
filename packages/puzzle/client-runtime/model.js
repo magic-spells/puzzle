@@ -194,8 +194,8 @@ export class PuzzleValidationError extends Error {
 }
 
 /**
- * Validate a single field's value against its normalized descriptor, returning
- * the field's errors in declared-rule order (constellation/doc/DOC-SPEC.md §20).
+ * Validate a single field's value against its normalized descriptor, appending
+ * the field's errors to `errors` in declared-rule order (constellation/doc/DOC-SPEC.md §20).
  *
  * `required` runs first and short-circuits the field's remaining rules on
  * failure; a NON-required field whose value is undefined/null skips its
@@ -203,14 +203,12 @@ export class PuzzleValidationError extends Error {
  * what they are given, and an incomparable/NaN-ish comparison is a pass (never
  * a throw). A custom validate(fn) that THROWS is left to propagate (a broken
  * validator is a programming error, not a validation failure).
+ * @param {ValidationIssue[]} errors
  * @param {string} field
  * @param {FieldDef} def
  * @param {any} value
- * @returns {ValidationIssue[]}
  */
-function fieldErrors(field, def, value) {
-	/** @type {ValidationIssue[]} */
-	const errors = [];
+function fieldErrors(errors, field, def, value) {
 	const missing = value === undefined || value === null || value === '';
 
 	// required first — short-circuits this field's remaining rules on failure.
@@ -233,18 +231,17 @@ function fieldErrors(field, def, value) {
 			rule: 'required',
 			message: def.requiredMessage || `"${field}" is required`,
 		});
-		return errors;
+		return;
 	}
 
 	// A non-required (or satisfied-required) field that is undefined/null has
 	// nothing more to check — skip its remaining rules.
-	if (value === undefined || value === null) return errors;
+	if (value === undefined || value === null) return;
 
 	for (const rule of def.validate || []) {
 		const err = checkRule(field, def, rule, value);
 		if (err) errors.push(err);
 	}
-	return errors;
 }
 
 /**
@@ -866,10 +863,11 @@ export class PuzzleModel {
 	 */
 	static _collectErrors(data = {}, fields = null) {
 		const schema = this.normalizedSchema();
+		/** @type {ValidationIssue[]} */
 		const errors = [];
 		for (const [field, def] of Object.entries(schema)) {
 			if (fields && !fields.includes(field)) continue;
-			errors.push(...fieldErrors(field, def, data[field]));
+			fieldErrors(errors, field, def, data[field]);
 		}
 		return errors;
 	}

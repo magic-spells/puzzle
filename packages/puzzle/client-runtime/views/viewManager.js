@@ -1158,7 +1158,7 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 				// component that mounted successfully (the enter-side mirror of
 				// PuzzleView.destroyAnimated()'s leave-hook guard, and what router.js
 				// #playInLogged already does for router-mounted animators).
-				return Promise.resolve(child.playIn()).catch((err) =>
+				Promise.resolve(child.playIn()).catch((err) =>
 					reportError(
 						ctx,
 						err,
