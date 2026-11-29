@@ -101,7 +101,9 @@ let walking = false;
 // parent's patch), and the outermost one drops it.
 /** @type {Map<ViewNode, ViewNode> | null} */
 let outgoing = null;
-let passes = 0;
+// The render() calls on the stack (renders nest). Non-zero while any view's
+// mount or patch is changing the DOM, which PuzzleView's bind write reads (D147).
+export let passes = 0;
 
 // Routed views (the router's `instance` pins) live as long as the routed chain,
 // not as long as their outlet. Every pin found in a slotChildren list during the

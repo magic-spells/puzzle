@@ -20,7 +20,7 @@
  *   data() read a written key through getData()/getState() (D23)
  */
 
-import { ViewManager, releasePins, moveManager } from './viewManager.js';
+import { ViewManager, releasePins, moveManager, passes } from './viewManager.js';
 import { playAnimation, prefersReducedMotion, isValidSpec, warnOnceForSpec } from './animate.js';
 import { observeVisible } from './visibility.js';
 import { registerView, unregisterView } from '../devstate.js';
@@ -1010,6 +1010,9 @@ export class PuzzleView {
 	 *    record — and the typed text on screen — untouched.
 	 * 3. anything else → direct mutation plus a repaint of the owning view.
 	 *
+	 * A write fired while a patch is running (arms 1 and 3) re-runs data() on the
+	 * next frame instead; see the tail.
+	 *
 	 * @param {any} target
 	 * @param {string} key
 	 * @param {any} value the coerced control value
@@ -1018,18 +1021,13 @@ export class PuzzleView {
 	#bindWrite(target, key, value, spec) {
 		if (target == null) {
 			this.setState(key, value);
-			// Arm the clobber diagnostic BEFORE the refresh: the commit this refresh
-			// drives is the one that can revert the write, so it is the commit that
-			// must see the pending value. A Map keyed by field keeps only the LATEST
-			// write per key, which is exactly the "no later bind superseded it" rule.
+			// Arm the clobber diagnostic BEFORE the re-run below: the commit it drives
+			// is the one that can revert the write, so it is the commit that must see
+			// the pending value. A Map keyed by field keeps only the LATEST write per
+			// key, which is exactly the "no later bind superseded it" rule.
 			if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 				(this.#bindPending ??= new Map()).set(key, value);
 			}
-			// Bind handlers are fire-and-forget DOM listeners, so both a synchronous
-			// data() throw and an async rejection must enter D145 here. Leaving either
-			// bare escapes the event path; the phase stays 'bind' because this refresh is
-			// the second half of the write, not an ambient refresh delivery.
-			this.#refreshContained('[puzzle] data() failed after a bound write:', 'bind');
 		} else if (typeof target.update === 'function' && typeof target._type === 'string') {
 			try {
 				// The store's batched flush drives the re-render and the persistence write.
@@ -1037,6 +1035,7 @@ export class PuzzleView {
 			} catch (err) {
 				this.#report('bind', '[puzzle] bound write rejected:', err);
 			}
+			return;
 		} else {
 			// Contain the assignment exactly like the record arm above. The write target
 			// is app-supplied and need not be writable: `route.query` is frozen (D83), so
@@ -1070,6 +1069,21 @@ export class PuzzleView {
 					ambiguous: false,
 				});
 			}
+		}
+		// A write can land while a patch runs: Chromium commits a focused, edited
+		// control from inside the patch that removes, moves or disables it (perhaps a
+		// wrapper's, with the field in its slot), and every engine does when a hook
+		// inside a render calls focus() or blur(). Rendering there re-enters the patch
+		// in progress (a removal then throws when it resumes), so the re-run waits for
+		// the next frame.
+		if (passes) {
+			this.#rerunData = true;
+			this.#scheduleRender();
+		} else {
+			// Bind handlers are fire-and-forget DOM listeners, so both a synchronous
+			// data() throw and an async rejection must enter D145 here. Leaving either
+			// bare escapes the event path; the phase stays 'bind' because this refresh is
+			// the second half of the write, not an ambient refresh delivery.
 			this.#refreshContained('[puzzle] data() failed after a bound write:', 'bind');
 		}
 	}
