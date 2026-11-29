@@ -405,8 +405,8 @@ const COLLIDES_RESERVED = 3;
  * @returns {number} 0 or one of the COLLIDES_* codes
  */
 function resolveCollision(target, key) {
-	let owner = target;
-	while (owner) {
+	// `in` ends the walk where nothing further up the chain holds the key.
+	for (let owner = target; key in owner; owner = Object.getPrototypeOf(owner)) {
 		const descriptor = Object.getOwnPropertyDescriptor(owner, key);
 		if (descriptor) {
 			// Accessor: getter-only is unassignable (strict-mode throw); an accessor
@@ -419,7 +419,6 @@ function resolveCollision(target, key) {
 			if (owner !== target && typeof descriptor.value === 'function') return COLLIDES_METHOD;
 			return 0;
 		}
-		owner = Object.getPrototypeOf(owner);
 	}
 	return 0;
 }
