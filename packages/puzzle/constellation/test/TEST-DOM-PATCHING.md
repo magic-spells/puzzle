@@ -24,15 +24,15 @@ connections:
   - DOC-EVENTS
   - DOC-THIRD-PARTY-DOM
   - DOC-TESTING
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:12:29.786Z'
+verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
 ---
 
 # ViewManager DOM patching, events, and bindings
 
 The node-level contract of [[COMPONENT-VIEW-MANAGER]]: what the patcher does to real DOM,
 and what it promises not to touch. Run with
-`npx vitest run tests/vdom tests/patch- tests/keyed tests/list- tests/static-cache tests/event- tests/binding tests/mount- tests/first-mount-throw tests/raw-html tests/url-safety tests/component-slot`.
+`npx vitest run tests/vdom tests/patch- tests/svg-text-element tests/inline-svg tests/keyed tests/list- tests/static-cache tests/component-prop-bailout tests/component-slot tests/raw-html tests/dom-islands tests/event- tests/outside-modifier tests/url-safety tests/binding tests/bind-plain-object-containment tests/mount- tests/first-mount-throw tests/failed-child-under-cached-vnode tests/virtual-scroll-example`.
 
 - **Patching** (`vdom*`, `patch-*`, `svg-text-element`, `inline-svg`): attributes,
   properties and children; form values set as properties; controlled `select` values;
@@ -72,5 +72,7 @@ and what it promises not to touch. Run with
 
 Gotcha: `binding`, `raw-html`, `url-safety`, `component-slot` and
 `virtual-scroll-example` read compiled fixtures that `npm run pretest` generates
-(`npm test` runs it; `tests/fixtures/virtual-scroll/` is gitignored); a bare
-`npx vitest run` on a fresh clone fails those lanes until pretest has run once.
+(`npm test` runs it). The first four are committed, so they go stale after a codegen
+change until pretest runs again; `tests/fixtures/virtual-scroll/` is gitignored, so a
+bare `npx vitest run` on a fresh clone fails `virtual-scroll-example` until pretest
+has run once.

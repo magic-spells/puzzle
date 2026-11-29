@@ -10,8 +10,8 @@ connections:
   - DECISION-D48-SCHEMA-VALIDATION
   - DECISION-D114-CALENDAR-DATE-FORMATTERS
   - DECISION-D125-SAVE-RECONCILE-REVISION
-verified_at: '2026-11-26T23:52:46.217Z'
-verified_sha: 54ef73f8f23d7eed3a5998b1e571212b4e24200d
+verified_at: '2026-11-29T03:12:29.786Z'
+verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
 notes:
   - kind: gotcha
     text: >-

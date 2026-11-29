@@ -9,8 +9,8 @@ summary: >-
 connections:
   - COMPONENT-VIEW-MANAGER
   - DECISION-D180-COMPONENT-SLOT
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:12:29.786Z'
+verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
 ---
 
 # viewManager.js
