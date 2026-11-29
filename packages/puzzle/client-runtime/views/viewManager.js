@@ -2029,11 +2029,12 @@ function warnUnkeyedOutAnimation() {
 	);
 }
 
-// Two siblings with the SAME tag and SAME key silently collapse (the per-tag Map
-// keeps only the last), which surfaces as mystifying DOM churn — the older sibling
-// never matches and gets unmounted. Dev-only (the call site is behind the
-// __PUZZLE_DEV__ probe, so production tree-shakes this and its state away), and
-// warns at most once per session — a bounded global, like animate.js's
+// Two siblings with the SAME tag and SAME key are one identity to the patcher.
+// The DOM stays right (each old child is claimed once, see patchKeyedChildren),
+// but which twin keeps which element is down to order, so rows sharing a key can
+// trade elements, component state and focus. Dev-only (the call site is behind
+// the __PUZZLE_DEV__ probe, so production tree-shakes this and its state away),
+// and warns at most once per session — a bounded global, like animate.js's
 // malformed-spec warning.
 let warnedDuplicateKey = false;
 /** @param {unknown} key */
@@ -2041,8 +2042,11 @@ function warnDuplicateKey(key) {
 	if (warnedDuplicateKey) return;
 	warnedDuplicateKey = true;
 	console.warn(
-		`[puzzle] duplicate key ${JSON.stringify(key)} among keyed siblings — keys must be ` +
-			'unique within a list; duplicates cause elements to be dropped or reordered unexpectedly.'
+		`[puzzle] duplicate key ${JSON.stringify(key)} among keyed siblings — keyed children of one ` +
+			'element share one key space, so two {#for} loops side by side can collide (range rows all ' +
+			'key 1, 2, 3…). The DOM stays right, but rows sharing a key can trade elements, component ' +
+			"state and focus. Give one loop its own keys ({#for 1...count, n}<span key={ 'off' + n }>) " +
+			'or wrap each loop in its own element.'
 	);
 }
 
@@ -2200,6 +2204,21 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 		pos = newChildren.map(pairChild);
 	}
 
+	// Each old child is claimed once. Keyed children of one element share one key
+	// space, so two new rows can pair with the same old child (two `{#for}` loops
+	// side by side, whose range rows all key 1, 2, 3…): the first claim keeps the
+	// element and a repeat mounts fresh, so one element is never patched into two
+	// rows. `gone` is the ledger of claims, so a claim on a slot it already cleared
+	// is a repeat. Marked before FLIP pairs old elements with rows; what is left
+	// unmounts after FLIP's First measure.
+	const gone = oldChildren.slice();
+	pos.forEach((at, i) => {
+		if (at >= 0) {
+			if (gone[at]) gone[at] = null;
+			else pos[i] = -1;
+		}
+	});
+
 	// FLIP First-measure (D85): retained `flip` rows record their pre-patch
 	// rects NOW — before removals reflow the survivors and before the move pass.
 	// beginFlip bails candidate-free / reduced-motion / no-WAAPI lists before
@@ -2221,8 +2240,6 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	}
 
 	// Remove old children that found no new counterpart
-	const gone = oldChildren.slice();
-	for (const at of pos) if (at >= 0) gone[at] = null;
 	for (const child of gone) if (child) unmount(child);
 
 	// Second pass: patch/mount and move into position, back to front so the
