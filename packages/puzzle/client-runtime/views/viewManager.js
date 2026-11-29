@@ -2081,6 +2081,31 @@ function warnPortalCompiledOut() {
 }
 
 /**
+ * Keyed identity is the pair (tag, key), with BOTH sides compared by native
+ * SameValueZero — never string concatenation. Partition by raw `tag` (a
+ * component's class object by identity, an element's tag string) into a nested
+ * Map keyed by the raw `key`. This keeps distinct-type keys distinct (`1` vs
+ * `"1"`, `true` vs `"true"`), lets `NaN` self-match (SameValueZero), and never
+ * stringifies a component tag to its class source. Old `tag + '\x00' + key`
+ * concatenation collapsed all of these, unmounting a live row and aliasing two
+ * logical rows onto one DOM node while falsely warning about duplicate keys.
+ *
+ * @param {ViewNode[]} children
+ * @returns {Map<unknown, Map<unknown, number>>} tag -> Map<rawKey, index>
+ */
+function keyIndex(children) {
+	const byTag = new Map();
+	for (let i = 0; i < children.length; i++) {
+		const { tag, key } = children[i];
+		if (key == null) continue;
+		let byKey = byTag.get(tag);
+		if (!byKey) byTag.set(tag, (byKey = new Map()));
+		byKey.set(key, i);
+	}
+	return byTag;
+}
+
+/**
  * @param {Node} el
  * @param {ViewNode[]} oldChildren
  * @param {ViewNode[]} newChildren
@@ -2089,26 +2114,10 @@ function warnPortalCompiledOut() {
  * @param {Node | null} [tail]
  */
 function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = null) {
-	// Keyed identity is the pair (tag, key), with BOTH sides compared by native
-	// SameValueZero — never string concatenation. Partition by raw `tag` (a
-	// component's class object by identity, an element's tag string) into a nested
-	// Map keyed by the raw `key`. This keeps distinct-type keys distinct (`1` vs
-	// `"1"`, `true` vs `"true"`), lets `NaN` self-match (SameValueZero), and never
-	// stringifies a component tag to its class source. Old `tag + '\x00' + key`
-	// concatenation collapsed all of these, unmounting a live row and aliasing two
-	// logical rows onto one DOM node while falsely warning about duplicate keys.
-	const oldKeyed = new Map(); // tag -> Map<rawKey, child>
-	for (const child of oldChildren) {
-		if (child.key != null) {
-			let byKey = oldKeyed.get(child.tag);
-			if (!byKey) oldKeyed.set(child.tag, (byKey = new Map()));
-			byKey.set(child.key, child);
-		}
-	}
-
-	const matched = new Set();
-	let oldUnkeyed = oldChildren.filter((c) => c.key == null);
-	let unkeyedIdx = 0;
+	/** @type {Map<unknown, Map<unknown, number>> | null} */
+	let oldKeyed = null;
+	let offset = 0; // old index - new index of the last keyed pair
+	let cursor = 0; // where the scan for the next old unkeyed child resumes
 	let shifted = false;
 	/** @type {Set<ViewNode> | null} */
 	let reused = null;
@@ -2134,12 +2143,16 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	// keeps the hot pairing loop readable at zero cost.
 	let hasFlip = false;
 
-	// First pass: pair every new child with its old counterpart (or none)
+	// First pass: pair every new child with its old counterpart's index (-1: none).
+	// A keyed child first tries the old child at its own index plus `offset`, where
+	// an unmoved row is. That check matches only pairs the maps' SameValueZero
+	// would (a NaN key just misses); only a miss builds and reads keyIndex's maps.
 	/**
 	 * @param {ViewNode} newChild
-	 * @returns {[ViewNode | null, ViewNode]}
+	 * @param {number} i
+	 * @returns {number}
 	 */
-	const pairChild = (newChild) => {
+	const pairChild = (newChild, i) => {
 		if (!hasFlip && 'flip' in newChild.attrs) hasFlip = true;
 		if (newChild.key != null) {
 			if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
@@ -2149,10 +2162,13 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 				if (seen.has(newChild.key)) warnDuplicateKey(newChild.key);
 				else seen.add(newChild.key);
 			}
-			const byKey = oldKeyed.get(newChild.tag);
-			const match = byKey ? byKey.get(newChild.key) : undefined;
-			if (match) matched.add(match);
-			return [match ?? null, newChild];
+			const old = oldChildren[i + offset];
+			const at =
+				old?.key === newChild.key && old.tag === newChild.tag
+					? i + offset
+					: ((oldKeyed ??= keyIndex(oldChildren)).get(newChild.tag)?.get(newChild.key) ?? -1);
+			if (at >= 0) offset = at - i;
+			return at;
 		}
 		// unkeyed: consume the next old unkeyed node POSITIONALLY, regardless of tag
 		// (same alignment as the indexed path). patch() handles a tag mismatch by
@@ -2161,20 +2177,13 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 		// disappeared (e.g. a conditional's placeholder ↔ real element swap, or a
 		// dropped sibling above a stable one): the index never advanced past the
 		// mismatch, so the survivor paired against the wrong old node and got torn down.
-		if (reused?.has(newChild)) {
-			matched.add(newChild);
-			return [newChild, newChild];
-		}
-		if (unkeyedIdx < oldUnkeyed.length) {
-			const candidate = oldUnkeyed[unkeyedIdx++];
-			if (newChild !== candidate && newChild.el != null) shifted = true;
-			matched.add(candidate);
-			return [candidate, newChild];
-		}
-		if (newChild.el != null) shifted = true;
-		return [null, newChild];
+		if (reused?.has(newChild)) return oldChildren.indexOf(newChild);
+		const n = oldChildren.length;
+		while (cursor < n && (oldChildren[cursor].key != null || reused?.has(oldChildren[cursor]))) cursor++;
+		if (newChild.el != null && newChild !== oldChildren[cursor]) shifted = true;
+		return cursor < n ? cursor++ : -1;
 	};
-	let pairs = newChildren.map(pairChild);
+	let pos = newChildren.map(pairChild);
 
 	// A cached unkeyed vnode (D170) that moved to another unkeyed index is the
 	// same object as an old child, so positional pairing just handed it to a
@@ -2184,13 +2193,11 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	// each in place. Reached only when a mounted vnode sat off its positional
 	// partner, so an ordinary pass pays one test per unkeyed child.
 	if (shifted) {
-		const old = new Set(oldUnkeyed);
+		const old = new Set(oldChildren);
 		reused = new Set(newChildren.filter((c) => c.key == null && old.has(c)));
-		oldUnkeyed = oldUnkeyed.filter((c) => !reused.has(c));
-		unkeyedIdx = 0;
-		matched.clear();
+		cursor = offset = 0;
 		seenNewKeys = null;
-		pairs = newChildren.map(pairChild);
+		pos = newChildren.map(pairChild);
 	}
 
 	// FLIP First-measure (D85): retained `flip` rows record their pre-patch
@@ -2199,7 +2206,7 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	// any measurement.
 	const flip =
 		(typeof __PUZZLE_HAS_FLIP__ === 'undefined' || __PUZZLE_HAS_FLIP__) && hasFlip
-			? beginFlip(pairs)
+			? beginFlip(newChildren.map((child, i) => [oldChildren[pos[i]], child]))
 			: null;
 	// Dev-only diagnostic for the compiled-out-but-present case (see the helper).
 	// The __PUZZLE_DEV__ probe folds this whole branch dead in production, so the
@@ -2214,19 +2221,19 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	}
 
 	// Remove old children that found no new counterpart
-	for (const child of oldChildren) {
-		if (!matched.has(child)) unmount(child);
-	}
+	const gone = oldChildren.slice();
+	for (const at of pos) if (at >= 0) gone[at] = null;
+	for (const child of gone) if (child) unmount(child);
 
 	// Second pass: patch/mount and move into position, back to front so the
 	// insertBefore reference (the next new child's el) is always final. Only a
 	// kept child off the longest run still in old order moves (see inPlace).
-	const stay = inPlace(pairs, oldChildren);
+	const stay = inPlace(pos);
 	let ref = tail;
-	for (let i = pairs.length - 1; i >= 0; i--) {
-		const [oldChild, newChild] = pairs[i];
-		if (oldChild) {
-			patch(oldChild, newChild, el, ctx, owner);
+	for (let i = pos.length - 1; i >= 0; i--) {
+		const newChild = newChildren[i];
+		if (pos[i] >= 0) {
+			patch(oldChildren[pos[i]], newChild, el, ctx, owner);
 			if (stay && !stay.has(i)) {
 				const end = lastNode(newChild);
 				if (((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) ||
@@ -2261,16 +2268,13 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
  * earlier one in the new order): a row moved one place re-inserts the same
  * row the old neighbour check did.
  *
- * @param {[ViewNode | null, ViewNode][]} pairs
- * @param {ViewNode[]} oldChildren
+ * @param {number[]} pos each new child's old index, -1 for a new one
  * @returns {Set<number> | null}
  */
-function inPlace(pairs, oldChildren) {
+function inPlace(pos) {
 	let p = 0;
-	for (const [old] of pairs) if (old && (p = oldChildren.indexOf(old, p)) < 0) break;
+	for (const at of pos) if (at >= 0 && (p = at < p ? -1 : at) < 0) break;
 	if (p >= 0) return null;
-	const at = new Map(oldChildren.map((c, i) => [c, i]));
-	const pos = pairs.map(([old]) => (old ? at.get(old) : -1));
 	/** @type {number[]} */
 	const tails = [];
 	/** @type {number[]} */
