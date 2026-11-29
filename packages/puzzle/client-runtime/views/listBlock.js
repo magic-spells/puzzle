@@ -467,10 +467,10 @@ function collectInto(vnode, out) {
 
 // Two rows sharing a key within one render would share one row state: the second
 // would overwrite the first's item and both positions would render the same row.
-// The block builds both uncached instead (today's semantics, unchanged), and says
-// so once per session — dev-only, behind the inline probe, exactly like
-// viewManager's warnDuplicateKey, so production tree-shakes the helper and its
-// once-state away.
+// The first occurrence keeps the row state (and its cache); every later one is
+// built uncached from a throwaway row. The block says so once per session —
+// dev-only, behind the inline probe, exactly like viewManager's
+// warnDuplicateKey, so production tree-shakes the helper and its once-state away.
 let warnedDuplicateListKey = false;
 /** @param {unknown} key */
 function warnDuplicateListKey(key) {
@@ -478,6 +478,6 @@ function warnDuplicateListKey(key) {
 	warnedDuplicateListKey = true;
 	console.warn(
 		`[puzzle] duplicate key ${JSON.stringify(key)} in one {#for} pass — keys must be unique ` +
-			'within a list; the duplicate rows render uncached and reconcile positionally.'
+			'within a list; every repeat of the key renders uncached.'
 	);
 }

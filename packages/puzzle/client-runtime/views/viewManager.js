@@ -2032,10 +2032,12 @@ function warnUnkeyedOutAnimation() {
 // Two siblings with the SAME tag and SAME key are one identity to the patcher.
 // The DOM stays right (each old child is claimed once, see patchKeyedChildren),
 // but which twin keeps which element is down to order, so rows sharing a key can
-// trade elements, component state and focus. Dev-only (the call site is behind
-// the __PUZZLE_DEV__ probe, so production tree-shakes this and its state away),
-// and warns at most once per session — a bounded global, like animate.js's
-// malformed-spec warning.
+// trade elements, component state and focus, or mount again: the key map holds
+// only the last twin, so a row that stayed can be unmounted and mounted fresh
+// (its exit animation plays, destroyed()/mounted() run, local state is lost).
+// Dev-only (the call site is behind the __PUZZLE_DEV__ probe, so production
+// tree-shakes this and its state away), and warns at most once per session — a
+// bounded global, like animate.js's malformed-spec warning.
 let warnedDuplicateKey = false;
 /** @param {unknown} key */
 function warnDuplicateKey(key) {
@@ -2045,8 +2047,8 @@ function warnDuplicateKey(key) {
 		`[puzzle] duplicate key ${JSON.stringify(key)} among keyed siblings — keyed children of one ` +
 			'element share one key space, so two {#for} loops side by side can collide (range rows all ' +
 			'key 1, 2, 3…). The DOM stays right, but rows sharing a key can trade elements, component ' +
-			"state and focus. Give one loop its own keys ({#for 1...count, n}<span key={ 'off' + n }>) " +
-			'or wrap each loop in its own element.'
+			'state and focus, or mount again. Give one loop its own keys ' +
+			"({#for 1...count, n}<span key={ 'off' + n }>) or wrap each loop in its own element."
 	);
 }
 
@@ -2149,8 +2151,10 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 
 	// First pass: pair every new child with its old counterpart's index (-1: none).
 	// A keyed child first tries the old child at its own index plus `offset`, where
-	// an unmoved row is. That check matches only pairs the maps' SameValueZero
-	// would (a NaN key just misses); only a miss builds and reads keyIndex's maps.
+	// an unmoved row is. That check's `===` accepts only keys the maps' SameValueZero
+	// also equates (a NaN key just misses), though with a duplicate key it takes the
+	// twin at that index where the map holds the last; only a miss builds and reads
+	// keyIndex's maps.
 	/**
 	 * @param {ViewNode} newChild
 	 * @param {number} i
@@ -2242,7 +2246,7 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	// Remove old children that found no new counterpart
 	for (const child of gone) if (child) unmount(child);
 
-	// Second pass: patch/mount and move into position, back to front so the
+	// Last pass: patch/mount and move into position, back to front so the
 	// insertBefore reference (the next new child's el) is always final. Only a
 	// kept child off the longest run still in old order moves (see inPlace).
 	const stay = inPlace(pos);
@@ -2276,11 +2280,13 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 }
 
 /**
- * The pairs a keyed pass leaves where they are: null when every kept child is
- * still in old order (the common render, one forward scan), else the longest
- * run already in old order (LIS by binary search). Moves are decided from old
- * positions, never DOM neighbours, so a leaving element or a foreign sibling
- * cannot cause one — and a swap costs two moves, a row lifted k places one.
+ * The kept children a keyed pass leaves where they are, by new index, read from
+ * each one's old index: null when every kept child is still in old order (the
+ * common render, one forward scan), else the longest run already in old order
+ * (LIS by binary search). Moves are decided from old positions, never DOM
+ * neighbours, so a leaving element or a foreign sibling cannot cause one — and
+ * a swap across other rows costs two moves, an adjacent swap or a row lifted k
+ * places one.
  * Scanned right to left, so a tie keeps the row later in the old order (the
  * earlier one in the new order): a row moved one place re-inserts the same
  * row the old neighbour check did.

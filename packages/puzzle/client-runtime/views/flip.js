@@ -67,8 +67,8 @@ function warnUnkeyedFlip() {
 
 /**
  * FIRST phase: collect retained flip candidates from the keyed patcher's
- * [oldChild|null, newChild] pairs and measure their pre-patch rects. Called by
- * patchKeyedChildren BEFORE its removal loop (removals reflow the survivors —
+ * [oldChild|undefined, newChild] pairs and measure their pre-patch rects. Called
+ * by patchKeyedChildren BEFORE its removal loop (removals reflow the survivors —
  * measuring after them would record wrong First positions).
  *
  * A candidate is a RETAINED keyed row opting in: old counterpart exists, key
@@ -82,7 +82,8 @@ function warnUnkeyedFlip() {
  * Cancelling first would snap the row to its layout position and make the
  * follow-up animation jump.
  *
- * @param {Array<[ViewNode|null, ViewNode]>} pairs the keyed patcher's first-pass output
+ * @param {Array<[ViewNode|undefined, ViewNode]>} pairs each new child with the old child it
+ *   claimed (undefined for a fresh mount), built after the patcher's claim pass
  * @returns {Array<{el: Element, newChild: ViewNode, spec: *, first: DOMRect}>|null}
  *   the flip session playFlip() consumes, or null when there is nothing to do
  */
@@ -124,7 +125,7 @@ export function beginFlip(pairs) {
 }
 
 /**
- * LAST + INVERT + PLAY phase: called by patchKeyedChildren after its second
+ * LAST + INVERT + PLAY phase: called by patchKeyedChildren after its last
  * pass — every retained element has patched and moved into final position.
  * Measures each candidate's post-patch rect, skips sub-pixel deltas, and plays
  * a WAAPI transform from the old position to rest.
