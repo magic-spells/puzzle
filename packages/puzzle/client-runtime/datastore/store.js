@@ -596,7 +596,7 @@ export class Store {
 		// mid-refresh can't strand a still-mounted view with partial failed subs.
 		// We never RE-ADD, so a concurrent destroy()/unsubscribe() always wins and
 		// a torn-down subscriber is never resurrected.
-		const before = new Set(this.keysBySubscriber.get(subscriber) ?? []);
+		const before = new Set(this.keysBySubscriber.get(subscriber));
 		const prevTracking = this._tracking;
 		const prevAdded = this._trackingAdded;
 		const added = new Set();
