@@ -210,7 +210,8 @@ Three tags, one role each (D134): **`<Children>`** is the default marker (call-s
 
 - **Auto-key is primary-key-aware (D58).** An item-form `{#for}` body root gets `key: ViewNode.keyOf(item)`: a store record keys by its model's `primaryKey()` field, anything else by `.id`. `keyOf` is internal surface.
 - **Explicit key:** `key={ … }` on the body root (element or component, item or range form) **replaces** the synthetic key verbatim (`keyOf` not applied). Keys must be stable and unique. On a component row root, the resolved synthetic or explicit row key is emitted after props and spreads, so a spread cannot override the row's identity.
-- **Null keys warn** once, naming the item shape, and the list degrades to positional diffing; duplicate keys warn separately. Range loops key by the generated number.
+- **Null keys warn** once, naming the item shape, and the list degrades to positional diffing; duplicate keys warn separately. Range loops key by the generated number, unique within the loop only.
+- **One key space per element (D58).** Keyed children of one element share one key space, so two sibling `{#for}` loops whose rows share a tag and a key (two range loops of `<span>`, item loops with overlapping ids) collide. The DOM stays right — each old child is claimed by at most one new row, and a repeat mounts fresh — but rows sharing a key can trade elements, component state and focus, or be unmounted and mounted again (exit animation, `destroyed()`/`mounted()`, local state lost). Give one loop its own keys (`{#for 1...count, n}<span key={ 'off' + n }>`) or wrap each loop in its own element.
 
 **Row state and caching (D170).** An item-form `{#for}` keeps one **row state per key** while the site shows that key: the item, the index, the record's stored render revision, the live scope object its handlers close over, the last rendered vnode subtree, static-subtree caches and nested loop blocks. On a parent render the site returns the **same vnode subtree** for an unchanged row, and the patcher skips it. A row changes when:
 
@@ -226,7 +227,7 @@ Handler **arguments** are exempt, except that a parent root they read joins the 
 Contract rules:
 
 - **A record mutated by direct field assignment (`todo.title = 'x'`) is not observed** — no revision, no notification. Mutate through `update()` or a store path.
-- **Duplicate and null keys within one pass are uncached** (both rows build fresh; development warns once).
+- **A null key, and every repeat of a key within one pass, is uncached**: the first occurrence of a key keeps its row state, each repeat builds fresh, and development warns once.
 
 Keyed-list behavior is otherwise plain keyed reconciliation: shared sibling key namespace, mixed keyed/unkeyed pairing, leaving rows and out animations, FLIP (§46), and controlled form values re-asserted against the live DOM every pass. **Not cached:** a range `{#for}`, a loop inside a `<Snippet>` body, and an item loop whose explicit `key=` reads render state (kept as `.map`) — nor anything nested inside one of those.
 

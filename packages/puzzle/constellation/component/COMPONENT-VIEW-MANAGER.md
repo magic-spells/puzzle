@@ -12,8 +12,8 @@ connections:
   - FILE-COMPONENT-SLOT
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
   - DECISION-D180-COMPONENT-SLOT
-verified_at: '2026-11-28T20:03:00.640Z'
-verified_sha: 452186a7514abd10e5e041c96f02a605801a3ba0
+verified_at: '2026-11-29T02:58:48.779Z'
+verified_sha: 6ecdcf4cdb57457c646566168c3f54b8b5dcded2
 notes:
   - kind: state
     text: >-
@@ -37,10 +37,28 @@ the views can read it without importing each other.
 
 ## Reconciliation
 
-- **Keyed** children reconcile with moves. Identity is the (tag, key) pair
-  compared by SameValueZero through tag-partitioned nested Maps (`oldKeyed`), so
-  `1` vs `"1"`, `NaN` and class tags never alias. The duplicate-key detector
-  (`seenNewKeys`) is dev-only.
+- **Keyed** children reconcile with moves. Identity is the (tag, key) pair. A
+  keyed child is first checked against the old child at its own index plus the
+  offset of the last keyed pair, where an unmoved row is; only a miss builds the
+  tag-partitioned nested Maps (`keyIndex`: tag → key → old index), which compare
+  by SameValueZero, so `1` vs `"1"`, `NaN` and class tags never alias. The
+  position check's `===` agrees with the maps on key equality (a `NaN` key just
+  falls through to them); with a duplicate key it takes the twin at that index,
+  where the map holds the last. Pairing yields `pos`, each new child's old index
+  (-1: none): `inPlace` and the patch loop read old indices, and FLIP's
+  `[old, new]` pairs are built from `pos` after the claims below. The
+  duplicate-key detector (`seenNewKeys`) is dev-only.
+- **Each old child is claimed by at most one new row.** Keyed children of one
+  element share one key space, so two sibling `{#for}` loops whose rows share a
+  tag and a key (range rows all key 1, 2, 3…) can pair two new rows with one old
+  child. The first claim keeps the element; a repeat mounts fresh. The rule is
+  enforced where the leave set (`gone`) is marked, right after the final pairing
+  and before FLIP's First measure: a claim on a slot already cleared is a repeat.
+  What stays in `gone` unmounts after that measure. The DOM is right after every
+  render; identity is not stable for rows sharing a key: they can trade
+  elements, component state and focus, and since the map keeps the last twin, a
+  row that stayed can be unmounted and mounted fresh
+  ([[DECISION-D58-LIST-KEYING]]).
 - **Unkeyed** pairing is positional: keep a shell's child list stable and swap
   `{#if}` branches inside a stable wrapper. Codegen pads unequal branches with
   `PLACEHOLDER_TAG` comments. Exception: a vnode object present in both lists (a
@@ -60,8 +78,8 @@ the views can read it without importing each other.
   in the OLD order: a one-place move, a drop and a full reverse re-insert the
   same row a neighbour check would, while a multi-place lift, a distant swap or
   a shuffle re-inserts the row that moved (it loses focus and running CSS
-  transitions; every other row keeps them). A swap costs two moves, a lift any
-  distance one.
+  transitions; every other row keeps them). A swap across other rows costs two
+  moves; an adjacent swap or a lift any distance costs one.
 - **Invariant the move rule relies on: kept children's DOM order equals their
   old vnode order.** Nothing re-reads the DOM to repair it, so a mid-leave node
   never causes a move, an injected foreign sibling is left in place, and rows

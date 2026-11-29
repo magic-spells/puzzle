@@ -16,8 +16,8 @@ connections:
   - COMPONENT-PUZZLE-MODEL
   - FLOW-REACTIVITY
   - DOC-VIEW-LIFECYCLE
-verified_at: '2026-11-28T20:03:00.640Z'
-verified_sha: 452186a7514abd10e5e041c96f02a605801a3ba0
+verified_at: '2026-11-29T02:58:48.779Z'
+verified_sha: 6ecdcf4cdb57457c646566168c3f54b8b5dcded2
 ---
 
 # D170 — Persistent list blocks and an incremental virtual DOM
@@ -57,8 +57,11 @@ templates rebuild thousands of vnodes for zero DOM writes.
    `clockFunctions`: `timeago`) or reads a loop local of an enclosing site.
    Sites reading a relation, computed getter or deep path are
    **conservative** (checked once per model class against the schema) and
-   never cache record rows. A null or duplicate key builds uncached
-   (duplicate warns once in dev). A nested block's owner is the enclosing
+   never cache record rows. A null key builds uncached; so does each repeat
+   of a key within one pass, while the key's first occurrence keeps the row
+   state (a repeat warns once in dev). The repeats keep their key, so the
+   patcher's duplicate-key rule applies to them
+   ([[DECISION-D58-LIST-KEYING]]). A nested block's owner is the enclosing
    row, so inner blocks die with it.
 2. **`patch()` short-circuits when old and new are the same object**, except:
    a live component's `el` is refreshed from the instance, a component vnode

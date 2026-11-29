@@ -1,11 +1,11 @@
 ---
 name: D63 — One frame scheduler with a hidden-tab timer fallback
 status: verified
-verified_at: '2026-11-28T20:03:00.640Z'
+verified_at: '2026-11-29T02:58:48.779Z'
 connections:
   - COMPONENT-STORE
   - DOC-DATASTORE
-verified_sha: 452186a7514abd10e5e041c96f02a605801a3ba0
+verified_sha: 6ecdcf4cdb57457c646566168c3f54b8b5dcded2
 code_refs:
   - client-runtime/scheduler.js
   - client-runtime/datastore/store.js
@@ -30,6 +30,7 @@ Store flushes, view renders and `app.idle()` checks batch onto `requestAnimation
 - **A `visibilitychange` listener that flushes on hide** — per-store listener lifecycle, and it misses work that starts while hidden (the schedule-time branch is needed anyway).
 - **Always `setTimeout`, drop rAF** — loses frame-aligned batching on the visible path.
 - **Flush at the end of the current task (a microtask), as Vue and Svelte do** — work would start in the click's task instead of the next frame, and the frame and timer code would go. But the frame is the one point after everything a task and its promises wrote and still before paint. On a microtask, writes on either side of an `await` render separately; a render lands between two handlers of one bubbling event; N tasks in one frame cost N flushes, `data()` runs, renders and whole-store storage writes; and a self-sustaining update loop freezes the tab in production instead of running once per frame. The frame wait is shorter than a frame and costs nothing when the update fits in the frame that follows.
+- **Flushing the store from a view's own pending render**, so a handler's `setState()` followed by a record write renders that view once instead of twice — the store delivery then reaches child views before their parent has passed them new props. A list/detail page whose handler does `setState('selected', next)` and then destroys the shown record delivered the deletion to the detail child while it still held the old id: the child was destroyed and remounted (its draft lost) or stuck on the error view. The second render it saved is wasted work, never wrong output. Tried in https://github.com/magic-spells/puzzle/pull/346, reverted in https://github.com/magic-spells/puzzle/pull/348; `tests/view.test.js` pins the select-then-delete handler.
 
 ## Gotchas
 

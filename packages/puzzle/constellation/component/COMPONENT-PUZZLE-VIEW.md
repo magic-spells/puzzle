@@ -17,8 +17,8 @@ connections:
   - DECISION-D188-TICK
   - DECISION-D191-SET-STATE-GET-STATE
   - DECISION-D197-SHARE
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T02:58:48.779Z'
+verified_sha: 6ecdcf4cdb57457c646566168c3f54b8b5dcded2
 notes:
   - kind: state
     text: >-
@@ -120,10 +120,13 @@ page's place.
 
 A hand-written `render()` returning null clears its tree and holds the position
 with a comment, anchored after `elementEnd` (the end of the component's complete
-DOM range, through `<Component>` roots); `element` is the first node. `__moveTo`
-relocates a live instance when a conditional routed outlet parks or adopts it.
-Destruction releases pinned routed children even for a preloaded owner with no
-manager.
+DOM range, through `<Component>` roots); `element` is the first node. A failed
+position's range runs from the error view's first node to its recovery marker
+(`__failedPlaceholder`), which the error view mounts before, so `elementEnd` is
+the marker and a keyed move or a replacement carries the two together as the
+row's range. `__moveTo` relocates a live instance when a conditional routed
+outlet parks or adopts it. Destruction releases pinned routed children even for
+a preloaded owner with no manager.
 
 ## Refs and two-way binding
 

@@ -239,6 +239,11 @@ Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos
   put back on the next render, and a node injected among keyed rows stays
   where it is instead of moving to the front; code that rearranges a view's
   DOM needs `island`.
+- **A keyed re-render matches rows by position first.** Each keyed row is
+  first checked against the old row in its place, and the key maps are built
+  only when that check misses, so updating, selecting or swapping rows in a
+  long keyed list does less work. With unique keys the DOM operations are the
+  same as before.
 - **Each model schema is normalized once.** A model's fields, relationships,
   primary key and `date()` fields are worked out the first time they are asked
   for and shared after that, so default-keyed lists and record
@@ -261,8 +266,8 @@ Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos
   (which warns in development), the cell beside that loop is now kept when the
   inner list grows, where it used to be recreated.
 - **Internal simplifications** in the router (one record for the navigation in
-  flight), views and the view manager, with no behavior change beyond the
-  fixes below.
+  flight), the model, the store, views and the view manager, with no behavior
+  change beyond the fixes below.
 - **Fewer allocations when a record validates, a component mounts and a view
   is destroyed.** Field errors collect into one array, a component's enter
   animation no longer feeds an unread `.then`, and `destroy()` clears refs
@@ -290,6 +295,17 @@ Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos
   also ended its range before its recovery marker, so a move left the marker
   at the old position. A row now moves, recovers and is replaced as its whole
   live range, error view and marker included.
+- **Two `{#for}` loops side by side in one element render the right rows**
+  (broken in 0.9.0 and 0.10.0). Keyed children of one element share one key
+  space, so when the two loops' rows share a tag and a key (a star rating made
+  of two range loops of `<span>`, whose rows both key 1, 2, 3…), one element
+  was patched into two rows: the list showed the wrong rows, then threw
+  `NotFoundError`. Each old element now goes to at most one new row, and a
+  repeat of a key mounts fresh. Rows that share a key can still trade
+  elements, component state and focus, or be unmounted and mounted again
+  (exit animation, `destroyed()`/`mounted()`, local state lost); the
+  development warning says to give one loop its own keys or wrap each loop in
+  its own element.
 
 ## 0.10.0 — 2026-11-20
 
