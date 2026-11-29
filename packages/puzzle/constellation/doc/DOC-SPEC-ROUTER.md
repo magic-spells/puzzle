@@ -13,8 +13,8 @@ connections:
   - DECISION-D183-ROUTE-VIEWS-AGENT-FIELD
   - DECISION-D195-LINK-PREFETCH
   - DECISION-D196-NAMED-ROUTES
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:26:33.856Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 code_refs:
   - client-runtime/router/router.js
   - client-runtime/router/modes.js
@@ -197,6 +197,7 @@ Opt-in concurrent transitions — old `out` and new `in` play together ([[DECISI
 
 ## 30. Atomic location commit
 
+
 The location side effects — `pushState`/`replaceState`, `document.title`, the memory stack/index, and the outgoing scroll save — commit **in the swap's synchronous commit window, immediately before the incoming mount** ([[DECISION-D61-ATOMIC-LOCATION-COMMIT]]). URL, title, DOM and router state move together.
 
 - **Sequential:** the commit runs after the outgoing `out` (and any morph-leave) settles and the navigation is still current. A push superseded or failed during the out phase commits nothing — no phantom history entry.
@@ -208,7 +209,7 @@ The location side effects — `pushState`/`replaceState`, `document.title`, the 
 
 **Navigation result ([[DECISION-D182-NAVIGATION-RESULT]]).** `push(path)` and `replace(path)` resolve a `NavigationResult` and never reject: `{ ok: true, route, catchAll?, redirectedFrom? }` or `{ ok: false, reason, error? }`.
 
-- `ok: true` — committed (the catch-all included); `route` is the committed snapshot. `catchAll: true` is present exactly when the committed leaf is the `path: '*'` route ([[DECISION-D189-AGENT-HOOKS]]), on redirects, reused routes and same-path no-ops too; the snapshot itself carries no flag. A same-path push while that path is in flight returns the in-flight navigation's result.
+- `ok: true` — committed (the catch-all included); `route` is the committed snapshot. `catchAll: true` is present exactly when the committed leaf is the `path: '*'` route ([[DECISION-D189-AGENT-HOOKS]]), on redirects, reused routes and same-path no-ops too; the snapshot itself carries no flag. A same-path push while a push to that path is in flight returns that push's result; an in-flight pop or replace to the path is superseded instead.
 - **`push()` to the committed path:**
 
   | Situation | Behaviour |
@@ -218,7 +219,7 @@ The location side effects — `pushState`/`replaceState`, `document.title`, the 
   | A push/replace in flight (URL not moved yet) | Supersede it; rebuild with replace semantics; history unchanged |
   | A pop in flight, or a push/replace that superseded one, path or hash mode (browser already moved) | An ordinary push (`pushState`) |
   | A pop in flight, memory mode (index not moved) | Replace semantics |
-  | Any row above, called twice in a row | The second call returns the identical promise; `data()` runs once |
+  | Any row but the first, called twice in a row | The second call returns the identical promise; `data()` runs once |
 
   A guard redirect to the committed path stays a no-op (§48). `replace()` to the committed path is a no-op on the first row, joins an in-flight rebuild of that path, and is otherwise an ordinary replace.
 - A guard redirect resolves the final navigation's result; when it is `ok`, `redirectedFrom` is the path originally requested (the first one across a chain).

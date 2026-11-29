@@ -19,8 +19,8 @@ code_refs:
   - client-runtime/capabilities.js
   - types/index.d.ts
   - types/adapter.d.ts
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:28:53.164Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 Tracked `findMany` takes server query params that become part of the cache key, `store.invalidate()` marks server data stale so the views reading it refetch, and every `save()`/`delete()` exposes its pending and error state. All of it lives in the `/adapter` subpath.
@@ -107,7 +107,7 @@ data() {
 ### 4. Serialization and tooling
 
 - The HMR snapshot and the `output: 'static'` read-state island (`data-puzzle-static-read`) gain an optional `queries` field, written only when there are entries: `[key, type, query, rows, meta]` each, without load generations. Version stays `1`; older readers ignore the field. Hydration recomputes each key from its own type and query and drops an entry that does not match. Stale marks never serialize (a reload is a fresh read).
-- `PuzzleApp.idle()` and `testing`'s settled helpers already ask `_reading()`; query and stale refetches register in the same in-flight maps, so both see them.
+- `PuzzleApp.idle()` asks `_reading()`, and query and stale refetches register in the same in-flight maps it reads. `testing`'s `settled()` waits on each view's `refresh()` promise, which the settle loop keeps pending until the refetch lands, so it sees them too.
 
 ### 5. Bundle size
 

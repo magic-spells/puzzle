@@ -26,8 +26,8 @@ connections:
   - DECISION-D181-HASHED-OUTPUT-NAMES-AND-MODULEPRELOAD
   - DECISION-D184-STORE-OBSERVE
   - DECISION-D194-VITEST-PLUGIN
-verified_at: '2026-11-24T18:02:16.140Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:26:43.066Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # Puzzle release surface
@@ -135,7 +135,7 @@ Contract: §3–§6, §17, §18, §24, §28, §31, §43, §47, §57, §64–§67
 
 Commands live in `compiler/cmd/puzzle`. Global: `--no-color`; `puzzle version` = `--version` = `-v`. `build`, `dev`, `check`, `generate` and `add piece` stop when the project's installed `@magic-spells/puzzle` is across a breaking release from the CLI, naming both versions; `doctor` reports it ([[DECISION-D202-CLI-RUNTIME-VERSION-PAIR]]).
 
-- `puzzle init [app-name|path]` — `-t/--template default|static`, `-y/--yes`, `--typescript`. `default` is a single-page app; `static` is an `output: 'static'` site. Every template includes `tests/`, `vitest.config.js`, and `npm test` and `npm run preview` scripts.
+- `puzzle init|create [app-name|path]` — `-t/--template default|static`, `-y/--yes`, `--typescript`. `default` is a single-page app; `static` is an `output: 'static'` site. Every template includes `tests/`, `vitest.config.js`, and `npm test` and `npm run preview` scripts.
 - `puzzle dev [dir]` — `-p/--port` (3000), `--strict-port`, `--host`, `-o/--open`, `--fixtures`, `--profile-build`.
 - `puzzle build [dir]` — `-m/--mode production|development`, `--static`, `--hybrid`, `--fixtures` (not with prerender), `-q/--quiet` (skips the summary, page report and update notice), `--profile-build` (or `PUZZLE_PROFILE_BUILD=1`). Entry is `app/app.ts` else `app/app.js`; both is an error.
 - `puzzle preview [dir]` — `-p/--port` (4000), `--strict-port`, `--host`.

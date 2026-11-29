@@ -13,8 +13,8 @@ connections:
   - DOC-VIEW-LIFECYCLE
   - FILE-PUZZLE-VIEW
   - FILE-VIEW-MANAGER
-verified_at: '2026-11-26T23:52:46.217Z'
-verified_sha: 54ef73f8f23d7eed3a5998b1e571212b4e24200d
+verified_at: '2026-11-29T03:27:21.814Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # D136 — anchor-race enter deferral, failure recovery, leave inertness, start-abort teardown

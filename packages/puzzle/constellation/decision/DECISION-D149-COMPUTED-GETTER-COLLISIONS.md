@@ -9,8 +9,8 @@ connections:
   - COMPONENT-PUZZLE-MODEL
   - COMPONENT-STORE
   - DOC-MODELS
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:28:53.164Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 code_refs:
   - client-runtime/model.js
   - tests/model-computed-getter.test.js

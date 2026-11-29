@@ -9,8 +9,8 @@ connections:
   - FILE-STORE
   - DOC-SPEC-DATA
   - FILE-ADAPTER
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:28:53.164Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # D132 — `save()` and `delete()` serialize behind one per-record write chain
@@ -33,8 +33,10 @@ just reconciled.
 - **Never-synced `delete()` is a local removal with no request** (the server has
   no row). The delete transport is resolved *first*, so a model with no `delete`
   function or endpoint still reports the missing verb.
-- **Already-`_deleted` (or store-less) `delete()` resolves idempotently** with the
-  detached record; two concurrent deletes issue one request.
+- **An already-removed record's `delete()` resolves idempotently** with the
+  detached record, whether it was removed before the call or while the link
+  waited; two concurrent deletes issue one request. A record never added to a
+  store rejects.
 - **`_saveRecordNow` re-checks `_deleted` at run time**: a save queued behind a
   removal rejects with the same message as `record.save()` at call time instead
   of PUT-resurrecting the row. `_deleted` alone is the guard — `removeRecord` is

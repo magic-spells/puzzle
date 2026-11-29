@@ -1,6 +1,6 @@
 ---
 name: Testing strategy
-status: built
+status: verified
 connections:
   - DOC-DEVELOPMENT
   - DOC-SPEC
@@ -13,6 +13,8 @@ connections:
   - DECISION-D94-TESTING-EXPORT
   - DECISION-D185-APP-IDLE
   - DECISION-D194-VITEST-PLUGIN
+verified_at: '2026-11-29T03:26:43.066Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # Testing strategy

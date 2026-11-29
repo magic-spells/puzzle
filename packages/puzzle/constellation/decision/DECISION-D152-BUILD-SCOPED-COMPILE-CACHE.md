@@ -16,8 +16,8 @@ connections:
   - DECISION-D81-STATIC-PAGES-MODE
   - DECISION-D154-STATIC-DEV-WARM-REBUILDS
   - DECISION-D155-ROUTE-LEVEL-INVALIDATION
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:24:22.658Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 notes:
   - kind: gotcha
     text: >-

@@ -7,8 +7,8 @@ connections:
   - COMPONENT-FORMATTERS
   - FILE-FORMATTER-BUILTINS
   - DECISION-D112-STORE-ID-KEY-NORMALIZATION
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:28:53.164Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 code_refs:
   - client-runtime/dates.js
   - client-runtime/formatters/builtins.js
@@ -57,8 +57,10 @@ datetimes) are unaffected.
   subprocess per zone (Node caches the zone at startup):
   `formatters-timezone` and `model-calendar-date-roundtrip`. Comparing against a
   locally built `new Date` moves with the zone on both sides and passes while
-  broken; the zone list includes `Pacific/Honolulu` so a day shift fails
-  everywhere.
+  broken. The round-trip test runs in zones from `Pacific/Honolulu` to
+  `Pacific/Kiritimati`; `formatters-timezone` renders into those two zones, west
+  and east of every process zone it runs in, so a day-shifting `in_timezone`
+  fails in every one.
 
 ## Alternatives rejected
 

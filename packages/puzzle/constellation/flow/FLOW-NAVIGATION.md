@@ -30,8 +30,8 @@ connections:
   - DECISION-D67-HYBRID-PRERENDER
   - DECISION-D140-TAKEOVER-MOUNT-RESTORATION
   - DECISION-D196-NAMED-ROUTES
-verified_at: '2026-11-26T23:57:59.769Z'
-verified_sha: 42caff556e2193519bafa0a0d1d951072b7cf830
+verified_at: '2026-11-29T03:26:33.856Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 notes:
   - kind: state
     text: >-
@@ -54,7 +54,7 @@ The shape is **load, then leave, then commit**: nothing the user can see moves u
 1. **Request.** `push()`, `replace()`, an intercepted same-origin link click, a popstate (back/forward or `go()`), or navigation zero from `router.start()`. A named target (`{ name, params, query, hash }`) resolves to its path first; an unknown name or a missing param throws before anything starts ([[DECISION-D196-NAMED-ROUTES]]).
    - the committed path, with the chain intact and nothing in flight → no-op: no history entry, no `data()`, no scroll change; resolves `ok`
    - the committed path while something is in flight, or over an invalidated chain → a real navigation with replace semantics (an ordinary push while the browser sits on a popped entry: a path/hash-mode pop in flight, or a navigation that superseded one)
-   - the *in-flight* navigation's path → that navigation's own promise, so a double-click settles once, at its commit
+   - a push to the path an *in-flight push* is loading (or a replace of the committed path while a push rebuilds it) → that push's own promise, so a double-click settles once, at its commit; an in-flight pop or plain replace to the same path is superseded instead
    - a request from inside the commit window is parked in one last-wins slot and re-dispatched after the window closes; a displaced entry resolves `'superseded'`
 2. **Match** the path against the flattened leaf matchers in declaration order, the top-level `*` catch-all last; a trailing slash is insignificant.
    - no match and no catch-all → warn, stay, resolve `'not-found'`; the cancellation token is left alone

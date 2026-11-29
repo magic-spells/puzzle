@@ -2,7 +2,7 @@
 name: >-
   D176 — The expression language: JavaScript-shaped, one closed grammar parsed in puzzle-lang, a
   method table, functions in PuzzleKit, pipes in Sites
-status: built
+status: verified
 connections:
   - DECISION-D172-ONE-LANGUAGE-TWO-DIALECTS
   - DECISION-D173-CORE-SEMANTICS
@@ -14,6 +14,8 @@ connections:
   - COMPONENT-CODEGEN
   - COMPONENT-TEMPLATE-PARSER
   - COMPONENT-FORMATTERS
+verified_at: '2026-11-29T03:24:22.658Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # D176 — The expression language

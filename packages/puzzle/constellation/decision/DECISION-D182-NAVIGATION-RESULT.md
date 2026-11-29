@@ -20,8 +20,8 @@ notes:
       during a navigation's synchronous start. Test for the latch:
       tests/router-navigation-result.test.js "a replace() whose constructor throws leaves nothing in
       flight".
-verified_at: '2026-11-26T23:57:59.769Z'
-verified_sha: 42caff556e2193519bafa0a0d1d951072b7cf830
+verified_at: '2026-11-29T03:26:33.856Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # D182 — push()/replace() resolve a NavigationResult
@@ -61,6 +61,7 @@ type NavigationResult =
 
 ### `push()` to the committed path
 
+
 | Situation | Behaviour |
 | --- | --- |
 | Nothing in flight, chain intact | No-op, `ok` with the current route (`catchAll: true` on the catch-all) |
@@ -68,7 +69,7 @@ type NavigationResult =
 | A push or replace in flight (the URL has not moved yet) | Supersede it; rebuild with replace semantics; history unchanged |
 | A pop in flight, or a navigation that superseded one, path or hash mode (the browser already moved onto the popped entry) | An ordinary push (`pushState`), so the popped entry survives |
 | A pop in flight, memory mode (the index did not move) | Replace semantics |
-| Any row above, called twice in a row | The second call returns the identical promise; `data()` runs once |
+| Any row but the first, called twice in a row | The second call returns the identical promise; `data()` runs once |
 
 Each row has its own test in `tests/router-navigation-result.test.js`.
 

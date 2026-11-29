@@ -16,8 +16,8 @@ connections:
   - DOC-ROUTER
   - DOC-RELEASE-SURFACE
   - DECISION-D196-NAMED-ROUTES
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:26:33.856Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 ## Context

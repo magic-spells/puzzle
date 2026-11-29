@@ -27,8 +27,8 @@ notes:
       `dev.proxy` target, `'/api': process.env.API_ORIGIN` or `{ target: process.env.API_ORIGIN, …
       }`, leaves its prefix unproxied, so the config still builds
       ([[DECISION-D201-DEV-PROXY-CHANGE-ORIGIN]]); TestLoadConfigNullBehavesAsUnset pins both forms.
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:24:22.658Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # D190 — `env` config values, read as `import.meta.env.KEY`

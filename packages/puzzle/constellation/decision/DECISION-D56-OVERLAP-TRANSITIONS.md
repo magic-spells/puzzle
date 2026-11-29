@@ -1,7 +1,7 @@
 ---
 name: 'D56 — Overlapping route transitions: opt-in `transitionMode: ''overlap''` with fixed-pin positioning'
 status: verified
-verified_at: '2026-11-24T18:13:21.008Z'
+verified_at: '2026-11-29T03:26:33.856Z'
 connections:
   - DECISION-D28-ANIMATIONS
   - DECISION-D19-NAVIGATION-COMMIT
@@ -14,7 +14,7 @@ connections:
 code_refs:
   - client-runtime/router/router.js
   - client-runtime/app.js
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # D56 — Overlapping route transitions: opt-in `transitionMode: 'overlap'`
