@@ -1037,6 +1037,67 @@ describe('PuzzleView — store reactivity (the full loop)', () => {
 	});
 });
 
+describe('PuzzleView — one frame of local and record writes (D63)', () => {
+	// Every data() run, update hook, render (with what it drew), store
+	// notification and storage write, in order. A and B read todo t1; C reads no
+	// record. Rows that differ only in statement order expect the same log.
+	let log;
+	class Probe extends PuzzleView {
+		data() {
+			log.push(`${this.name} data`);
+			return this.name === 'C' ? {} : { todo: this.ctx.store.findOne('todo', 't1') };
+		}
+		beforeUpdate() { log.push(`${this.name} before`); }
+		afterUpdate() { log.push(`${this.name} after`); }
+		render() {
+			const { todo, picked } = this.getData();
+			const shown = `${todo?.completed ? '✓' : '·'}${picked ? '*' : ''}`;
+			log.push(`${this.name} render ${shown}`);
+			return h('p', {}, [text(shown)]);
+		}
+	}
+	const update = (name, shown) => [`${name} before`, `${name} render ${shown}`, `${name} after`];
+	const delivery = (a, b) => ['A data', ...update('A', a), 'B data', ...update('B', b), 'notify'];
+	const pick = (view) => view.setState('picked', true);
+
+	async function frameOf(write) {
+		log = [];
+		const store = new Store({ todo: Todo }, { storage: { getItem: () => null, setItem: () => log.push('storage') } });
+		const todo = store.createRecord('todo', { id: 't1', text: 'write tests' });
+		const views = {};
+		for (const name of ['A', 'B', 'C']) {
+			views[name] = Object.assign(new Probe(ctxWith(store)), { name });
+			await views[name].mount(container());
+		}
+		store.observe('todo', 't1', () => log.push('notify'));
+		await views.A.renderTick(); // the seed's own flush has landed
+		log = [];
+		write(views, todo, store);
+		await views.A.renderTick();
+		return log;
+	}
+
+	it.each([
+		['setState only', (v) => pick(v.A), update('A', '·*')],
+		['a record only', (v, todo) => todo.toggle(), [...delivery('✓', '✓'), 'storage']],
+		['setState, then a record', (v, todo) => (pick(v.A), todo.toggle()), [...delivery('✓*', '✓'), 'storage']],
+		['a record, then setState', (v, todo) => (todo.toggle(), pick(v.A)), [...delivery('✓*', '✓'), 'storage']],
+		['two views setState, then a record', (v, todo) => (pick(v.A), pick(v.B), todo.toggle()), [...delivery('✓*', '✓*'), 'storage']],
+		['setState in a view that reads no record, then a record', (v, todo) => (pick(v.C), todo.toggle()), [...delivery('✓', '✓'), 'storage', ...update('C', '·*')]],
+		['a record, then setState in a view that reads no record', (v, todo) => (todo.toggle(), pick(v.C)), [...delivery('✓', '✓'), 'storage', ...update('C', '·*')]],
+		['a record written during delivery', (v, todo, store) => {
+			const stop = store.observe('todo', 't1', () => (stop(), todo.update({ text: 'again' })));
+			todo.toggle();
+		}, [...delivery('✓', '✓'), 'storage', ...delivery('✓', '✓')]],
+		['setState during delivery', (v, todo, store) => {
+			const stop = store.observe('todo', 't1', () => (stop(), pick(v.C)));
+			todo.toggle();
+		}, [...delivery('✓', '✓'), 'storage', ...update('C', '·*')]],
+	])('%s', async (_shape, write, expected) => {
+		expect(await frameOf(write)).toEqual(expected);
+	});
+});
+
 describe('PuzzleView — skeleton loading (v1.8, D39)', () => {
 	// Hand-written version of what the compiler emits for a .pzl carrying a
 	// <puzzle-skeleton>: renderSkeleton attached via prototype assignment,

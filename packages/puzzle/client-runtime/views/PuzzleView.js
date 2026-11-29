@@ -3089,8 +3089,13 @@ export class PuzzleView {
 	/**
 	 * Apply a scheduled setState re-render now. A throwing user hook never
 	 * wedges the scheduler (the flag clears first; the error is reported).
+	 *
+	 * A pending store flush lands first, exactly as when the record write came
+	 * before the setState(): a handler that wrote both renders this view once,
+	 * whichever order it wrote them in (D63).
 	 */
 	flushUpdates() {
+		if (this.#updateScheduled && this.ctx.store?._flushScheduled) this.ctx.store.flush();
 		// D146: the setState re-render path re-enters from a rAF/timer callback, which
 		// can land inside a suspended prepared data()'s window. Fence the whole body
 		// (not just the render) so the error context and boundary funnel below read
