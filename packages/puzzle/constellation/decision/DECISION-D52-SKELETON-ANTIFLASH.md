@@ -11,10 +11,10 @@ connections:
   - DOC-PUZZLE-FILE
   - DOC-SPEC
   - DOC-SPEC-VIEW
-verified_at: '2026-11-29T03:27:21.814Z'
+verified_at: '2026-11-29T20:34:23.789Z'
 code_refs:
   - client-runtime/views/PuzzleView.js
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # D52 — Skeleton anti-flash: opt-in `min-duration` hold; no error section

@@ -14,16 +14,17 @@ connections:
   - DECISION-D65-PER-ROUTE-TRANSITION-MODE
   - DOC-TESTING
   - COMPONENT-DEV-SERVER
-verified_at: '2026-11-01T19:24:02.433Z'
-verified_sha: eec9ac3752f9949b92e3d63609700f34a3ae241f
+  - DECISION-D147-IMPLICIT-TWO-WAY-BINDING
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # Real-browser transition and navigation smoke
 
 A deliberately small Chromium + WebKit Playwright suite for what jsdom cannot do: real
-animation timing, real history, real scroll, real connection limits. It complements the
-vitest suites; it does not replace them. Specs in `tests-browser/`. Run with
-`npm run test:browser`.
+animation timing, real history, real scroll, real connection limits, real form-control
+events. It complements the vitest suites; it does not replace them. Specs in
+`tests-browser/`. Run with `npm run test:browser`.
 
 - `transitions`: sequential mode keeps only the outgoing view mid-transition, then the
   destination alone; overlap mode has both coexisting, then the destination alone with no
@@ -39,10 +40,18 @@ vitest suites; it does not replace them. Specs in `tests-browser/`. Run with
 - `dev-reload`: `puzzle dev` live reload across eight tabs on one origin. One tab (Web
   Locks) holds the only SSE stream and relays over a BroadcastChannel; without that, about
   six tabs exhaust the browser's per-host connection limit and later requests hang.
+- `bind-reentry`: a hand-built view equivalent to `{#if editing}` over a `change`-bound
+  number field. The test types into the field and presses Escape, which hides it.
+  Chromium fires `change` from inside that removal and WebKit fires nothing; in both the
+  view must survive and show whatever the engine committed
+  ([[DECISION-D147-IMPLICIT-TWO-WAY-BINDING]]).
 
 Harness: `playwright.config.js` starts two dev servers with `go run` against the repo
 compiler: `examples/transitions-demo` on :4173 (memory mode, two apps side by side) and
 `examples/stays` on :4174 (path mode, tall pages for history and scroll). `dev-reload`
 starts its own server on :4175 over a temp app it edits, so the shared servers stay
-untouched. One worker, fully serial (timing assertions are order-sensitive); timeouts are
-generous because `go run` recompiles the compiler on cold start.
+untouched. `bind-reentry` uses neither: it answers `http://bind.test/` with `page.route`,
+serving an inline page and the modules straight from `client-runtime/`, so it runs the
+working tree's runtime with no build. One worker, fully serial (timing assertions are
+order-sensitive); timeouts are generous because `go run` recompiles the compiler on cold
+start.

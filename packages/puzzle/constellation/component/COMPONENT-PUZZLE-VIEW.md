@@ -17,8 +17,8 @@ connections:
   - DECISION-D188-TICK
   - DECISION-D191-SET-STATE-GET-STATE
   - DECISION-D197-SHARE
-verified_at: '2026-11-29T02:58:48.779Z'
-verified_sha: 6ecdcf4cdb57457c646566168c3f54b8b5dcded2
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 notes:
   - kind: state
     text: >-
@@ -136,9 +136,15 @@ a preloaded owner with no manager.
 coerces (`v` string, `vn` number with `''` → `null` and NaN skipped, `c` boolean),
 then writes: local → `setState` + `refresh`; record (duck-typed `update` + string
 `_type`; this file never imports model.js) → validated `update()`; plain object →
-mutate + repaint. Failures report as `phase: 'bind'`. Two dev-only diagnostics:
-a `data()` commit reverting a bound local key, and a bound plain object replaced
-without the value (checked only after the next completed render).
+mutate + repaint. The local and plain-object refresh is synchronous unless a
+render is on the stack: while the view manager's exported `passes` is non-zero,
+`#bindWrite` sets `#rerunData` and calls `#scheduleRender()` instead, so the
+re-run happens in the next frame's `flushUpdates()`. A rejected write and a
+synchronous refresh's `data()` failure report as `phase: 'bind'`; a `data()`
+failure in that frame's re-run reports as `phase: 'refresh'`. Two dev-only
+diagnostics: a `data()` commit reverting a bound local key, and a bound plain
+object replaced without the value (checked only after the next completed
+render).
 
 ## Internal members
 

@@ -1,7 +1,7 @@
 ---
 name: D64 — this.memo(key, deps, factory) for reference-stable derived values
 status: verified
-verified_at: '2026-11-29T03:27:21.814Z'
+verified_at: '2026-11-29T20:34:23.789Z'
 connections:
   - DECISION-D16-COMPOSITION-SLOTS-CALLBACKS
   - COMPONENT-PUZZLE-VIEW
@@ -9,7 +9,7 @@ connections:
   - DOC-USER-GUIDE
 code_refs:
   - client-runtime/views/PuzzleView.js
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # D64 — `this.memo(key, deps, factory)` for reference-stable derived values

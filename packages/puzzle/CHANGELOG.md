@@ -306,6 +306,16 @@ Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos
   (exit animation, `destroyed()`/`mounted()`, local state lost); the
   development warning says to give one loop its own keys or wrap each loop in
   its own element.
+- **A focused, edited number field no longer destroys its view when a render
+  removes it (Chromium).** Chromium commits the typed text with a
+  `change` event as the field is removed, and the two-way bound field (D147)
+  re-rendered its view inside the render that was removing it, which threw
+  `NotFoundError` and left an empty spot where the view was. Ordinary paths hit
+  it: an inline editor closed with Escape, a list row removed while its number
+  field was focused, and a dialog closing over a field its parent owns (there
+  the dialog was lost). A bound write made during a render now renders with the
+  next frame, which also covers a render that moves or disables the field and a
+  hook that calls `focus()` inside a render. Broken since 0.5.0.
 
 ## 0.10.0 — 2026-11-20
 

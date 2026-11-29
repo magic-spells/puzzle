@@ -1,14 +1,14 @@
 ---
 name: 'D15 — One component model: classes extending a plain `PuzzleView` (not a web component)'
 status: verified
-verified_at: '2026-11-29T03:27:21.814Z'
+verified_at: '2026-11-29T20:34:23.789Z'
 connections:
   - COMPONENT-PUZZLE-VIEW
   - DECISION-D17-RENDER-FUNCTIONS-VDOM
   - DOC-SPEC-ANATOMY
 code_refs:
   - client-runtime/views/PuzzleView.js
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # D15 — One component model: classes extending a plain `PuzzleView`

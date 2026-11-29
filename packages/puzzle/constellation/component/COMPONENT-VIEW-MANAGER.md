@@ -12,8 +12,8 @@ connections:
   - FILE-COMPONENT-SLOT
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
   - DECISION-D180-COMPONENT-SLOT
-verified_at: '2026-11-29T02:58:48.779Z'
-verified_sha: 6ecdcf4cdb57457c646566168c3f54b8b5dcded2
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 notes:
   - kind: state
     text: >-
@@ -162,6 +162,14 @@ changed props rerun `data()`, slot-only changes only rerender.
   trust, and later diffs against them are forbidden; `renderFresh` releases those
   trees through `releaseNode` (instances, refs, `outside` listeners, portals),
   clears only the recorded range and mounts fresh.
+- **Renders nest**: a child re-rendered inside its parent's patch runs a
+  `render()` of its own. The module-level `passes` counts the `render()` calls
+  on the stack, for every view; it is decremented in `render()`'s `finally`, so
+  a mount or patch that throws cannot leave it raised, and the outermost call
+  drops the pass's `outgoing` snapshots and routed-pin record. It is exported
+  because [[COMPONENT-PUZZLE-VIEW]]'s bind write reads it: a bound write that
+  arrives while it is non-zero waits for the next frame instead of rendering
+  inside the patch in progress ([[DECISION-D147-IMPLICIT-TWO-WAY-BINDING]]).
 
 ## Runtime component selection ([[DECISION-D180-COMPONENT-SLOT]])
 

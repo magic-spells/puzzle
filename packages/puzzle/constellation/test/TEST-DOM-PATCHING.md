@@ -24,8 +24,8 @@ connections:
   - DOC-EVENTS
   - DOC-THIRD-PARTY-DOM
   - DOC-TESTING
-verified_at: '2026-11-29T03:12:29.786Z'
-verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # ViewManager DOM patching, events, and bindings
@@ -61,7 +61,15 @@ and what it promises not to touch. Run with
 - **URL safety** (`url-safety`, D186): dynamic URL bindings drop script schemes.
 - **Two-way binding** (`binding`, `bind-plain-object-containment`, D147): local state,
   record, plain object and primitive bind roots, the coercion matrix, handler
-  memoization.
+  memoization. A `change`-committed write is rendered before a `submit` in the same
+  task (the handler sees the new derived total and an enabled submit button), which
+  fails if every bound write waits for a frame. The block "a change fired inside a
+  patch" mocks `Element.prototype.remove` to act like Chromium's, which jsdom never
+  does: removing a subtree that holds the focused, edited field fires `change` on it
+  first, and throws `NotFoundError` if a listener already took the node out. A render
+  removing the edited field (local and plain-object arms) and a wrapper hiding its
+  slot over a field its parent owns each keep the view alive and render the write;
+  the wrapper case is the one a per-view "patch running" flag fails.
 - **Mount-failure ownership** (`mount-*`, `first-mount-throw`,
   `failed-child-under-cached-vnode`): a throwing enter hook leaves the mounted tree
   alone; first-mount recovery survives a same-turn parent re-render, a superseding

@@ -1,7 +1,7 @@
 ---
 name: 'D38 — Event modifiers: `@event:modifier={…}`, key filters, canonical order'
 status: verified
-verified_at: '2026-11-29T03:27:21.814Z'
+verified_at: '2026-11-29T20:34:23.789Z'
 connections:
   - COMPONENT-TEMPLATE-PARSER
   - COMPONENT-VIEW-MANAGER
@@ -14,7 +14,7 @@ connections:
   - DECISION-D187-PASSIVE-CAPTURE
 code_refs:
   - client-runtime/views/viewManager.js
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # D38 — Event modifiers: `@event:modifier[:modifier…]={ handler }`

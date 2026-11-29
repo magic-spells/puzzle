@@ -6,8 +6,8 @@ language: javascript
 summary: Component state, lifecycle, tracking, refs, memo, skeleton, and animation orchestration.
 connections:
   - COMPONENT-PUZZLE-VIEW
-verified_at: '2026-11-29T03:12:29.786Z'
-verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # PuzzleView.js

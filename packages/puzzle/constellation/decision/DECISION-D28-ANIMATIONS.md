@@ -1,7 +1,7 @@
 ---
 name: "D28 — View & component animations: no-wrapper WAAPI, sequential transitions, fill-release"
 status: verified
-verified_at: '2026-11-29T03:26:33.856Z'
+verified_at: '2026-11-29T20:34:23.789Z'
 connections:
   - COMPONENT-PUZZLE-VIEW
   - COMPONENT-ROUTER
@@ -17,7 +17,7 @@ code_refs:
   - client-runtime/router/router.js
   - client-runtime/views/PuzzleView.js
   - client-runtime/views/viewManager.js
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # D28 — View and component animations: no-wrapper WAAPI, fill-release, one animator
