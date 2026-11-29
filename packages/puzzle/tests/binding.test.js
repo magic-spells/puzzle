@@ -18,7 +18,7 @@ import { Store } from '../client-runtime/datastore/store.js';
 import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
 import { setErrorHandler } from '../client-runtime/errors.js';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
-import { ViewNode } from '../client-runtime/views/ViewNode.js';
+import { ViewNode, SLOT_TAG } from '../client-runtime/views/ViewNode.js';
 import LocalForm from './fixtures/binding/LocalForm.compiled.js';
 import RecordForm from './fixtures/binding/RecordForm.compiled.js';
 import PlainForm from './fixtures/binding/PlainForm.compiled.js';
@@ -99,6 +99,40 @@ describe('implicit binding — local-state arm', () => {
 		// setState arms a frame, the synchronous refresh() renders and disarms it.
 		expect(report.renders).toBe(1);
 		expect(view.instance.getData().draft).toBe('be');
+	});
+
+	it('renders a change-committed write before a submit in the same task', async () => {
+		// <form @submit={ save(event) }><input type="number" value={ qty } />
+		// <button type="submit" disabled={ !valid } /></form>, total and valid from data()
+		const seen = [];
+		class Order extends PuzzleView {
+			created() {
+				this.setState({ qty: 0 });
+			}
+			data() {
+				const { qty } = this.getState();
+				return { total: qty * 10, valid: qty > 0 };
+			}
+			render() {
+				const d = this.getData();
+				return new ViewNode('form', { '@submit': () => seen.push(this.getData().total) }, [
+					new ViewNode('input', { type: 'number', value: d.qty, '@change:bind': this.__bind(null, 'qty', 'vn') }),
+					new ViewNode('button', { type: 'submit', disabled: !d.valid }),
+				]);
+			}
+		}
+		const view = await mount(Order);
+		const input = view.find('input');
+		input.value = '5';
+		// Enter in the field, as Chromium and WebKit run it: `change` commits the
+		// edit, then implicit submission checks the default button and fires
+		// `submit`, all in one task with no frame between them.
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+		const enabled = !view.find('button').disabled;
+		if (enabled) view.element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+		expect(enabled).toBe(true);
+		expect(seen).toEqual([50]);
 	});
 
 	it('writes nothing back to the element on the echo render — caret preserved', async () => {
@@ -482,6 +516,103 @@ describe('implicit binding — plain-object arm', () => {
 			expect.objectContaining({ phase: 'bind', view: view.instance })
 		);
 		setErrorHandler(view.ctx, null);
+	});
+});
+
+describe('implicit binding — a change fired inside a patch', () => {
+	// {#if editing}<input type="number" value={ qty } />{:else}<button/>{/if}<p>{ total }</p>,
+	// bound to local state or to a plain object
+	const editor = (plain) =>
+		class extends PuzzleView {
+			line = { qty: 1 };
+			created() {
+				this.setState({ editing: true, qty: 1 });
+			}
+			data() {
+				return { total: (plain ? this.line.qty : this.getState().qty) * 10 };
+			}
+			render() {
+				const d = this.getData();
+				const input = new ViewNode('input', {
+					type: 'number',
+					value: plain ? this.line.qty : d.qty,
+					'@change:bind': this.__bind(plain ? this.line : null, 'qty', 'vn'),
+				});
+				return new ViewNode('div', {}, [
+					d.editing ? input : new ViewNode('button', {}),
+					new ViewNode('p', {}, [new ViewNode('text', { value: String(d.total) })]),
+				]);
+			}
+		};
+
+	// Types 7 into `field` without committing it, and makes remove() act like
+	// Chromium's, which jsdom never imitates: removing a subtree that holds the
+	// focused, edited control fires `change` on it once, first, and throws
+	// NotFoundError if a listener already took the node out.
+	const typeUncommitted = (field) => {
+		field.value = '7';
+		const remove = Element.prototype.remove;
+		vi.spyOn(Element.prototype, 'remove').mockImplementation(function () {
+			const parent = this.parentNode;
+			if (field && this.contains(field)) {
+				const edited = field;
+				field = null;
+				edited.dispatchEvent(new Event('change', { bubbles: true }));
+				if (this.parentNode !== parent) throw new DOMException('no longer a child', 'NotFoundError');
+			}
+			remove.call(this);
+		});
+	};
+
+	it.each([false, true])('a render removing the edited field keeps the view and the write (plain=%s)', async (plain) => {
+		const view = await mount(editor(plain));
+		typeUncommitted(view.find('input'));
+		view.instance.setState({ editing: false });
+		await settled();
+
+		expect(view.instance.isDestroyed).toBe(false);
+		expect(view.find('button')).not.toBeNull();
+		expect(view.find('p').textContent).toBe('70');
+	});
+
+	it('a wrapper hiding its slot keeps itself and the write of the field the parent owns', async () => {
+		// <Wrap><input type="number" value={ qty } /></Wrap><p>{ total }</p>, where Wrap
+		// renders {#if open}<div><Children/></div>{:else}<em/>{/if}
+		let wrap;
+		class Wrap extends PuzzleView {
+			created() {
+				wrap ??= this;
+				this.setState({ open: true });
+			}
+			render() {
+				const slot = new ViewNode('div', {}, [new ViewNode(SLOT_TAG)]);
+				return new ViewNode('section', {}, [this.getData().open ? slot : new ViewNode('em', {})]);
+			}
+		}
+		class Page extends PuzzleView {
+			created() {
+				this.setState({ qty: 1 });
+			}
+			data() {
+				return { total: this.getState().qty * 10 };
+			}
+			render() {
+				const d = this.getData();
+				const input = new ViewNode('input', { type: 'number', value: d.qty, '@change:bind': this.__bind(null, 'qty', 'vn') });
+				return new ViewNode('div', {}, [
+					new ViewNode(Wrap, {}, [input]),
+					new ViewNode('p', {}, [new ViewNode('text', { value: String(d.total) })]),
+				]);
+			}
+		}
+		const view = await mount(Page);
+		typeUncommitted(view.find('input'));
+		wrap.setState({ open: false });
+		await settled();
+
+		expect(wrap.isDestroyed).toBe(false);
+		expect(view.find('em')).not.toBeNull();
+		expect(view.find('p').textContent).toBe('70');
 	});
 });
 
