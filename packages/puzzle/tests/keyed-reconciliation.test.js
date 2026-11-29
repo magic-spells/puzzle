@@ -111,6 +111,29 @@ describe('keyed identity — type-preserving (tag, key) pairs', () => {
 		expect(warn).not.toHaveBeenCalled();
 	});
 
+	it('siblings sharing a key under different tags keep their own nodes when they swap', () => {
+		const tree = (tags) => h('ul', {}, tags.map((tag) => h(tag, { key: 'k' }, [text(tag)])));
+		const { vm, container } = mount(tree(['li', 'p']));
+		const [li, p] = container.querySelector('ul').children;
+		vm.render(tree(['p', 'li']));
+		const after = container.querySelector('ul').children;
+		expect(after[0]).toBe(p);
+		expect(after[1]).toBe(li);
+	});
+
+	it('a re-render with every keyed row in place builds no key map', () => {
+		// A row key reaching Map#set can only be keyIndex's set(key, index): the dev
+		// duplicate-key check keeps keys in a Set. The unkeyed head must not put the
+		// rows out of step.
+		const keys = ['k1', 'k2', 'k3'];
+		const row = (k) => h('li', { key: k }, [text(k)]);
+		const tree = () => h('ul', {}, [h('li', {}, [text('head')]), ...keys.map(row)]);
+		const { vm } = mount(tree());
+		const set = vi.spyOn(Map.prototype, 'set');
+		vm.render(tree());
+		expect(set.mock.calls.filter(([k]) => keys.includes(k))).toEqual([]);
+	});
+
 	it('a genuine duplicate (same tag AND same key) still warns', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const { vm } = mount(list(['dup', 'dup']));
