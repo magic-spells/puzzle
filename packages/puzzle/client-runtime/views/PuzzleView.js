@@ -1597,11 +1597,11 @@ export class PuzzleView {
 	 * @returns {Promise<void> | undefined} the pending commit for an async data(),
 	 *   undefined when the run committed synchronously (or was a no-op)
 	 */
-	refresh({ params, props, route } = {}) {
+	refresh(input) {
 		// D146: a refresh runs against this view's COMMITTED params/route, so a
 		// prepared async data() suspended on another route must not bleed its
 		// destination scope into this run's data() through the getters.
-		return this.#withCommittedScope(() => this.#refreshInner({ params, props, route }));
+		return this.#withCommittedScope(() => this.#refreshInner(input));
 	}
 
 	/** @param {RefreshInput} [input] */
