@@ -404,6 +404,11 @@ func Build(root string, opts Options) error {
 			return err
 		}
 	}
+	if mode != "static" {
+		if err := stampBuild(staging); err != nil {
+			return err
+		}
+	}
 
 	// Prerender modes (D67 hybrid / D81 static): render each route inside staging,
 	// AFTER the shell (public/index.html) has been copied in — the prerender
@@ -596,6 +601,7 @@ var reservedOutputNames = map[string]bool{
 	"app.js":     true,
 	"app.js.map": true,
 	"styles.css": true,
+	BuildFile:    true,
 }
 
 // chunksDirName is the dist-relative directory the SPA pass emits lazy chunks
@@ -623,8 +629,8 @@ func PublicDir(root string) string {
 
 // ValidatePublic reports an error if the app's public/ tree contains a
 // ROOT-LEVEL file whose name collides with a reserved compiler output
-// (app.js, app.js.map, styles.css). Such a file would be copied over the
-// bundle/stylesheet the build just produced. Nested occurrences are allowed. It
+// (app.js, app.js.map, styles.css, puzzle-build.json). Such a file would be
+// copied over the bundle, stylesheet or build file the build just produced. Nested occurrences are allowed. It
 // is exported so `puzzle dev` (a separate package) can revalidate on every
 // incremental rebuild. No public/ dir is not an error.
 //

@@ -43,6 +43,17 @@ notes:
       snapshot stay on the committed route; (b) step 3's departure capture is skipped (null) and a
       second popstate saves nothing, so no entry is given a position from a page it never showed.
       The committed page's position was saved when the first pop left it.
+  - kind: state
+    text: >-
+      0.10.1 (D203): the lazy-resolution step (after guards, before construction) keeps its failure
+      exit (onError, a pop's URL put back, 'error' resolved) and adds a follow-up beside it. Outside
+      memory mode, unless the page's build id is the one this tab last reloaded away from
+      (sessionStorage.puzzleBuild), the router fetches puzzle-build.json uncached; when its id
+      differs from the shell's puzzle-build meta and no navigation has started since, it writes the
+      target URL with the navigation's verb (a push adds an entry; a replace or a pop rewrites the
+      current one; a guard redirect does as its navigation does), records the page's id in
+      sessionStorage.puzzleBuild and calls location.reload(). Navigation #0 included. See
+      DOC-SPEC-ROUTER §62.
 ---
 
 # Navigation pipeline

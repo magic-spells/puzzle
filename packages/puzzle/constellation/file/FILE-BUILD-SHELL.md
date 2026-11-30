@@ -13,6 +13,14 @@ connections:
   - TEST-BUILD-AND-DEV-PIPELINE
 verified_at: '2026-11-29T03:24:22.658Z'
 verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+notes:
+  - kind: state
+    text: >-
+      0.10.1: the `</head>` insertion logic moved out of `insertHeadLinks` into `insertHead(source,
+      tags)`, which returns an error when the shell has no `</head>`; `insertHeadLinks` wraps it
+      ("inserting head links: …") and `stampBuild` (buildfile.go, DECISION-D203-BUILD-FILE) uses it
+      for the puzzle-build meta and ignores the error. One indent rule for preloads, stylesheet
+      links and the build meta.
 ---
 
 # shell.go

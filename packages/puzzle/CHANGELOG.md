@@ -280,6 +280,36 @@ Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos
 
 ### Fixed
 
+- **A tab opened before a deploy can still navigate to a lazy route.** The
+  deploy removed the chunk files the old tab's route table names, so the
+  host answered 404 (or index.html, which the import refuses), the router
+  reported `onError` and the click did nothing. Every SPA and hybrid build now
+  writes `puzzle-build.json` (`{ "id", "builtAt" }`) beside `index.html` and
+  the same id into the shell as `<meta name="puzzle-build">`. The id is a hash
+  of the emitted files, so the same output gives the same id. When a
+  `lazy()` view or layout fails to load, the navigation still fails as before
+  (`onError` hears it, `push()` and `replace()` resolve `'error'` at the same
+  moment), and the router also fetches `puzzle-build.json`, bypassing the HTTP
+  cache. If the file names another build and nothing has navigated since, the
+  router writes the target URL as the navigation would have (a push adds an
+  entry, a replace or a pop rewrites the current one, and a guard redirect
+  does as its navigation does) and reloads it, which loads the new build at
+  that page. Everything else stays on the page as before: the same build (a
+  chunk missing from this deploy, or a mistake in the app), offline, a failed
+  request, a response that is not the build file, a shell without the meta.
+  A tab never reloads a document whose build id is the one it just reloaded
+  away from (it keeps that id in `sessionStorage`), so a host serving a stale
+  cached shell costs one wasted reload, not a loop. Memory mode, prefetch,
+  `output: 'static'` and `puzzle dev` (whose live reload already reloads open
+  tabs) are unchanged. The fix depends on the host serving a fresh
+  `index.html` after a deploy, and on it not caching `puzzle-build.json` any
+  more than `index.html`; the `puzzle add deploy` templates and `puzzle
+  preview` do both. A tab that reloads into a stale shell stays on the old
+  build until the user reloads. A root-level `public/puzzle-build.json` now
+  fails the build, as `public/app.js` does. Apps that use `lazy()` grow 183
+  bytes of JS gzip (`examples/blog`); apps that do not are unchanged in JS,
+  but every SPA and hybrid shell gains the build meta (46 bytes raw;
+  `index.html` +21 to +24 B gzip in the examples).
 - **A `data()` key named like an `Object.prototype` member is dropped when
   `data()` stops returning it.** A key such as `toString` or `constructor`
   stayed visible to the template after a later `data()` run left it out.

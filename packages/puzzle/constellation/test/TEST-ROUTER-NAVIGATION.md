@@ -32,6 +32,31 @@ connections:
   - DOC-TESTING
 verified_at: '2026-11-29T03:26:33.856Z'
 verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+notes:
+  - kind: state
+    text: >-
+      0.10.1 adds tests/router-lazy-reload.test.js (22 jsdom tests; fetch stubbed with
+      vi.stubGlobal, the shell's puzzle-build meta added to document.head, sessionStorage cleared
+      before each test). A newer build reloads after push (which resolves 'error' before the build
+      file answers, and has written the marker by the time it reloads), replace, pop, both
+      guard-redirect verbs and navigation #0 (direct, and through a guard redirect; the entry is
+      rewritten); the file is asked under routerBase, without the locale prefix, and beside the
+      document in hash mode; a tab that reloaded before reloads again for a later deploy or a
+      rollback. The same id, a rejected fetch, a non-JSON body, JSON without an id, no meta (no
+      request), a document carrying the marker (no request), storage that throws (no request), a
+      navigation that took over during the check (marker left unset) or before the failure landed,
+      memory mode and a failed prefetch all stay put. jsdom cannot perform location.reload(); it
+      reports "Not implemented: navigation" through console.error, which the tests count.
+      tests-browser/stale-chunk.spec.js builds a temp split app (port 4176), deploys v1 then v2
+      under an open tab and checks a click loads the new build on a 404 host and an
+      index.html-rewrite host, each in path and hash mode; a chunk the running build itself lacks,
+      and a failed request for the build file, stay on the page. Two apps that navigate by
+      themselves (home going on into the lazy route with an onError that sends an empty page home; a
+      guard bouncing through a login view) load once on an up-to-date host and twice on a host
+      serving the v1 shell and entry beside v2's chunks and build file (116-229 in 2 s without the
+      marker), on Chromium and WebKit. router-lazy, router-failed-pop-url and
+      router-guard-redirect-pop-url are unchanged from 0.10.1: their documents carry no meta, so a
+      failed load stays put without a request.
 ---
 
 # Router navigation, matching, and commit atomicity

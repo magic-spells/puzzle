@@ -145,6 +145,18 @@ connections:
   - DECISION-D196-NAMED-ROUTES
 verified_at: '2026-11-29T03:26:33.856Z'
 verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+notes:
+  - kind: state
+    text: >-
+      0.10.1 (D203): a lazy() rejection still takes loading → failed, and push()/replace() resolve
+      'error' at the same moment as before. Afterwards, outside memory mode and unless the page's
+      build id is the one this tab last reloaded away from (sessionStorage.puzzleBuild), the router
+      fetches puzzle-build.json; when its id differs from the shell's puzzle-build meta and no
+      navigation has started since, it commits the location only (URL, title, departure scroll save;
+      no tree, no router.current), records the page's id and reloads the document. Navigation #0
+      included. The same id, a failed request, a body without an id, storage that throws or a
+      superseded navigation leave the machine in 'failed'. See DOC-SPEC-ROUTER §62 and
+      DECISION-D203-BUILD-FILE.
 ---
 
 # Navigation state machine

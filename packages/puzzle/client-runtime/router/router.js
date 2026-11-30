@@ -45,12 +45,12 @@ import { checkAgentRoutes, routeViews } from './routeViews.js';
 import { routeNames, targetPath } from './routeNames.js';
 // D163's resolver, reached ONLY through `typeof __PUZZLE_HAS_LAZY__ …` probes
 // (the D89 gate). The build's usage scan sets the define false for a project
-// whose source never calls lazy(); MinifySyntax then folds all three call sites
+// whose source never calls lazy(); MinifySyntax then folds every call site
 // below and lazy.js tree-shakes out. Undefined (vitest / a third-party bundler)
 // ⇒ probe is true, so behavior is identical. Each probe MUST be inlined at its
 // site — a named const is not constant-propagated by esbuild and would keep the
 // import alive.
-import { hasLazyRouteViews, isLazyView, resolveRouteViews } from './lazy.js';
+import { hasLazyRouteViews, isLazyView, onNewBuild, resolveRouteViews } from './lazy.js';
 // link prefetch (D195) loads lazy route code, so it rides the same gate: an app
 // with no lazy() has nothing to prefetch and the module folds out with lazy.js.
 import { setPrefetchDefault, unwatchLinks, watchLinks } from './prefetch.js';
@@ -1530,6 +1530,24 @@ export class Router {
 					'[puzzle] lazy route view failed to load:',
 					err
 				);
+				// A failed load is how a tab opened before a deploy finds its build gone:
+				// the deploy removed the chunks its route table names, so every retry
+				// would fail too. The failure below resolves as it always has, and beside
+				// it the router asks whether a new build replaced this one (D203;
+				// onNewBuild has the rule). When
+				// one has, and nothing has navigated since, the navigation finishes as a
+				// document load: write the target URL (a push adds the entry; a replace or
+				// a pop, whose URL recovery has put back, rewrites it; a guard redirect
+				// does as its navigation does) and reload it, which fetches the current
+				// build. A reload, because assigning a hash URL loads no document. A
+				// urlless mode has no document URL.
+				if (!this.#mode?.urlless) {
+					onNewBuild(this.#mode ? 'puzzle-build.json' : this.url('/puzzle-build.json', { locale: false }), () => {
+						if (token !== this.#token) return false;
+						this.#commitLocation({ rawPath, entry, push, replace: true, memoryIndex, departScroll });
+						return true;
+					});
+				}
 				// Pre-commit failure, exactly like the data() failure below: no fresh view
 				// exists yet, so history and the mounted tree are untouched and this is a
 				// plain failed push (D61). The ADDRESS BAR is the exception after a

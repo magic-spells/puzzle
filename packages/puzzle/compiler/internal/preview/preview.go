@@ -29,6 +29,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/magic-spells/puzzle/compiler/internal/build"
 	"github.com/magic-spells/puzzle/compiler/internal/config"
 	"github.com/magic-spells/puzzle/compiler/internal/fsutil"
 	"github.com/magic-spells/puzzle/compiler/internal/keys"
@@ -174,6 +175,10 @@ func Handler(dist, mode string) http.Handler {
 			// a built 404.html must be served with.
 			writeHTML(w, res.File, res.Status)
 		default:
+			// The build file must never come from a cache, like the HTML (D203).
+			if res.File == filepath.Join(dist, build.BuildFile) {
+				w.Header().Set("Cache-Control", "no-cache")
+			}
 			http.ServeFile(w, r, res.File)
 		}
 	})

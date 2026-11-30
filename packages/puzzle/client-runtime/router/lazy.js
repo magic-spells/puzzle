@@ -8,7 +8,7 @@
  *
  * Every reference to this module from router.js sits behind the
  * `__PUZZLE_HAS_LAZY__` probe (D89 pattern), so an app whose source never calls
- * `lazy()` folds all three call sites dead and tree-shakes the whole module
+ * `lazy()` folds every call site dead and tree-shakes the whole module
  * out. That is why `validateRouteView` lives in router.js and the shared
  * class-shape helpers live in viewClass.js: route validation runs in every app,
  * lazy or not, and must not be what keeps the resolver alive.
@@ -38,6 +38,32 @@ import { describeValue, isViewClass } from './viewClass.js';
 
 /** @type {WeakMap<object, LazyState>} */
 const lazyViews = new WeakMap();
+
+/**
+ * Reload the page when a newer build has replaced the one this document runs
+ * (D203): the id in puzzle-build.json, fetched past the HTTP cache, against the
+ * shell's `puzzle-build` meta. `then` writes the target URL and says whether the
+ * failed navigation still owns the page. The tab remembers the id it reloads
+ * away from (`sessionStorage.puzzleBuild`), and a document that still carries
+ * that id is a stale shell the reload did not replace, so it never reloads: a
+ * host serving one costs one wasted reload, not a loop. A document with no id,
+ * a failed request, a body that is not the build file and storage that throws
+ * stay on the page. A callback keeps the router's folded call site free of new
+ * names, which shift the minifier's naming in apps without lazy().
+ *
+ * @param {string} url
+ * @param {() => boolean} then
+ */
+export async function onNewBuild(url, then) {
+	const id = /** @type {HTMLMetaElement | null} */ (document.querySelector('meta[name="puzzle-build"]'))?.content;
+	try {
+		const build = id && id !== sessionStorage.puzzleBuild && (await (await fetch(url, { cache: 'no-store' })).json());
+		if (build?.id && build.id !== id && then()) {
+			sessionStorage.puzzleBuild = id;
+			location.reload();
+		}
+	} catch {}
+}
 
 /**
  * Mark a zero-argument async loader for use in a route `view` or `layout`.

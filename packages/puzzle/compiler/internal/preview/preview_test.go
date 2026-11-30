@@ -54,6 +54,24 @@ func TestPreviewSPAFallback(t *testing.T) {
 	}
 }
 
+// The build file is never served for a cache to keep (D203); other assets keep
+// the plain file-server headers.
+func TestPreviewBuildFileIsNoCache(t *testing.T) {
+	dist := writeDist(t, map[string]string{
+		"index.html":        `<html><body></body></html>`,
+		"app.js":            "console.log(1)",
+		"puzzle-build.json": `{"id":"ABCDEFGH"}`,
+	})
+
+	rec := get(t, dist, serve.ModeSPA, "/puzzle-build.json")
+	if rec.Code != http.StatusOK || rec.Body.String() != `{"id":"ABCDEFGH"}` || rec.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatalf("build file = %d %q, Cache-Control %q", rec.Code, rec.Body.String(), rec.Header().Get("Cache-Control"))
+	}
+	if got := get(t, dist, serve.ModeSPA, "/app.js").Header().Get("Cache-Control"); got != "" {
+		t.Fatalf("app.js Cache-Control = %q, want none", got)
+	}
+}
+
 // TestPreviewHybridServesPrerenderedPageFirst proves the prerendered page beats
 // the shell, while an unprerendered route still reaches the router's shell.
 func TestPreviewHybridServesPrerenderedPageFirst(t *testing.T) {
