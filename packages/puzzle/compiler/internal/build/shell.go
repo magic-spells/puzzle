@@ -313,30 +313,43 @@ func insertHeadLinks(source, prefix, stylesheet string, chunks []string, crossor
 	if stylesheet == "" && len(chunks) == 0 {
 		return source, nil
 	}
+	var tags []string
+	if stylesheet != "" {
+		tags = append(tags, `<link rel="stylesheet" href="`+html.EscapeString(prefix+stylesheet)+`">`)
+	}
+	for _, chunk := range chunks {
+		tag := `<link rel="modulepreload" href="` + html.EscapeString(prefix+chunk) + `"`
+		if crossorigin != "" {
+			tag += " " + crossorigin
+		}
+		tags = append(tags, tag+">")
+	}
+	out, err := insertHead(source, tags)
+	if err != nil {
+		return "", fmt.Errorf("inserting head links: %w", err)
+	}
+	return out, nil
+}
+
+// insertHead places tags, one per line at the indent of </head>, just before it.
+func insertHead(source string, tags []string) (string, error) {
 	end := headEndRE.FindStringIndex(source)
 	if end == nil {
-		return "", fmt.Errorf("inserting head links: missing </head>")
+		return "", fmt.Errorf("missing </head>")
 	}
 	lineStart := strings.LastIndex(source[:end[0]], "\n") + 1
 	indent := source[lineStart:end[0]]
 	if strings.TrimSpace(indent) != "" {
 		lineStart, indent = end[0], ""
 	}
-	var links strings.Builder
+	var lines strings.Builder
 	if lineStart > 0 && source[lineStart-1] != '\n' {
-		links.WriteByte('\n')
+		lines.WriteByte('\n')
 	}
-	if stylesheet != "" {
-		links.WriteString(indent + `<link rel="stylesheet" href="` + html.EscapeString(prefix+stylesheet) + "\">\n")
+	for _, tag := range tags {
+		lines.WriteString(indent + tag + "\n")
 	}
-	for _, chunk := range chunks {
-		links.WriteString(indent + `<link rel="modulepreload" href="` + html.EscapeString(prefix+chunk) + `"`)
-		if crossorigin != "" {
-			links.WriteString(" " + crossorigin)
-		}
-		links.WriteString(">\n")
-	}
-	return source[:lineStart] + links.String() + source[lineStart:], nil
+	return source[:lineStart] + lines.String() + source[lineStart:], nil
 }
 
 // rewriteShell rewrites staging/index.html, and every other copied public

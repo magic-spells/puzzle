@@ -19,6 +19,13 @@ notes:
     text: >-
       Cloudflare Pages does not read `package.json` `engines`, and its default Node can be below the
       D200 floor, so `deploy/README.md` says to set `NODE_VERSION`.
+  - kind: state
+    text: >-
+      0.10.1 (DECISION-D203-BUILD-FILE): puzzle-build.json must reach the browser uncached. Only the
+      Apache SPA template changed: its no-cache FilesMatch is now `(\.html|^puzzle-build\.json)$`.
+      Vercel, Netlify and Cloudflare Pages already revalidate files no rule names, and nginx's
+      `location /` is no-cache while the year-long hashed-asset regex does not match the file.
+      deploy/README.md says so.
 verified_at: '2026-11-24T18:13:21.008Z'
 verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 ---
