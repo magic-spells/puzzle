@@ -752,7 +752,7 @@ export default class EditPost extends PuzzleView {
   `lazy(() => import('./View.pzl'))`; guards run before a lazy module downloads,
   and `build.splitting: true` lets the dynamic import become its own chunk.
   A tab opened before a deploy may ask for a chunk the deploy removed: the
-  router then reads `puzzle-build.json` and, when it names a newer build than
+  router then reads `puzzle-build.json` and, when it names a different build from
   the page's `<meta name="puzzle-build">`, reloads the target page (puzzle ≥
   0.10.1). No app code is needed; the host must not cache that file. A lazy
   module that throws in the same build still just reports its error.
