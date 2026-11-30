@@ -218,7 +218,7 @@ the capitalized `<Slot/>`, so change a lowercase `<slot>` by hand.
 `'static'` now produces a genuinely static site — no router, no `app.js`. This
 one is *not* a compile error; it silently builds a different product.
 
-## 0.10.1
+## 0.10.1 — 2026-11-30
 
 Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos
 **27.7 KB gzip** (27.8).
