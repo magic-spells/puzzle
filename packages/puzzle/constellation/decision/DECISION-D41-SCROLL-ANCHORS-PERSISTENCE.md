@@ -1,7 +1,7 @@
 ---
 name: D41 — Anchor-target scrolling + sessionStorage scroll persistence
 status: verified
-verified_at: '2026-11-29T03:26:33.856Z'
+verified_at: '2026-11-30T22:20:04.042Z'
 connections:
   - COMPONENT-ROUTER
   - DOC-ROUTER
@@ -12,7 +12,7 @@ connections:
   - DECISION-D39-SKELETON
 code_refs:
   - client-runtime/router/router.js
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 # D41 — Anchor-target scrolling + sessionStorage scroll persistence

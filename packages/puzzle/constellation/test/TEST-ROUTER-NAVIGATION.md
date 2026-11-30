@@ -30,8 +30,8 @@ connections:
   - DECISION-D159-ROUTER-MODE-FACTORIES
   - DECISION-D163-LAZY-ROUTE-VIEWS
   - DOC-TESTING
-verified_at: '2026-11-29T03:26:33.856Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-11-30T22:20:04.042Z'
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 notes:
   - kind: state
     text: >-

@@ -18,8 +18,8 @@ notes:
       rewriteShell for its preloads and must stay lenient, so a stale `/app.css` link there does not
       fail the build. `TestStaleShellAssetOnlyFailsExplicitHash` has an `explicit false with
       splitting` row.
-verified_at: '2026-11-29T03:24:22.658Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-11-30T22:20:04.042Z'
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 # D181 — Hashed production output names and modulepreload

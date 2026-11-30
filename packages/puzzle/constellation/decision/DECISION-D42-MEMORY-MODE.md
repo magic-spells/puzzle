@@ -1,7 +1,7 @@
 ---
 name: D42 — Memory routing (`memoryRouter()`, URL-less) + `go`/`back`/`forward` in every mode
 status: verified
-verified_at: '2026-11-29T03:26:33.856Z'
+verified_at: '2026-11-30T22:20:04.042Z'
 connections:
   - COMPONENT-ROUTER
   - COMPONENT-PUZZLE-APP
@@ -12,7 +12,7 @@ connections:
   - DECISION-D33-ROUTER-SCROLL
   - DECISION-D19-NAVIGATION-COMMIT
   - DECISION-D159-ROUTER-MODE-FACTORIES
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 code_refs:
   - client-runtime/router/modes.js
   - client-runtime/router/router.js

@@ -1,7 +1,7 @@
 ---
 name: 'D33 — Router-owned window scroll: top on push, per-entry restore on back/forward'
 status: verified
-verified_at: '2026-11-29T03:26:33.856Z'
+verified_at: '2026-11-30T22:20:04.042Z'
 connections:
   - COMPONENT-ROUTER
   - DOC-ROUTER
@@ -13,7 +13,7 @@ connections:
 code_refs:
   - client-runtime/router/router.js
   - client-runtime/app.js
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 # D33 — Router-owned window scroll: top on push, per-entry restore on back/forward

@@ -1,7 +1,7 @@
 ---
 name: D67 — Build-time prerendering; the hybrid output mode (prerendered pages + SPA takeover)
 status: verified
-verified_at: '2026-11-29T03:26:33.856Z'
+verified_at: '2026-11-30T22:20:04.042Z'
 connections:
   - DECISION-D01-SPA-ONLY
   - DECISION-D81-STATIC-PAGES-MODE
@@ -15,7 +15,7 @@ code_refs:
   - client-runtime/ssg/serialize.js
   - client-runtime/router/router.js
   - compiler/internal/build/prerender.go
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 # D67 — Build-time prerendering; the hybrid output mode

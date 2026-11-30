@@ -18,8 +18,8 @@ connections:
   - DECISION-D87-ROUTE-GUARDS
   - DECISION-D177-LOCALE-URL-PREFIXES
   - DECISION-D182-NAVIGATION-RESULT
-verified_at: '2026-11-29T03:26:33.856Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-11-30T22:20:04.042Z'
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 # D196 — Named route targets for `link()`, `url()`, `push()`, `replace()` and `prefetch()`

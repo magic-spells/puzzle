@@ -13,8 +13,8 @@ connections:
   - FILE-CLI
   - DOC-SPEC-BUILD
   - DOC-RELEASE-SURFACE
-verified_at: '2026-11-29T03:24:22.658Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-11-30T22:20:04.042Z'
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 ## Context
