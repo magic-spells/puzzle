@@ -55,6 +55,26 @@ notes:
       Popstate saves the outgoing position from `#shown`, the window position as of the last
       `scroll` event (listener added in `start()` when scroll is enabled, removed in `stop()`); a
       push saves `departScroll`. Neither path reads the window at commit.
+  - kind: state
+    text: >-
+      0.10.1 (feat/stale-route-chunk, D203): a lazy() load failure resolves fail('error') exactly as
+      before; beside it the router asks whether a new build replaced the page. In #navigate's lazy
+      catch, after reportError and before #recoverFailedNavigation, `!this.#mode?.urlless` calls
+      onNewBuild(url, callback) (lazy.js, so it folds out under __PUZZLE_HAS_LAZY__ = false) with
+      the build file's URL (path mode `this.url('/puzzle-build.json', { locale: false })`, hash mode
+      the document-relative 'puzzle-build.json'). onNewBuild reads the shell's <meta
+      name="puzzle-build">; when it is missing or equals `sessionStorage.puzzleBuild` (the id this
+      tab last reloaded away from: a stale shell) it makes no request. Otherwise it fetches with
+      cache: 'no-store', and when the JSON's id differs it calls back; only when the callback
+      returns true does it write the page's id to sessionStorage.puzzleBuild and call
+      location.reload(). Every throw, storage included, is swallowed. The callback returns false
+      unless `token === this.#token`, then calls #commitLocation({ ..., replace: true }) (a push's
+      own branch still wins) and returns true; every path returns, for noImplicitReturns. A callback
+      rather than a returned boolean, because a new local in the folded call site shifted esbuild's
+      renamer and grew apps without lazy() by 2-3 B gzip. Navigation #0 checks like any other. The
+      marker replaced a module-level flag set by a failed navigation #0, which a guard bouncing
+      through a login view outran (451 loads in 4 s); it costs 23 B gzip. Spec: DOC-SPEC-ROUTER
+      §62/§19/§30/§69; rule and alternatives: DECISION-D163 and DECISION-D203-BUILD-FILE.
 ---
 
 # Router

@@ -817,11 +817,32 @@ new deploy writes new ones, and a tab still holding the previous entry will
 ask for the chunk names that entry graph was built with. Keep the previous
 `dist/chunks/` files available for a support window after a deploy, or deploy
 immutably (each build to its own directory, with the old one still served). If a
-lazy chunk does 404, the failure is contained the way any other pre-commit route
-failure is: nothing commits, the page the user is on stays put, and the loader
-rejection reports through `onError` as the `navigation` phase. A rejected import
-is never cached, so the next attempt loads again — and once the client reloads,
-it asks for the chunk names the current build wrote.
+lazy chunk is gone anyway (a 404, or an index.html fallback the import refuses),
+the router reports the failure through `onError` as the `navigation` phase and
+fails in place as any pre-commit failure does. It also checks whether a new
+build replaced the open one, and when it has, writes the target URL and reloads
+it, so the tab lands on the page it asked for in the current build.
+
+That check is the build file. An SPA or hybrid build writes
+`dist/puzzle-build.json`, `{ "id": "…", "builtAt": "<ISO 8601 UTC>" }`, and the
+same id into the shell as `<meta name="puzzle-build" content="…">`; the id is a
+hash of the emitted files. After a failed lazy load the router fetches the file
+from the app's base, bypassing the HTTP cache, and reloads only when its id
+differs from the page's. The same build (a chunk this deploy is itself
+missing, or an error in the app), a failed request, a response that is not the
+file and a page with no meta all stay put. A tab never reloads a document whose
+build id is the one it just reloaded away from (kept in `sessionStorage`), so a
+host serving a stale cached shell costs one wasted reload, not a loop. A rolling
+deploy that serves two builds by turns can still bounce a tab between them. The fix
+depends on the host serving a fresh `index.html` after a deploy: a tab that
+reloads into a stale shell stays on the old build until the user reloads.
+**Hosts must serve `puzzle-build.json` uncached, like `index.html`**:
+`no-cache` or a revalidating default, never a long `max-age`, or a cached copy
+hides the deploy from open tabs. The `puzzle add deploy` templates and `puzzle
+preview` already do; a hand-written host config must keep the file out of its
+long-lived cache rules. Static output writes no build file, `puzzle dev` relies
+on its live reload instead, and `public/puzzle-build.json` is a reserved name.
+A rejected import is never cached, so the next attempt loads again.
 
 On an interactive terminal, `build` and `dev` also mention newer Puzzle releases.
 The notice is printed from a cached answer and **never waits on the network** —
