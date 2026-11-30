@@ -290,12 +290,18 @@ Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos
   current one, a pop keeps its entry), then calls `location.reload()`, which
   loads the new build at that page. `push()` and `replace()` still resolve
   `'error'`. It happens once per page load and never on the first navigation,
-  so a chunk the newest build is also missing fails in place as before, and
-  no sequence of navigations can reload in a loop. A misused `lazy()` (a
-  loader that returns no promise, a module with no default export) is still a
-  failure in place, and a failed prefetch is still silent. Memory mode is
-  unchanged. Apps that use `lazy()` grow about 90 bytes gzip; apps that do not
-  are unchanged.
+  and the first navigation's failure uses up that one reload even when
+  `onError` navigates away from it. So when the newest build is missing the
+  chunk too, the tab reloads once and then shows the target URL with an empty
+  page and the failure reported, where it used to stay on the page it was on.
+  The router itself cannot loop; an app or host that redirects the target away
+  on load and then navigates back into the broken route by itself still can.
+  Every failed load counts, a programmer's mistake included: a module that
+  throws while it loads, has no default export or is not a view reloads once,
+  then reports its error. In development that reload does not keep the live
+  reload state. A failed prefetch is still silent, and memory mode is
+  unchanged. Apps that use `lazy()` grow 70 bytes gzip (`examples/blog`); apps
+  that do not are unchanged.
 - **A `data()` key named like an `Object.prototype` member is dropped when
   `data()` stops returning it.** A key such as `toString` or `constructor`
   stayed visible to the template after a later `data()` run left it out.

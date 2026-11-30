@@ -57,15 +57,17 @@ notes:
       push saves `departScroll`. Neither path reads the window at commit.
   - kind: state
     text: >-
-      0.10.1 (feat/stale-route-chunk): a lazy() loader rejection no longer just stays put. In
-      #navigate's lazy catch, after reportError, the router's first such failure (firstLoadFailure
-      in lazy.js, a module WeakSet so it folds out under __PUZZLE_HAS_LAZY__ = false) on a
-      navigation that is current, not navigation #0 (nor a guard redirect continuing it) and not
-      memory mode calls #commitLocation with the navigation's own verb and then location.reload().
-      The result is still fail('error'). A LazyMisuse (TypeError subclass thrown by lazy.js for a
-      non-promise loader, missing default, non-view value) never qualifies and never uses up the
-      reload. The failed-pop repair now applies only to lazy failures that do not reload. Spec:
-      DOC-SPEC-ROUTER §62/§19/§30/§69; rule and alternatives: DECISION-D163.
+      0.10.1 (feat/stale-route-chunk): a lazy() load failure no longer just stays put. In
+      #navigate's lazy catch, after reportError, `(initial || token === this.#token) &&
+      firstLoadFailure(this) && !initial && !this.#mode?.urlless` decides it: firstLoadFailure
+      (lazy.js, a module WeakSet, so it folds out under __PUZZLE_HAS_LAZY__ = false) is always asked
+      for navigation #0 (or a guard redirect continuing it), even after an onError that navigated
+      moved the token, so navigation #0 always uses up the reload; any other navigation asks only
+      while current. Only a non-initial first failure, outside memory mode, calls #commitLocation
+      with the navigation's own verb and then location.reload(). The result is still fail('error').
+      Every rejection counts, misuse TypeErrors included. The failed-pop repair applies only to lazy
+      failures that do not reload. Spec: DOC-SPEC-ROUTER §62/§19/§30/§69; rule and alternatives:
+      DECISION-D163.
 ---
 
 # Router

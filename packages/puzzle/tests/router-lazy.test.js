@@ -105,13 +105,13 @@ describe('lazy route views', () => {
 		expect(el.querySelector('.lazy')).not.toBeNull();
 	});
 
-	// The URL half — the router's first failed load finishes as a document load
-	// of the target — is tests/router-lazy-reload.test.js.
-	it('leaves the DOM untouched on rejection and reports navigation phase', async () => {
+	// The router's first failed load finishes as a document load of the target
+	// (tests/router-lazy-reload.test.js). Booting at the failing route stands in
+	// for the document that reload loaded: navigation #0 fails and uses it up.
+	it('leaves URL and DOM untouched on rejection and reports navigation phase', async () => {
 		const failure = new Error('chunk unavailable');
 		const errors = [];
-		// jsdom reports the reload it cannot perform through console.error
-		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		history.replaceState({}, '', '/lazy');
 		const { router, el } = await boot(
 			[
 				{ path: '/', view: HomeView, layout: DefaultLayout },
@@ -119,10 +119,12 @@ describe('lazy route views', () => {
 			],
 			{ onError: (error, info) => errors.push({ error, info }) }
 		);
+		await router.push('/');
+		errors.length = 0;
 
 		await router.push('/lazy');
-		errorSpy.mockRestore();
 
+		expect(location.pathname).toBe('/');
 		expect(router.current.path).toBe('/');
 		expect(el.querySelector('.home')).not.toBeNull();
 		expect(el.querySelector('.lazy')).toBeNull();
@@ -269,6 +271,8 @@ describe('lazy route views', () => {
 
 	it('names a module with no default export and explains the fix', async () => {
 		const errors = [];
+		// a failed load like any other: jsdom reports the reload through console.error
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { router, el } = await boot(
 			[
 				{ path: '/', view: HomeView },
@@ -281,6 +285,7 @@ describe('lazy route views', () => {
 		);
 
 		await router.push('/bad-module');
+		errorSpy.mockRestore();
 
 		expect(errors).toHaveLength(1);
 		expect(errors[0].error.message).toContain('lazy-route-named-only.js');

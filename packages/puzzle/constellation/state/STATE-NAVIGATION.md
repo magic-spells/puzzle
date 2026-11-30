@@ -149,11 +149,11 @@ notes:
   - kind: state
     text: >-
       0.10.1: the loading → failed transition on a lazy() rejection has one exception. The router's
-      first rejected load (not navigation #0, not memory mode, still current) commits the location
+      first failed load (not navigation #0, not memory mode, still current) commits the location
       only (URL, title, departure scroll save; no tree, no router.current) and reloads the document,
-      so the state machine ends with the document unloading rather than in 'failed'. A misused
-      lazy(), any second rejection and a superseded one take the ordinary failed path. See
-      DOC-SPEC-ROUTER §62 and DECISION-D163.
+      so the machine ends with the document unloading rather than in 'failed'. Navigation #0's
+      failure always uses up that reload, even when onError navigates away from it. A second failure
+      and a superseded one take the ordinary failed path. See DOC-SPEC-ROUTER §62 and DECISION-D163.
 ---
 
 # Navigation state machine

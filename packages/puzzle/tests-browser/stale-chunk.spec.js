@@ -178,7 +178,7 @@ test('hash mode reloads too: assigning the fragment alone would load nothing', a
 	expect(await page.evaluate(() => window.__beforeDeploy)).toBeUndefined();
 });
 
-test('a chunk the newest build lacks too reloads once, then stays put', async ({ page }) => {
+test('a chunk the newest build lacks too reloads once, then fails at the target', async ({ page }) => {
 	test.setTimeout(120_000);
 	host = '404';
 	await openThenDeploy(page, '/');

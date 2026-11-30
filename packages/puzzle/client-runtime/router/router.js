@@ -1530,20 +1530,22 @@ export class Router {
 					'[puzzle] lazy route view failed to load:',
 					err
 				);
-				// A load that failed, rather than a misused lazy(), is how a tab opened
-				// before a deploy finds its build gone: the deploy removed the chunks its
-				// route table names, and every retry would fail the same way. So the
-				// router's first failed load finishes the navigation as a document load
-				// (D163): write the target URL as this verb's commit would (a push adds the
-				// entry, a replace or redirect rewrites it, a pop is already on it), then
-				// reload it, which fetches the current build. A reload rather than
-				// location.assign() because assigning a hash URL loads no document, and a
-				// reload revalidates index.html. Navigation #0 is already the newest
-				// document, so it stays put, and it uses up the router's one load: a load
-				// that fails again after the reload stays put. A urlless mode has no
-				// document URL. The recovery below still runs and touches no URL, since
+				// A failed load is how a tab opened before a deploy finds its build gone:
+				// the deploy removed the chunks its route table names, and every retry
+				// would fail the same way. So the router's first failed load finishes the
+				// navigation as a document load (D163): write the target URL as this
+				// verb's commit would (a push adds the entry, a replace or redirect
+				// rewrites it, a pop is already on it), then reload it, which fetches the
+				// current build. A reload rather than location.assign() because assigning
+				// a hash URL loads no document, and a reload revalidates index.html.
+				// Navigation #0 is already the newest document, so it never reloads, and
+				// it always uses up the router's one reload, even when onError (which ran
+				// above) navigated: so a load that fails again after the reload stays put.
+				// Any other navigation counts only while it is current, so an impatient
+				// second click keeps the reload for itself. A urlless mode has no document
+				// URL. The recovery below still runs and touches no URL, since
 				// #commitLocation cleared #urlMoved.
-				if (token === this.#token && !this.#mode?.urlless && firstLoadFailure(this, err) && !initial) {
+				if ((initial || token === this.#token) && firstLoadFailure(this) && !initial && !this.#mode?.urlless) {
 					this.#commitLocation({ rawPath, entry, push, replace, memoryIndex, departScroll });
 					location.reload();
 				}

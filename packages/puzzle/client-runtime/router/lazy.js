@@ -39,26 +39,19 @@ import { describeValue, isViewClass } from './viewClass.js';
 /** @type {WeakMap<object, LazyState>} */
 const lazyViews = new WeakMap();
 
-// A misused lazy(): the loader returned no promise, or what it loaded is not a
-// view. A TypeError to the app like any other; the subclass only tells
-// firstLoadFailure that this is a programmer error, not a load that failed.
-class LazyMisuse extends TypeError {}
-
 // Routers that have had a load fail (firstLoadFailure).
 /** @type {WeakSet<object>} */
 const failedRouters = new WeakSet();
 
 /**
- * Whether a navigation's resolve failure is the router's first failed load
- * (D163), the one it finishes as a document load. A misused lazy() is not a
- * failed load. Every later failure, and a first one that was navigation #0's,
- * stays put: so a load that fails again after the reload stays put too.
+ * Whether this is the router's first failed load (D163), and mark it used.
+ * The router finishes only that one as a document load, and not at all when it
+ * was navigation #0's, so a load that fails again after the reload stays put.
  *
  * @param {object} router
- * @param {unknown} error what resolveRouteViews rejected with
  */
-export function firstLoadFailure(router, error) {
-	if (error instanceof LazyMisuse || failedRouters.has(router)) return false;
+export function firstLoadFailure(router) {
+	if (failedRouters.has(router)) return false;
 	failedRouters.add(router);
 	return true;
 }
@@ -194,7 +187,7 @@ function resolveLazyView(marker, label) {
 		.then(() => {
 			const result = state.loader();
 			if (!isPromiseLike(result)) {
-				throw new LazyMisuse(`[puzzle] ${label()}: lazy() loader must return a promise`);
+				throw new TypeError(`[puzzle] ${label()}: lazy() loader must return a promise`);
 			}
 			return result;
 		})
@@ -224,7 +217,7 @@ function normalizeLoadedView(loaded, modulePath, label) {
 	if (loaded != null && typeof loaded === 'object') {
 		if (!Object.prototype.hasOwnProperty.call(loaded, 'default')) {
 			const source = modulePath ? JSON.stringify(modulePath) : `the module loaded for ${label()}`;
-			throw new LazyMisuse(
+			throw new TypeError(
 				`[puzzle] lazy route module ${source} has no default export — ` +
 					'export the PuzzleView class as default'
 			);
@@ -234,7 +227,7 @@ function normalizeLoadedView(loaded, modulePath, label) {
 
 	if (!isViewClass(ViewClass)) {
 		const source = modulePath ? ` from ${JSON.stringify(modulePath)}` : '';
-		throw new LazyMisuse(
+		throw new TypeError(
 			`[puzzle] ${label()}: lazy() resolved${source} to ${describeValue(ViewClass)}, ` +
 				'not a PuzzleView class'
 		);

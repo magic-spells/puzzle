@@ -9,7 +9,7 @@
 //
 // The guard paths (blocked guard, no-op guard redirect) always did this through
 // #recoverFailedNavigation. These three cover the other three ways a pop can fail
-// pre-commit: a lazy marker that resolves to no view (D163), a view constructor /
+// pre-commit: a lazy marker whose loader rejects (D163), a view constructor /
 // field-initializer throw, and a data() rejection. The repair is a replaceState,
 // so it must never add a history entry.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,28 +76,28 @@ afterEach(() => {
 });
 
 describe('a failed popstate restores the committed URL', () => {
-	// A load that FAILED reloads the popped entry instead (the router's first one,
-	// tests/router-lazy-reload.test.js); a misused lazy() stays put like any other
-	// pre-commit failure.
-	it('puts the URL back when a lazy route view fails to resolve', async () => {
+	// The router's first failed load reloads the popped entry instead
+	// (tests/router-lazy-reload.test.js). This is the document that reload loaded:
+	// its navigation #0 failed too and used the reload up, so this one stays put.
+	it('puts the URL back when a lazy route view fails to load', async () => {
+		const failure = new Error('chunk 404');
 		const errors = [];
+		history.replaceState({}, '', '/lazy');
 		const { router, el } = await boot(
 			[
 				{ path: '/', view: HomeView, layout: DefaultLayout },
-				{
-					path: '/lazy',
-					view: lazy(async () => ({ default: 'not a view' })),
-					layout: DefaultLayout,
-				},
+				{ path: '/lazy', view: lazy(() => Promise.reject(failure)), layout: DefaultLayout },
 			],
 			{ onError: (error, info) => errors.push({ error, info }) }
 		);
+		await router.push('/');
+		errors.length = 0;
 		const entries = history.length;
 
 		await traverseTo('/lazy');
 
 		expect(errors).toHaveLength(1);
-		expect(errors[0]).toMatchObject({ error: expect.any(TypeError), info: { phase: 'navigation' } });
+		expect(errors[0]).toMatchObject({ error: failure, info: { phase: 'navigation' } });
 		expect(router.current.path).toBe('/');
 		expect(el.querySelector('.home')).not.toBeNull();
 		expect(location.pathname).toBe('/');

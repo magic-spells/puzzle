@@ -821,9 +821,12 @@ lazy chunk is gone anyway (a 404, or an index.html fallback the import refuses),
 the router reports the failure through `onError` as the `navigation` phase,
 writes the target URL and reloads it, so the open tab lands on the page it asked
 for in the current build. That happens once per page load and never on the
-first navigation: a chunk the current build is also missing fails in place, the
-page the user is on stays put, and a rejected import is never cached, so the
-next attempt loads again.
+first navigation, so a chunk the current build is also missing reloads once and
+then shows the target URL with an empty page and the error reported through
+`onError`. Any failed lazy load counts, so under `puzzle dev` a lazy module that
+throws while it loads, or a dev server restarted under an open tab, gives one
+full reload, which does not keep the live-reload state. A rejected import is
+never cached, so the next attempt loads again.
 
 On an interactive terminal, `build` and `dev` also mention newer Puzzle releases.
 The notice is printed from a cached answer and **never waits on the network** —

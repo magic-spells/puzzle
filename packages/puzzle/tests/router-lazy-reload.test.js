@@ -4,8 +4,8 @@
 // the chunks it names: a lazy() load that fails can never succeed in this
 // document. The router's first failed load finishes the navigation as a document
 // load of the target (D163) — the URL written as the verb's commit would write
-// it, then location.reload(), which fetches the current build. Navigation #0, a
-// misused lazy(), memory mode and every later failure stay put.
+// it, then location.reload(), which fetches the current build. Navigation #0,
+// memory mode and every later failure stay put.
 //
 // jsdom loads no documents: location.reload() reports "Not implemented:
 // navigation" to the console and leaves the page as it was. That report is how
@@ -200,7 +200,7 @@ describe('what stays put', () => {
 		expect(errors).toHaveLength(2);
 	});
 
-	it('a misused lazy() fails loudly in place and keeps the reload for a real failure', async () => {
+	it('a misused lazy() is a failed load too: one reload, then its TypeError in place', async () => {
 		const { router } = await boot([
 			...table,
 			{ path: '/bad', view: lazy(async () => ({ default: 'not a view' })) },
@@ -208,15 +208,53 @@ describe('what stays put', () => {
 		]);
 
 		await router.push('/bad');
+		expect(reloads()).toBe(1);
+		history.replaceState({}, '', '/');
 		await router.push('/sync');
 
-		expect(reloads()).toBe(0);
+		expect(reloads()).toBe(1);
 		expect(location.pathname).toBe('/');
 		expect(errors.map((e) => e.error)).toEqual([expect.any(TypeError), expect.any(TypeError)]);
 		expect(errors[1].error.message).toContain('must return a promise');
+	});
 
-		await router.push('/next');
-		expect(reloads()).toBe(1);
+	it('an onError that navigates away from navigation #0 still uses up the reload', async () => {
+		// The loop this guards: onError sends the empty first page home, home sends
+		// the app back into the broken route, and each failure there reloaded.
+		history.replaceState({}, '', '/next');
+		let home;
+		const el = document.createElement('div');
+		document.body.appendChild(el);
+		const context = { store: null, router: null, formatters: null };
+		const router = new Router(table);
+		context.router = router;
+		routers.push({ router, context });
+		setErrorConfig(
+			context,
+			(error, info) => {
+				errors.push({ error, info });
+				if (!router.current && !home) home = router.push('/');
+			},
+			null
+		);
+		await router.start(el, context);
+		expect((await home).ok).toBe(true);
+
+		expect((await router.push('/other')).reason).toBe('error');
+		expect(reloads()).toBe(0);
+		expect(location.pathname).toBe('/');
+	});
+
+	it('a navigation #0 guard redirect into a failed load does not reload', async () => {
+		history.replaceState({}, '', '/old');
+		const { router, el } = await boot([...table, { path: '/old', view: HomeView, guard: () => '/next' }]);
+
+		expect(reloads()).toBe(0);
+		expect(errors).toHaveLength(1);
+		expect(router.current).toBeNull();
+		expect(el.children).toHaveLength(0);
+		expect((await router.push('/other')).reason).toBe('error');
+		expect(reloads()).toBe(0);
 	});
 
 	it('memory mode has no document URL and keeps today’s failure', async () => {
