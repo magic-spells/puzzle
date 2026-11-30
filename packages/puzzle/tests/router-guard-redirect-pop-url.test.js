@@ -210,8 +210,10 @@ describe('a superseded guard redirect leaves the winner URL alone', () => {
 });
 
 describe('a guard redirect that still owns the location repairs the URL', () => {
-	it('repairs when the redirect target fails to load', async () => {
-		const failure = new Error('redirect chunk 404');
+	// A load that FAILED finishes as a document load of the redirect target
+	// instead (tests/router-lazy-reload.test.js); a lazy() that resolves to no
+	// view is the pre-commit failure that stays put.
+	it('repairs when the redirect target fails to resolve', async () => {
 		const redirectLoad = deferred();
 		const errors = [];
 		const { router, el } = await boot(
@@ -230,11 +232,11 @@ describe('a guard redirect that still owns the location repairs the URL', () => 
 
 		startTraverse('/guarded');
 		await settle();
-		redirectLoad.reject(failure);
+		redirectLoad.resolve({});
 		await settle();
 
 		expect(errors).toHaveLength(1);
-		expect(errors[0]).toMatchObject({ error: failure });
+		expect(errors[0]).toMatchObject({ error: expect.any(TypeError) });
 		expect(router.current.path).toBe('/');
 		expect(el.querySelector('.home')).not.toBeNull();
 		expect(location.pathname).toBe('/');
@@ -310,7 +312,6 @@ describe('a committed guard redirect keeps the redirect target URL', () => {
 	});
 
 	it('repairs when a nested redirect chain fails at its last hop', async () => {
-		const failure = new Error('chunk 404');
 		const load = deferred();
 		const errors = [];
 		const { router, el } = await boot(
@@ -325,7 +326,7 @@ describe('a committed guard redirect keeps the redirect target URL', () => {
 
 		startTraverse('/guarded');
 		await settle();
-		load.reject(failure);
+		load.resolve({});
 		await settle();
 
 		expect(errors).toHaveLength(1);

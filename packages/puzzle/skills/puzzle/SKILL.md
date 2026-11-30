@@ -751,6 +751,9 @@ export default class EditPost extends PuzzleView {
   order). Route views/layouts may be statically imported or wrapped in
   `lazy(() => import('./View.pzl'))`; guards run before a lazy module downloads,
   and `build.splitting: true` lets the dynamic import become its own chunk.
+  A tab opened before a deploy may ask for a chunk the deploy removed: the
+  router then reloads the target page once to load the new build (puzzle ≥
+  0.10.1), so no app code is needed for it.
 - **Links prefetch lazy routes** (puzzle ≥ 0.10.0). A link to a `lazy()` route
   loads that route's code when the pointer rests on it, a touch lands on it or
   it takes focus. Only code loads: no guard and no `data()` runs. A route

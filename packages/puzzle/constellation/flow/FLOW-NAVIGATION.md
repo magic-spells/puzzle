@@ -43,6 +43,14 @@ notes:
       snapshot stay on the committed route; (b) step 3's departure capture is skipped (null) and a
       second popstate saves nothing, so no entry is given a position from a page it never showed.
       The committed page's position was saved when the first pop left it.
+  - kind: state
+    text: >-
+      0.10.1: the lazy-resolution step (after guards, before construction) has a new exit. When a
+      loader rejects on the router's first failed load, outside navigation #0 and memory mode, the
+      flow reports onError, writes the target URL with the navigation's verb (push adds,
+      replace/pop-redirect rewrites, pop keeps its entry) and calls location.reload();
+      push()/replace() resolve 'error'. Every other lazy failure ends as before. See DOC-SPEC-ROUTER
+      §62.
 ---
 
 # Navigation pipeline

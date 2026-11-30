@@ -145,6 +145,15 @@ connections:
   - DECISION-D196-NAMED-ROUTES
 verified_at: '2026-11-29T03:26:33.856Z'
 verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+notes:
+  - kind: state
+    text: >-
+      0.10.1: the loading → failed transition on a lazy() rejection has one exception. The router's
+      first rejected load (not navigation #0, not memory mode, still current) commits the location
+      only (URL, title, departure scroll save; no tree, no router.current) and reloads the document,
+      so the state machine ends with the document unloading rather than in 'failed'. A misused
+      lazy(), any second rejection and a superseded one take the ordinary failed path. See
+      DOC-SPEC-ROUTER §62 and DECISION-D163.
 ---
 
 # Navigation state machine

@@ -55,6 +55,17 @@ notes:
       Popstate saves the outgoing position from `#shown`, the window position as of the last
       `scroll` event (listener added in `start()` when scroll is enabled, removed in `stop()`); a
       push saves `departScroll`. Neither path reads the window at commit.
+  - kind: state
+    text: >-
+      0.10.1 (feat/stale-route-chunk): a lazy() loader rejection no longer just stays put. In
+      #navigate's lazy catch, after reportError, the router's first such failure (firstLoadFailure
+      in lazy.js, a module WeakSet so it folds out under __PUZZLE_HAS_LAZY__ = false) on a
+      navigation that is current, not navigation #0 (nor a guard redirect continuing it) and not
+      memory mode calls #commitLocation with the navigation's own verb and then location.reload().
+      The result is still fail('error'). A LazyMisuse (TypeError subclass thrown by lazy.js for a
+      non-promise loader, missing default, non-view value) never qualifies and never uses up the
+      reload. The failed-pop repair now applies only to lazy failures that do not reload. Spec:
+      DOC-SPEC-ROUTER §62/§19/§30/§69; rule and alternatives: DECISION-D163.
 ---
 
 # Router

@@ -45,12 +45,12 @@ import { checkAgentRoutes, routeViews } from './routeViews.js';
 import { routeNames, targetPath } from './routeNames.js';
 // D163's resolver, reached ONLY through `typeof __PUZZLE_HAS_LAZY__ …` probes
 // (the D89 gate). The build's usage scan sets the define false for a project
-// whose source never calls lazy(); MinifySyntax then folds all three call sites
+// whose source never calls lazy(); MinifySyntax then folds every call site
 // below and lazy.js tree-shakes out. Undefined (vitest / a third-party bundler)
 // ⇒ probe is true, so behavior is identical. Each probe MUST be inlined at its
 // site — a named const is not constant-propagated by esbuild and would keep the
 // import alive.
-import { hasLazyRouteViews, isLazyView, resolveRouteViews } from './lazy.js';
+import { firstLoadFailure, hasLazyRouteViews, isLazyView, resolveRouteViews } from './lazy.js';
 // link prefetch (D195) loads lazy route code, so it rides the same gate: an app
 // with no lazy() has nothing to prefetch and the module folds out with lazy.js.
 import { setPrefetchDefault, unwatchLinks, watchLinks } from './prefetch.js';
@@ -1530,6 +1530,23 @@ export class Router {
 					'[puzzle] lazy route view failed to load:',
 					err
 				);
+				// A load that failed, rather than a misused lazy(), is how a tab opened
+				// before a deploy finds its build gone: the deploy removed the chunks its
+				// route table names, and every retry would fail the same way. So the
+				// router's first failed load finishes the navigation as a document load
+				// (D163): write the target URL as this verb's commit would (a push adds the
+				// entry, a replace or redirect rewrites it, a pop is already on it), then
+				// reload it, which fetches the current build. A reload rather than
+				// location.assign() because assigning a hash URL loads no document, and a
+				// reload revalidates index.html. Navigation #0 is already the newest
+				// document, so it stays put, and it uses up the router's one load: a load
+				// that fails again after the reload stays put. A urlless mode has no
+				// document URL. The recovery below still runs and touches no URL, since
+				// #commitLocation cleared #urlMoved.
+				if (token === this.#token && !this.#mode?.urlless && firstLoadFailure(this, err) && !initial) {
+					this.#commitLocation({ rawPath, entry, push, replace, memoryIndex, departScroll });
+					location.reload();
+				}
 				// Pre-commit failure, exactly like the data() failure below: no fresh view
 				// exists yet, so history and the mounted tree are untouched and this is a
 				// plain failed push (D61). The ADDRESS BAR is the exception after a

@@ -32,6 +32,18 @@ connections:
   - DOC-TESTING
 verified_at: '2026-11-29T03:26:33.856Z'
 verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+notes:
+  - kind: state
+    text: >-
+      0.10.1 adds tests/router-lazy-reload.test.js (13 jsdom tests: push/replace/pop/guard-redirect
+      URL writes before reload, routerBase, hash mode; nav #0, once per router, misused lazy, memory
+      mode, superseded, failed prefetch then click). jsdom cannot perform location.reload(); it
+      reports "Not implemented: navigation" through console.error, which the tests count.
+      tests-browser/stale-chunk.spec.js builds a temp split app (port 4176), deploys v1 then v2
+      under an open tab and checks a click loads the new build for a 404 host and an
+      index.html-rewrite host, in hash mode, and that a broken deploy reloads once then stays put.
+      Lazy-rejection cases in router-lazy, router-failed-pop-url and router-guard-redirect-pop-url
+      now use misuse failures where they assert the URL stays put.
 ---
 
 # Router navigation, matching, and commit atomicity

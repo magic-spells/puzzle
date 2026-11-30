@@ -817,11 +817,13 @@ new deploy writes new ones, and a tab still holding the previous entry will
 ask for the chunk names that entry graph was built with. Keep the previous
 `dist/chunks/` files available for a support window after a deploy, or deploy
 immutably (each build to its own directory, with the old one still served). If a
-lazy chunk does 404, the failure is contained the way any other pre-commit route
-failure is: nothing commits, the page the user is on stays put, and the loader
-rejection reports through `onError` as the `navigation` phase. A rejected import
-is never cached, so the next attempt loads again — and once the client reloads,
-it asks for the chunk names the current build wrote.
+lazy chunk is gone anyway (a 404, or an index.html fallback the import refuses),
+the router reports the failure through `onError` as the `navigation` phase,
+writes the target URL and reloads it, so the open tab lands on the page it asked
+for in the current build. That happens once per page load and never on the
+first navigation: a chunk the current build is also missing fails in place, the
+page the user is on stays put, and a rejected import is never cached, so the
+next attempt loads again.
 
 On an interactive terminal, `build` and `dev` also mention newer Puzzle releases.
 The notice is printed from a cached answer and **never waits on the network** —

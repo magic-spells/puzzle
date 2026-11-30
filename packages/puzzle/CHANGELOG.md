@@ -280,6 +280,22 @@ Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos
 
 ### Fixed
 
+- **A tab opened before a deploy can still navigate to a lazy route.** The
+  deploy removed the chunk files the old tab's route table names, so the
+  host answered 404 (or index.html, which the import refuses), the router
+  reported `onError` and the click did nothing. Now a `lazy()` view or layout
+  that fails to load finishes the navigation as a document load: `onError`
+  hears the failure, the router writes the target URL as the navigation would
+  have (a push adds an entry, a replace or a pop's guard redirect rewrites the
+  current one, a pop keeps its entry), then calls `location.reload()`, which
+  loads the new build at that page. `push()` and `replace()` still resolve
+  `'error'`. It happens once per page load and never on the first navigation,
+  so a chunk the newest build is also missing fails in place as before, and
+  no sequence of navigations can reload in a loop. A misused `lazy()` (a
+  loader that returns no promise, a module with no default export) is still a
+  failure in place, and a failed prefetch is still silent. Memory mode is
+  unchanged. Apps that use `lazy()` grow about 90 bytes gzip; apps that do not
+  are unchanged.
 - **A `data()` key named like an `Object.prototype` member is dropped when
   `data()` stops returning it.** A key such as `toString` or `constructor`
   stayed visible to the template after a later `data()` run left it out.

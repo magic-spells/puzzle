@@ -105,9 +105,13 @@ describe('lazy route views', () => {
 		expect(el.querySelector('.lazy')).not.toBeNull();
 	});
 
-	it('leaves URL and DOM untouched on rejection and reports navigation phase', async () => {
+	// The URL half — the router's first failed load finishes as a document load
+	// of the target — is tests/router-lazy-reload.test.js.
+	it('leaves the DOM untouched on rejection and reports navigation phase', async () => {
 		const failure = new Error('chunk unavailable');
 		const errors = [];
+		// jsdom reports the reload it cannot perform through console.error
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { router, el } = await boot(
 			[
 				{ path: '/', view: HomeView, layout: DefaultLayout },
@@ -117,8 +121,8 @@ describe('lazy route views', () => {
 		);
 
 		await router.push('/lazy');
+		errorSpy.mockRestore();
 
-		expect(location.pathname).toBe('/');
 		expect(router.current.path).toBe('/');
 		expect(el.querySelector('.home')).not.toBeNull();
 		expect(el.querySelector('.lazy')).toBeNull();

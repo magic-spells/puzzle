@@ -151,6 +151,7 @@ A mode string (`'hash'`, `'memory'`, `'history'`) throws, naming the import. A v
 
 ## 19. Route snapshot in `data()`: `this.route`
 
+
 The route source that is correct **inside** a navigation (D47). During a gated `data()` run, `window.location` and `router.current` still describe the old route, so an active-nav highlight derived from them lags one navigation behind.
 
 ```js
@@ -164,8 +165,8 @@ data() {
 - The router passes one **frozen** snapshot per navigation to its guards (§48), every gated `preload()`/`refresh()` (fresh views and reused ancestors), and the reused layout's post-commit refresh — in every mode, on push, pop and navigation #0. A store-change re-run keeps the stored snapshot.
 - **A mounted view's `this.route` is the last committed navigation, fragment included.** An in-page anchor move is not a navigation (§15) and delivers no snapshot or re-render; read the live fragment from `router.current.hash` with a `hashchange`/`popstate` listener.
 - `this.route` is `null` for components the router does not manage; pass route state down as props.
-- **Failures:** a failed or superseded navigation changes neither the URL, `router.current`, nor a reused ancestor's params or snapshot; an ancestor's gated run commits only with the navigation (D146).
-- **A failed pop repairs the URL.** The browser moved the address bar before the router ran, so a pre-commit failure (guard block, no-op guard redirect, `lazy()` rejection, constructor throw, `data()` rejection) restores the committed URL with `replaceState` — no history entry added. The navigation that owns the location when it stops repairs, once: the pop, a guard redirect continuing it, or a push or replace that superseded the pop while it loaded (the browser is still on the popped entry). One already superseded restores nothing.
+- **Failures:** a failed or superseded navigation changes neither the URL, `router.current`, nor a reused ancestor's params or snapshot; an ancestor's gated run commits only with the navigation (D146). The exception is a failed `lazy()` load that finishes as a document load (§62), which writes the target URL and reloads it.
+- **A failed pop repairs the URL.** The browser moved the address bar before the router ran, so a pre-commit failure (guard block, no-op guard redirect, a `lazy()` failure that does not reload (§62), constructor throw, `data()` rejection) restores the committed URL with `replaceState` — no history entry added. The navigation that owns the location when it stops repairs, once: the pop, a guard redirect continuing it, or a push or replace that superseded the pop while it loaded (the browser is still on the popped entry). One already superseded restores nothing. A pop whose `lazy()` load fails and reloads keeps the popped URL and reloads it.
 - A reused root layout's post-commit refresh runs **after** the state commit, so `router.current` read there is current.
 
 **Idiom:** compare route **names** (`this.route.route.name`, or `this.route.chain[0].name` for the section), not `path`, which is the raw pushed path with any query and anchor.
@@ -224,7 +225,7 @@ The location side effects — `pushState`/`replaceState`, `document.title`, the 
   A guard redirect to the committed path stays a no-op (§48). `replace()` to the committed path is a no-op on the first row, joins an in-flight rebuild of that path, and is otherwise an ordinary replace.
 - A guard redirect resolves the final navigation's result; when it is `ok`, `redirectedFrom` is the path originally requested (the first one across a chain).
 - `'blocked'` — a guard returned `false`. `'superseded'` — a later navigation won. `'not-found'` — no match and no catch-all (still warns). `'error'` plus `error` — anything reported to `onError` (phase `navigation`): a throwing guard, the redirect cycle cap, a lazy load, construction or `data()` failure, or a synchronous throw in the commit window. With nothing committed yet and no hybrid takeover, a `data()` failure commits instead, with the `errorView` in the page's place (§60), and resolves `ok`.
-- `ok: false` means the navigation did not complete. Every reason except a commit-window throw leaves URL, DOM and `router.current` untouched. A commit-window throw can leave the URL and DOM on the target while `router.current` still names the old route; the next navigation, the same path included, rebuilds every level.
+- `ok: false` means the navigation did not complete. Every reason except two leaves URL, DOM and `router.current` untouched. A commit-window throw can leave the URL and DOM on the target while `router.current` still names the old route; the next navigation, the same path included, rebuilds every level. A failed `lazy()` load that finishes as a document load (§62) writes the target URL and reloads; the result resolves `'error'` before the document unloads.
 - Only `start()`'s navigation zero (and a guard redirect continuing it) rethrows a commit-window throw, so `mount()` rejects and tears down; a push that supersedes or follows it resolves.
 - A push or replace from inside the commit window (a `mounted()` redirect) resolves when the deferred navigation runs; the last-wins slot resolves the entry it displaces, or one `stop()` drops, as `'superseded'`.
 - `go()`/`back()`/`forward()` report no result; their promise value is not part of the contract.
@@ -287,6 +288,7 @@ After every committed navigation the router moves focus to the incoming view and
 
 ## 62. Lazy route views: `lazy()`
 
+
 A route's `view` or `layout` may be a **loader** instead of a class, so its code downloads on first navigation ([[DECISION-D163-LAZY-ROUTE-VIEWS]]). `build.splitting` (§59) decides whether the `import()` becomes its own chunk.
 
 ```js
@@ -300,13 +302,16 @@ export default [
 - **A bare function in a view position is an error** steering to `lazy()`; any other non-class value is an error naming it.
 - **Accepted anywhere a view class is:** top-level routes, children, index routes, the catch-all, and the top-level `layout`.
 - **Resolution happens after guards, before construction** — a blocked or redirected route never downloads, and layout reuse compares resolved classes. The whole matched chain loads in parallel.
-- **A loader rejection is a failed navigation:** no instance exists yet, so nothing changes (§30). It reports through `onError` as phase `navigation` and stays put; a retry whose loader rejects redraws its error view with this error (§60). With nothing committed yet no instance exists to hold an error view, so the container stays empty.
+- **A failed load finishes as a document load.** When a loader's promise rejects — after a deploy, a tab opened before it asks for chunk files the deploy removed — the router reports the error through `onError` as phase `navigation`, writes the target URL as the navigation's commit would (a push adds an entry; a replace, and a pop or navigation-#0 guard redirect, rewrite the current one; a pop is already on its entry), and calls `location.reload()`, which loads the current build at the target. `push()`/`replace()` resolve `'error'` (§30). Path mode (with `routerBase` and locale prefixes) and hash mode; guards have already run.
+- **Once per router, never on navigation #0.** Only the router's first failed load reloads, and not when it is navigation #0's (that document is already the newest build); so a load that still fails after the reload stays put, and no sequence of navigations reloads twice. A misused `lazy()` (a loader that returns no promise, a module with no default export, a value that is not a view) is a programmer error and never reloads nor counts. A superseded failure does nothing.
+- **Everything else is a failed navigation:** a second failed load, a misused `lazy()`, navigation #0 and memory mode change nothing (§30) — the error reports through `onError` as phase `navigation` and the app stays put (a pop's URL is put back, §19); a retry whose loader rejects redraws its error view with this error (§60). With nothing committed yet no instance exists to hold an error view, so the container stays empty.
 - **Memoization:** a fulfilled load is cached for the marker's lifetime; a **rejection never is**, so retry reaches the loader again. Concurrent navigations share one in-flight load.
 - **No loading UI:** the previous view stays until the new one commits; skeletons (§16) cannot render before their module arrives.
-- **Prerender awaits the same markers** in both modes; static pages bundle the resolved class (§36) and have no runtime laziness.
-- A route table with no markers costs nothing extra; `__PUZZLE_HAS_LAZY__ = false` drops the resolver from the bundle (§54).
+- **Prerender awaits the same markers** in both modes; static pages bundle the resolved class (§36) and have no runtime laziness and no router. Hybrid output reloads like the SPA.
+- A route table with no markers costs nothing extra; `__PUZZLE_HAS_LAZY__ = false` drops the resolver and the reload rule from the bundle (§54).
 
 ## 69. Link prefetch: `prefetch` and `data-prefetch`
+
 
 A link to a route whose `view` or `layout` is a `lazy()` marker (§62) starts loading that code **before the click** ([[DECISION-D195-LINK-PREFETCH]]). By the time the click lands the chunk is usually in memory, so the navigation runs as a warm lazy route.
 
@@ -318,7 +323,7 @@ A link to a route whose `view` or `layout` is a `lazy()` marker (§62) starts lo
 ```
 
 - **Intent** means the pointer rests on the link for 60 ms (mouse or pen), a touch lands on it (no delay — the click follows), or keyboard focus reaches it. Leaving the link before the delay cancels; moving between the link's own children does not.
-- **Code only.** Prefetch calls the same memoized resolver navigation uses (§62): no guard runs, no view is constructed, no `data()` runs, and nothing changes in the URL, history or tree. A chunk loads once; a click while it downloads joins the same load. A failed prefetch is not reported and not cached, so the click retries and reports through `onError` as before.
+- **Code only.** Prefetch calls the same memoized resolver navigation uses (§62): no guard runs, no view is constructed, no `data()` runs, and nothing changes in the URL, history or tree. A chunk loads once; a click while it downloads joins the same load. A failed prefetch is not reported, not cached and never reloads; the click retries the load, and a failure there is the navigation's own (§62).
 - **Which links:** only links a click would turn into an in-app navigation — the same test as click interception (§9): same origin, inside the base (§23) and the current locale prefix, no `target` other than `_self`, no `download`, not `mailto:`/`tel:`, and in hash mode (§15) only `#/…` fragments. A route with no markers has nothing to load.
 - **`data-prefetch` per link:** absent → the app default; `""` or `"intent"` → on intent; `"visible"` → on intent and when the link scrolls into view (once); `"off"` → never. Any other value warns in development and acts as `"intent"`.
 - **Guards:** the app default skips a matched route with a `guard` (§48) anywhere in its chain, so gated code still never downloads on its own (§62). A link that names a mode (`""`, `"intent"`, `"visible"`) loads it anyway — the author has said the code is not secret.
