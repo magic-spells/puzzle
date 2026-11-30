@@ -3,7 +3,7 @@ name: >-
   D54 — TypeScript: `<script lang="ts">` transpile-only, an `app/app.ts` entry, typed scaffolds and
   stubs
 status: verified
-verified_at: '2026-11-29T03:26:43.066Z'
+verified_at: '2026-11-30T22:41:57.373Z'
 connections:
   - DECISION-D03-SCRIPTS-REAL-JS
   - DECISION-D09-GO-ESBUILD-COMPILER
@@ -27,7 +27,7 @@ code_refs:
   - compiler/internal/build/entry.go
   - compiler/internal/generate/generate.go
   - compiler/internal/generate/templates.go
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: e4196f43dfc73293f638611b22624ca154d2a578
 ---
 
 # D54 — TypeScript: `<script lang="ts">`, transpile-only

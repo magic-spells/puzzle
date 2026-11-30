@@ -26,8 +26,8 @@ notes:
       Vercel, Netlify and Cloudflare Pages already revalidate files no rule names, and nginx's
       `location /` is no-cache while the year-long hashed-asset regex does not match the file.
       deploy/README.md says so.
-verified_at: '2026-11-30T22:20:04.042Z'
-verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
+verified_at: '2026-11-30T22:41:57.373Z'
+verified_sha: e4196f43dfc73293f638611b22624ca154d2a578
 ---
 
 # D198 — deploy templates and `puzzle add deploy <host>`
