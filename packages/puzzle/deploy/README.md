@@ -155,8 +155,8 @@ overrides for that folder (`AllowOverride All`, or at least `FileInfo`).
   them: Vercel and Netlify serve the site from the newest deploy only, and
   Cloudflare Pages makes no promise. The router recovers by itself: after a
   failed chunk load it fetches `puzzle-build.json` (the SPA and hybrid builds
-  write it beside `index.html`) and reloads the page when the file names a
-  newer build. That file must never be cached, like the HTML: every template
+  write it beside `index.html`) and reloads the page when the file names
+  another build. That file must never be cached, like the HTML: every template
   here leaves it on the host's revalidating default or sends `no-cache` (the
   Apache one names it), and none of the year-long rules match it. A
   hand-written config must do the same, and must serve a fresh `index.html`

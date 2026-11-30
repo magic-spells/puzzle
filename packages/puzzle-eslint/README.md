@@ -111,7 +111,7 @@ does not count as a use of an import named `Component`.
 
 ### TypeScript (`<script lang="ts">`)
 
-typescript-eslint does not support TypeScript 7 yet (as of 8.73, November
+typescript-eslint does not support TypeScript 7 yet (as of 8.74, November
 2026): its peer range ends below 6.1. In a `puzzle init --typescript` app,
 which installs TypeScript 7, `npm install typescript-eslint` fails with
 `ERESOLVE`, and a forced install throws "typescript-eslint does not support

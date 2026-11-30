@@ -76,7 +76,7 @@ npm install -D @magic-spells/puzzle
 - **Prerendered `:param` routes** — `staticPaths` lists a route's pages at build time (`/blog/:slug` becomes one page per post, per language), as an array, a function, or a model name
 - **Runtime component selection** — `<Component is={ cards[embed.type] }>` picks one of the constructors the file imports; no registry, no runtime module lookup
 - **Hooks for tests and tools** — `router.push()` resolves a `NavigationResult` instead of rejecting, `router.views` lists every page (with an optional `agent` description per route), `store.observe()` watches records from outside a view, and `await app.idle()` waits for the app to go quiet
-- **On-demand route views** — `view: lazy(() => import('./views/Admin.pzl'))` in the route table downloads a view or layout on demand, guards first. A link to an unguarded lazy route starts the download when the pointer rests on it, a finger touches it or keyboard focus reaches it; `data-prefetch="off"` on a link or `prefetch: false` in the app config turns that off
+- **On-demand route views** — `view: lazy(() => import('./views/Admin.pzl'))` in the route table downloads a view or layout on demand under `build: { splitting: true }`, guards first. A link to an unguarded lazy route starts the download when the pointer rests on it, a finger touches it or keyboard focus reaches it; `data-prefetch="off"` on a link or `prefetch: false` in the app config turns that off
 - **Virtual DOM** with efficient diffing, pk-aware list keying, and `{#for}` rows and static markup cached between renders
 - **Built-in view & component animations** (Web Animations API), including visibility-triggered enters and app lifecycle hooks
 - **Route transitions**: sequential by default; overlapping cross-fades and shared-element morphs *(experimental — see below)*
@@ -321,7 +321,7 @@ See [constellation/doc/DOC-TEMPLATE-SYNTAX.md](constellation/doc/DOC-TEMPLATE-SY
 
 **Event modifiers** (`prevent`, `stop`, `once`, and key filters like `:enter`/`:escape`) stack; the canonical order is key-gate → once-spend → preventDefault → stopPropagation → handler. `passive` and `capture` set the native listener options (D187); `passive` with `prevent` is a compile error.
 
-**Dynamic URL attributes** (`href={ url }`, `src="{ path }"`, …) never carry `javascript:` or `vbscript:`, and `data:` only in image positions: a blocked value leaves the attribute off, in the browser and in prerendered HTML alike, with a warning in development (D186). Static attributes you write yourself are left as written. See [constellation/doc/DOC-SPEC.md](constellation/doc/DOC-SPEC.md) §5.
+**Dynamic URL attributes** (`href={ url }`, `src="{ path }"`, …) never carry `javascript:` or `vbscript:`, and `data:` only in image positions: a blocked value leaves the attribute off, in the browser and in prerendered HTML alike, with a warning in development (D186). Static attributes you write yourself are left as written. See [constellation/doc/DOC-SPEC.md](constellation/doc/DOC-SPEC.md) §6.
 
 ### Slots & Nested Routing
 
@@ -931,7 +931,7 @@ one and stops with an error. `puzzle check --fix` rewrites them in `app/` and
 `tests/`, then type-checks. A site it cannot rewrite safely is listed for you
 to finish by hand.
 
-The full CLI surface (see [constellation/doc/DOC-SPEC.md](constellation/doc/DOC-SPEC.md) §13): `init`, `generate`, `add`, `check`, `doctor`, and `info` join `dev` and `build`.
+The full CLI surface (see [constellation/doc/DOC-SPEC.md](constellation/doc/DOC-SPEC.md) §13): `init`, `generate`, `add`, `check`, `preview`, `upgrade`, `version`, `doctor`, and `info` join `dev` and `build`.
 
 ```bash
 # Scaffold a project; omitting the name prompts only in an interactive terminal.

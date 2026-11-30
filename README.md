@@ -320,7 +320,7 @@ Every example is a complete app under
 | [todos](packages/puzzle/examples/todos) | The canonical app: a model, the store, two-way form binding, an All / Active / Completed toggle |
 | [i18n](packages/puzzle/examples/i18n) | Translations in three languages, plural forms, a live locale switch |
 | [stays](packages/puzzle/examples/stays) | An Airbnb-style marketplace: nested routes, callback props, store updates across pages |
-| [blog](packages/puzzle/examples/blog) | Several models, route params, auto-fetching server data, `lazy()` routes, plain `<style>` blocks |
+| [blog](packages/puzzle/examples/blog) | Several models, route params, auto-fetching server data, `lazy()` routes |
 | [paginated-posts](packages/puzzle/examples/paginated-posts) | Paginated server queries, a cursor "load more", save status and invalidation, over the fixtures mock |
 | [auth](packages/puzzle/examples/auth) | Sign-in, token refresh, a guarded route and logout, against a mock backend that checks the token |
 | [chirp](packages/puzzle/examples/chirp) | A Twitter-style feed: skeleton loaders, `{#case}` and `{#unless}`, event modifiers |
