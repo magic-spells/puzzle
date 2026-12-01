@@ -1,0 +1,24 @@
+<puzzle-view>
+  <div>
+    <ul>
+      {#for row in rows}
+        <li @click={ pick(row) }>{#for 1...3, n}<i class={ n <= row.rating ? 'on' : null }>{ n }{ mark }</i>{/for}</li>
+      {/for}
+    </ul>
+    <Ranger count={ count }>
+      <Snippet n><b @click={ pick(n) }>{ mark }</b></Snippet>
+    </Ranger>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Ranger from './Ranger.compiled.js';
+import { record } from './log.js';
+
+// A range loop inside a row (rating stars), and a snippet stamped by a child
+// whose slot marker sits inside a range loop.
+export default class RangeRows extends PuzzleView {
+  events = { pick: record('pick') };
+}
+</script>

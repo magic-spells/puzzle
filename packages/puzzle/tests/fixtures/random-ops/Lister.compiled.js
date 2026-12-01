@@ -1,0 +1,32 @@
+
+
+
+
+
+
+
+
+        
+import { PuzzleView } from '@magic-spells/puzzle';
+
+export default class Lister extends PuzzleView {
+  data({ props }) {
+    return { items: props.items };
+  }
+}
+
+import { ViewNode, SLOT_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
+
+const __L0 = { key: ViewNode.keyOf, fields: ['label'] };
+
+Lister.prototype.render = function () {
+  const __d = this.getData();
+
+  return new ViewNode('ul', {}, __l(this, this, 0, __d.items, (s) =>
+    new ViewNode('li', { key: s.k }, [
+      new ViewNode(SLOT_TAG, { args: { item: s.item }, fallback: () => [
+        new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) }),
+      ] }),
+    ])
+  , __L0));
+};

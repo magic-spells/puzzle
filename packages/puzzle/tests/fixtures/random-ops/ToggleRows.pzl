@@ -1,0 +1,35 @@
+<puzzle-view>
+  <div>
+    {#if show}
+      <ul>
+        {#for row in recs, i}
+          <li class={ row.id === selected ? 'on' : null } @click={ pick(row, i) }>
+            <input type="checkbox" checked={ row.done } />
+            <RowItem item={ row } @pick={ pick(row) } />
+          </li>
+        {/for}
+      </ul>
+      <ol>
+        {#for row in recs}
+          <RowItem item={ row } @pick={ pick(row) } />
+        {/for}
+      </ol>
+    {/if}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import RowItem from './RowItem.compiled.js';
+import { record } from './log.js';
+
+// Record lists under a toggling {#if}: one row with a bound checkbox and a
+// component, and one component row. A list that missed renders comes back.
+export default class ToggleRows extends PuzzleView {
+  data() {
+    return { recs: this.ctx.store.findMany('item').toSorted((a, b) => a.rank - b.rank) };
+  }
+
+  events = { pick: record('pick') };
+}
+</script>

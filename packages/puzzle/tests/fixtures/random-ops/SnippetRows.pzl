@@ -1,0 +1,29 @@
+<puzzle-view>
+  <div>
+    <Lister items={ rows }>
+      <Snippet item><button @click={ pick(item, suffix) }>{ item.label }:{ suffix }</button></Snippet>
+    </Lister>
+    {#for row in rows}
+      <div>
+        <Ranger count={ row.n }>
+          <Snippet n><i @click={ pick(row, n) }>{ row.label }/{ n }/{ suffix }</i></Snippet>
+        </Ranger>
+      </div>
+    {/for}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Lister from './Lister.compiled.js';
+import Ranger from './Ranger.compiled.js';
+import { record } from './log.js';
+
+// Snippets: one stamped per row by a child list, whose argument the test
+// edits in place, and one declared inside a row of this view, closing over
+// the outer row and view state. The child in the row takes only a primitive,
+// so nothing but the snippet makes that row rebuild.
+export default class SnippetRows extends PuzzleView {
+  events = { pick: record('pick') };
+}
+</script>

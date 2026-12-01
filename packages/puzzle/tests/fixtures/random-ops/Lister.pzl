@@ -1,0 +1,17 @@
+<puzzle-view>
+  <ul>
+    {#for item in items}
+      <li><Children item={ item }>{ item.label }</Children></li>
+    {/for}
+  </ul>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+export default class Lister extends PuzzleView {
+  data({ props }) {
+    return { items: props.items };
+  }
+}
+</script>

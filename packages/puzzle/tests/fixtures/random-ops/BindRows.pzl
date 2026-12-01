@@ -1,0 +1,23 @@
+<puzzle-view>
+  <div>
+    <ul>
+      {#for row in rows}
+        <li>
+          <input value={ row.text } />
+          <input type="checkbox" checked={ row.done } />
+          <select value={ row.size }><option value="s">s</option><option value="m">m</option><option value="l">l</option></select>
+          <span>{ row.text }|{ row.done }|{ row.size }</span>
+        </li>
+      {/for}
+    </ul>
+    <input value={ filter } />
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// Two-way binds in a row: the bind target is the row's item, captured when the
+// row is built, so a replaced item must move the bind to the new object.
+export default class BindRows extends PuzzleView {}
+</script>

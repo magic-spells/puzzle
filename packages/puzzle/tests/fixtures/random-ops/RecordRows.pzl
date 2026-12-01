@@ -1,0 +1,35 @@
+<puzzle-view>
+  <div>
+    <ul>
+      {#for row in rows, i}
+        <li class={ row.id === selected ? 'on' : 'off' } @click={ pick(row, i) }>
+          <input type="checkbox" checked={ row.done } />
+          <span>{ row.label }</span>
+          <b>{ row.rank }</b>
+        </li>
+      {/for}
+    </ul>
+    <ol>
+      {#for row in rows}
+        <li>{#if row.due}<em>{ row.dueLabel }</em>{/if}</li>
+      {/for}
+    </ol>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import { record } from './log.js';
+
+// Store records. The first list is cached on each record's render revision and
+// holds a checkbox bound through update(). The second reads a getter that
+// throws unless its {#if} guards it (dueLabel is due.toUpperCase()); a getter
+// is not a schema field, so today that list rebuilds every row.
+export default class RecordRows extends PuzzleView {
+  data() {
+    return { rows: this.ctx.store.findMany('item').toSorted((a, b) => a.rank - b.rank) };
+  }
+
+  events = { pick: record('pick') };
+}
+</script>
