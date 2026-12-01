@@ -16,7 +16,7 @@ import { installFakeAnimate, mountView, settled } from '../client-runtime/testin
 import { Store } from '../client-runtime/datastore/store.js';
 import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
-import { ViewNode } from '../client-runtime/views/ViewNode.js';
+import { ViewNode, SLOT_TAG } from '../client-runtime/views/ViewNode.js';
 import { teardownPortals } from '../client-runtime/views/portal.js';
 import { made, heard } from './fixtures/leaving-tree/log.js';
 import Item from './fixtures/leaving-tree/Item.compiled.js';
@@ -36,15 +36,24 @@ class Todo extends PuzzleModel {
 
 const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
 
+// The two kinds of list a row is kept over: store records, and plain objects.
+const KINDS = ['record', 'plain'];
+
 let animate;
 let view;
 
-/** Mount a host over two todo records, attached so `outside` clicks reach it. */
-async function mountHost(Host) {
+/**
+ * Mount a host over two todos, attached so `outside` clicks reach it. The
+ * todos are store records, or plain objects handed in as a prop.
+ */
+async function mountHost(Host, kind = 'record') {
 	const store = new Store({ todo: Todo });
-	store.createRecord('todo', { id: 'a', name: 'A' });
-	store.createRecord('todo', { id: 'b', name: 'B' });
-	view = await mountView(Host, { store });
+	const todos = [
+		{ id: 'a', name: 'A' },
+		{ id: 'b', name: 'B' },
+	];
+	for (const todo of todos) store.createRecord('todo', todo);
+	view = await mountView(Host, { store, props: kind === 'plain' ? { todos } : {} });
 	document.body.appendChild(view.container);
 	return view;
 }
@@ -75,6 +84,19 @@ function expectOneLiveSet(Wrapper = Panel) {
 	expect(live(Item).map((item) => item.element)).toEqual(shown);
 }
 
+/** A host that keeps one vnode for good, the plainest form of a cache. */
+function keeping(Wrapper) {
+	return class Kept extends PuzzleView {
+		created() {
+			this.setState({ tab: 'one' });
+			this.kept = [h('li', { class: 'kept', ref: this.__ref('row') })];
+		}
+		render() {
+			return h('div', {}, [h(Wrapper, { key: this.getData().tab }, this.kept)]);
+		}
+	};
+}
+
 beforeEach(() => {
 	made.length = 0;
 	heard.length = 0;
@@ -90,21 +112,23 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-describe('a keyed wrapper that leaves, over record rows', () => {
-	it('keeps the components of the rows the new wrapper mounted', async () => {
-		await mountHost(Tabs);
-		const first = live(Item);
-		await set('tab', 'two');
-		// Both wrappers are on the page while the old one fades.
-		expect(document.querySelectorAll('.panel')).toHaveLength(2);
-		expect(live(Item)).toHaveLength(4);
+describe('a keyed wrapper that leaves, and the wrapper that replaces it', () => {
+	for (const kind of KINDS) {
+		it(`keeps the components the new wrapper mounted (${kind} rows)`, async () => {
+			await mountHost(Tabs, kind);
+			const first = live(Item);
+			await set('tab', 'two');
+			// Both wrappers are on the page while the old one fades.
+			expect(document.querySelectorAll('.panel')).toHaveLength(2);
+			expect(live(Item)).toHaveLength(4);
 
-		await finish();
-		expect(first.every((item) => item.isDestroyed)).toBe(true);
-		expectOneLiveSet();
-	});
+			await finish();
+			expect(first.every((item) => item.isDestroyed)).toBe(true);
+			expectOneLiveSet();
+		});
+	}
 
-	it('keeps the outside listeners of the rows the new wrapper mounted', async () => {
+	it('keeps the outside listeners the new wrapper attached', async () => {
 		await mountHost(Tabs);
 		await set('tab', 'two');
 		await finish();
@@ -118,18 +142,8 @@ describe('a keyed wrapper that leaves, over record rows', () => {
 		expect(heard).toEqual(['a', 'b']);
 	});
 
-	it('keeps a ref to the element the new wrapper mounted', async () => {
-		// The caller keeps one vnode for good, the plainest form of a cache.
-		class Kept extends PuzzleView {
-			created() {
-				this.setState({ tab: 'one' });
-				this.kept = [h('li', { class: 'kept', ref: this.__ref('row') })];
-			}
-			render() {
-				return h('div', {}, [h(Panel, { key: this.getData().tab }, this.kept)]);
-			}
-		}
-		await mountHost(Kept);
+	it('keeps a ref on the element the new wrapper mounted', async () => {
+		await mountHost(keeping(Panel));
 		const before = view.instance.refs.row;
 		await set('tab', 'two');
 		const after = view.instance.refs.row;
@@ -195,7 +209,7 @@ describe('a keyed wrapper that leaves, over record rows', () => {
 		expectOneLiveSet();
 	});
 
-	it('keeps the portals and the islands of the rows the new wrapper mounted', async () => {
+	it('keeps the portals and the islands the new wrapper mounted', async () => {
 		await mountHost(Extras);
 		const first = live(Item);
 		await set('tab', 'two');
@@ -215,33 +229,53 @@ describe('a keyed wrapper that leaves, over record rows', () => {
 		isles[0].click();
 		expect(heard).toEqual(['b']);
 	});
+
+	it('copies nothing when the wrapper is removed at once', async () => {
+		class Plain extends PuzzleView {
+			render() {
+				return h('section', {}, [h(SLOT_TAG)]);
+			}
+		}
+		const reads = vi.spyOn(PuzzleView.prototype, '_vnodeTree');
+		await mountHost(keeping(Plain));
+		await set('tab', 'two');
+		expect(reads).not.toHaveBeenCalled();
+		view.destroy();
+
+		// The same swap with a wrapper that leaves does take the copy.
+		await mountHost(keeping(Panel));
+		await set('tab', 'two');
+		expect(reads).toHaveBeenCalled();
+	});
 });
 
 describe('a list inside a wrapper that leaves, closed and opened again', () => {
-	it('keeps the rows the new wrapper mounted', async () => {
-		await mountHost(Reopen);
-		const first = live(Item);
-		await set('open', false);
-		await set('open', true);
-		expect(live(Item)).toHaveLength(4);
+	for (const kind of KINDS) {
+		it(`keeps the rows the new wrapper mounted (${kind} rows)`, async () => {
+			await mountHost(Reopen, kind);
+			const first = live(Item);
+			await set('open', false);
+			await set('open', true);
+			expect(live(Item)).toHaveLength(4);
 
-		await finish();
-		expect(first.every((item) => item.isDestroyed)).toBe(true);
-		expectOneLiveSet();
-	});
+			await finish();
+			expect(first.every((item) => item.isDestroyed)).toBe(true);
+			expectOneLiveSet();
+		});
 
-	it('holds for closed, opened and closed again inside one leave', async () => {
-		await mountHost(Reopen);
-		await set('open', false);
-		await set('open', true);
-		await set('open', false);
-		await set('open', true);
-		expect(document.querySelectorAll('.panel')).toHaveLength(3);
+		it(`holds for closed, opened and closed again inside one leave (${kind} rows)`, async () => {
+			await mountHost(Reopen, kind);
+			await set('open', false);
+			await set('open', true);
+			await set('open', false);
+			await set('open', true);
+			expect(document.querySelectorAll('.panel')).toHaveLength(3);
 
-		await finish();
-		expect(dead(Item)).toHaveLength(4);
-		expectOneLiveSet();
-	});
+			await finish();
+			expect(dead(Item)).toHaveLength(4);
+			expectOneLiveSet();
+		});
+	}
 
 	it('holds for a leaving wrapper inside a leaving wrapper', async () => {
 		await mountHost(Nest);
@@ -260,5 +294,29 @@ describe('a list inside a wrapper that leaves, closed and opened again', () => {
 		const shown = [...document.querySelectorAll('.item')];
 		expect(shown).toHaveLength(2);
 		expect(live(Item).map((item) => item.element)).toEqual(shown);
+	});
+
+	// Only the router restores a leaving view: an overlap leaver, when a later
+	// navigation fails. The restored view renders once, against its copies.
+	it('patches a restored wrapper in place, and its rows are the same rows', async () => {
+		await mountHost(Reopen);
+		const [leaving] = live(Panel);
+		const rows = [...document.querySelectorAll('li')];
+		await set('open', false);
+
+		const render = vi.spyOn(leaving, 'render');
+		leaving._restoreFromLeaving();
+		leaving.refresh();
+		expect(render).toHaveBeenCalledTimes(2);
+		expect([...document.querySelectorAll('li')]).toEqual(rows);
+		expect(made).toHaveLength(3);
+		expect(live(Item)).toHaveLength(2);
+
+		// Its out animation was cancelled, so the removal it came from completes.
+		await settled();
+		expect(made.every((v) => v.isDestroyed)).toBe(true);
+		expect(document.querySelector('.panel')).toBeNull();
+		await set('open', true);
+		expectOneLiveSet();
 	});
 });

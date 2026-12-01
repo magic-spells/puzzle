@@ -33,7 +33,7 @@ export default class Nest extends PuzzleView {
 
 import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf };
+const __L0 = { key: ViewNode.keyOf, p: 1 };
 
 Nest.prototype.render = function () {
   const __d = this.getData();
@@ -46,7 +46,7 @@ Nest.prototype.render = function () {
                 new ViewNode('li', { key: s.k }, [
                   new ViewNode(Item, { todo: s.item }, []),
                 ])
-              , __L0))
+              , __L0, (s, v) => (v[0] = s.item)))
             : new ViewNode('#'),
         ])
       : new ViewNode('#'),

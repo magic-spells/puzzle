@@ -14,15 +14,16 @@ import Panel from './Panel.compiled.js';
 import Item from './Item.compiled.js';
 import { heard } from './log.js';
 
-// A keyed wrapper over record rows. Changing `tab` replaces the wrapper, and
-// the new one gets the same row vnodes while the old one is still leaving.
+// A keyed wrapper over a list: store records, or the plain objects in
+// `props.todos`. Changing `tab` replaces the wrapper, and the new one gets the
+// same row vnodes while the old one is still leaving.
 export default class Tabs extends PuzzleView {
   created() {
     this.setState({ tab: 'one' });
   }
 
-  data() {
-    return { todos: this.ctx.store.findMany('todo') };
+  data({ props }) {
+    return { todos: props.todos ?? this.ctx.store.findMany('todo') };
   }
 
   events = { away: (id) => heard.push(id) };
@@ -30,7 +31,7 @@ export default class Tabs extends PuzzleView {
 
 import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf };
+const __L0 = { key: ViewNode.keyOf, p: 1 };
 
 Tabs.prototype.render = function () {
   const __d = this.getData();
@@ -43,6 +44,6 @@ Tabs.prototype.render = function () {
       }, [
         new ViewNode(Item, { todo: s.item }, []),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item))),
   ]);
 };

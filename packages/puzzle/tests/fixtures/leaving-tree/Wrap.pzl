@@ -1,0 +1,10 @@
+<puzzle-view>
+  <li class="wrap"><Children/></li>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// A row component that holds slot content of its own, and never leaves.
+export default class Wrap extends PuzzleView {}
+</script>

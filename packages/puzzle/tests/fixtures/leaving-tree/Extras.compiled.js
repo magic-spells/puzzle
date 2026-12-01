@@ -32,8 +32,8 @@ export default class Extras extends PuzzleView {
 
 import { ViewNode, PORTAL_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf };
-const __L1 = { key: ViewNode.keyOf, fields: ['name'] };
+const __L0 = { key: ViewNode.keyOf, p: 1 };
+const __L1 = { key: ViewNode.keyOf };
 
 Extras.prototype.render = function () {
   const __d = this.getData();
@@ -51,7 +51,7 @@ Extras.prototype.render = function () {
             ]),
           ]),
         ])
-      , __L0),
+      , __L0, (s, v) => (v[0] = s.item)),
       ...__l(this, this, 1, __d.todos, (s) =>
         new ViewNode('li', {
           key: s.k,
