@@ -619,8 +619,8 @@ type compiler struct {
 	// innermost row, written as the prefix a listed value takes:
 	// `(a) && !(b) && ` (rowinputs.go).
 	guard string
-	// fallback > 0 inside a marker's fallback body within the innermost row.
-	fallback int
+	// fallbackDepth > 0 inside a marker's fallback body within the innermost row.
+	fallbackDepth int
 }
 
 // item is a processed child: either a coalesced text run (textOK), a structural
@@ -963,14 +963,14 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 		// renders. The runtime's fill() calls it at most once per marker vnode. The
 		// body is compiled in the enclosing scope exactly as before (row scopes,
 		// handler and static caches, list-block read tracking), only deferred.
-		c.fallback++
+		c.fallbackDepth++
 		items, err := c.processChildren(n.Children, scope)
 		if err != nil {
-			c.fallback--
+			c.fallbackDepth--
 			return "", err
 		}
 		body, err := c.emitArray(items, ind+2, scope)
-		c.fallback--
+		c.fallbackDepth--
 		if err != nil {
 			return "", err
 		}

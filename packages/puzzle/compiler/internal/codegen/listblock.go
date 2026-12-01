@@ -186,7 +186,7 @@ func (c *compiler) absorb(f *exprFacts, scope scopeMap) {
 			}
 		}
 	}
-	if c.fallback > 0 && len(f.roots) > 0 {
+	if c.fallbackDepth > 0 && len(f.roots) > 0 {
 		c.decline(declineFallback)
 	}
 	for _, in := range f.inputs {
@@ -310,12 +310,12 @@ func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn st
 
 	// A row's guards and fallback bodies are its own: the list inside a guarded
 	// branch runs only when the branch does.
-	guard, fallback := c.guard, c.fallback
-	c.guard, c.fallback = "", 0
+	guard, fallbackDepth := c.guard, c.fallbackDepth
+	c.guard, c.fallbackDepth = "", 0
 	c.loops = append(c.loops, site)
 	body, err := c.forBody(f, bodyScope, name+".k", ind+2, site)
 	c.loops = c.loops[:len(c.loops)-1]
-	c.guard, c.fallback = guard, fallback
+	c.guard, c.fallbackDepth = guard, fallbackDepth
 	if err != nil {
 		return "", err
 	}
