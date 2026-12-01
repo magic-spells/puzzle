@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import SnippetChainHost from './fixtures/snippets/SnippetChainHost.compiled.js';
 import SnippetsHost from './fixtures/snippets/SnippetsHost.compiled.js';
 import ShapesHost from './fixtures/snippets/ShapesHost.compiled.js';
+import Relay, { picks } from './fixtures/snippets/Relay.compiled.js';
+import { mountView, settled } from '../client-runtime/testing/index.js';
 
 let mounted = null;
 
@@ -137,5 +139,28 @@ describe('snippets — real compiler output (D166)', () => {
 		]);
 		expect(el.querySelector('#snippet')).toBeNull();
 		expect(warn).not.toHaveBeenCalled();
+	});
+});
+
+// One Relay inside another, around a leaf with the marker. The outer Relay's
+// snippet reaches the leaf through the inner one. Then the inner Relay
+// declares the same snippet itself: the leaf and its marker stay, and the
+// declaration is the same one, written once in Relay's template.
+describe('snippets — a build belongs to the view that declared the snippet', () => {
+	it('is not kept when another instance of that view declares it', async () => {
+		picks.length = 0;
+		mounted = await mountView(Relay);
+		const leaf = mounted.find('.leaf');
+		const click = () => mounted.find('button').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		click();
+
+		mounted.instance.setState({ pass: false });
+		await settled();
+		expect(mounted.find('.leaf')).toBe(leaf);
+		click();
+		expect(picks).toEqual([
+			['outer', 'x'],
+			['inner', 'x'],
+		]);
 	});
 });
