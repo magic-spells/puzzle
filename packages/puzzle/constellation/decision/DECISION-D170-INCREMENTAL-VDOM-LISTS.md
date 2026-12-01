@@ -16,8 +16,8 @@ connections:
   - COMPONENT-PUZZLE-MODEL
   - FLOW-REACTIVITY
   - DOC-VIEW-LIFECYCLE
-verified_at: '2026-12-01T15:54:01.444Z'
-verified_sha: f252b7f429f13da1a4f18caef7229d21752c10ee
+verified_at: '2026-12-01T15:58:34.486Z'
+verified_sha: d942b9f94cbacbf4440c2b765b3e10d93ae29d63
 ---
 
 # D170 — Persistent list blocks and an incremental virtual DOM
