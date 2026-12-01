@@ -11,12 +11,18 @@ import (
 // it: the `in` function its vnode carries and the count of handed-on values,
 // or the reason the body is not described.
 
-// snippetHead is what the vnode of snippet id carries between its `params`
-// and its `fn`: `p` and `in`, each when it is there.
+// snippetHead is what the vnode of snippet id carries for its inputs: `p` and
+// `in`, each when it is there.
 func snippetHead(js string, id int) string {
 	_, rest, _ := strings.Cut(js, "params: __P"+strconv.Itoa(id)+",\n")
 	head, _, _ := strings.Cut(rest, "fn: (")
-	return strings.Join(strings.Fields(head), " ")
+	var facts []string
+	for _, line := range strings.Split(head, "\n") {
+		if line = strings.TrimSpace(line); strings.HasPrefix(line, "p: ") || strings.HasPrefix(line, "in: ") {
+			facts = append(facts, line)
+		}
+	}
+	return strings.Join(facts, " ")
 }
 
 // wantSnippetHead asserts what snippet id carries for the listed values, the
@@ -159,8 +165,11 @@ func TestSnippetDeclaredInARow(t *testing.T) {
 		t.Errorf("the row: declined = %q, want %q", got, declineSnippet)
 	}
 	wantSnippetHead(t, res, 0, "s1", "", 0, "s.item?.title", "s1.a.row?.label")
-	if want := "fn: (s1) => (["; !strings.Contains(res.JS, want) {
-		t.Errorf("expected %q:\n%s", want, res.JS)
+	// It names the row's state, so its own state lasts no longer than the row's.
+	for _, want := range []string{"params: __P0,\n        o: s,\n        in: (s1, v)", "fn: (s1) => (["} {
+		if !strings.Contains(res.JS, want) {
+			t.Errorf("expected %q:\n%s", want, res.JS)
+		}
 	}
 
 	// The body's guards are its own: a condition around the declaration, or a
@@ -216,4 +225,53 @@ func TestSnippetStateName(t *testing.T) {
 	}
 	wantSnippetHead(t, inner, 0, "s", "", 0, "s.a.row?.label", "__d.items", "s.a.row?.id")
 	nodeCheck(t, inner.JS)
+}
+
+// A body that holds a controlled form value says so, as a list meta does: a
+// stamp that is kept is not patched, and its controls are set again from a
+// list. A body that is not described is stamped every time and says nothing,
+// in a row or out of one.
+func TestSnippetWithAControl(t *testing.T) {
+	const control = "<label><input type=\"checkbox\" checked={ row.done }></label>"
+	got := compileRows(t, "<Row><Snippet row>"+control+"</Snippet></Row>").JS
+	if want := "p: 1,\n        ctrl: true,\n        in: (s, v)"; !strings.Contains(got, want) {
+		t.Errorf("expected %q:\n%s", want, got)
+	}
+
+	got = compileRows(t, "{#for group in groups}<Row><Snippet row>"+control+
+		"<b @click={ pick(row.id, mode) }>x</b></Snippet></Row>{/for}").JS
+	if want := "params: __P0,\n        fn: (s1) => (["; !strings.Contains(got, want) {
+		t.Errorf("a body that is not described: expected %q:\n%s", want, got)
+	}
+}
+
+// A marker that hands over arguments names a slot for the state of the
+// snippet that fills it: on the row around it, from the row's cache counter,
+// or on the view. A marker with no arguments has none. One inside a loop that
+// is not a list has none either: every pass of the loop would share it.
+func TestMarkerSlot(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{
+			name: "on the view",
+			src:  "<Slot name=\"cell\" row={ lead } />",
+			want: "new ViewNode(SLOT_TAG, { name: 'cell', args: { row: __d.lead }, st: (this.__c[0] ??= {}) })",
+		},
+		{
+			name: "on the row, after the row's other caches",
+			src:  "{#for row in rows}<li><p><b>a</b><i>b</i></p><Children row={ row } /></li>{/for}",
+			want: "new ViewNode(SLOT_TAG, { args: { row: s.item }, st: (s.c[1] ??= {}) })",
+		},
+		{name: "no arguments", src: "<Slot name=\"cell\" />", want: "new ViewNode(SLOT_TAG, { name: 'cell' })"},
+		{
+			name: "in a range loop",
+			src:  "{#for 1...3, n}<li><Slot name=\"cell\" n={ n } /></li>{/for}",
+			want: "new ViewNode(SLOT_TAG, { name: 'cell', args: { n: n } })",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := compileRows(t, tc.src).JS; !strings.Contains(got, tc.want) {
+				t.Errorf("expected %q:\n%s", tc.want, got)
+			}
+		})
+	}
 }

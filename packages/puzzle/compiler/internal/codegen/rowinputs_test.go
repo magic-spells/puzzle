@@ -189,7 +189,12 @@ var kindCases = []rowCase{
 	{name: "a quoted prop builds a string", body: "<Row label=\"Tags: { row.tags }\" />", want: []string{"s.item?.tags"}},
 	{name: "a spread is shown", body: "<Row {...row.extra} />", want: []string{"s.item?.extra"}},
 	{name: "an element attribute is shown", body: "<li data-meta={ row.meta }>x</li>", want: []string{"s.item?.meta"}},
-	{name: "slot marker arguments are shown", body: "<li><Slot name=\"cell\" row={ row } n={ count } /></li>", want: []string{"s.item", "__d.count"}},
+	{
+		name:   "slot marker arguments are handed on",
+		body:   "<li><Slot name=\"cell\" row={ row } n={ count } /></li>",
+		want:   []string{"s.item", "__d.count"},
+		handed: 2,
+	},
 	{
 		name:   "a selector is shown, its props handed on",
 		body:   "<li><Component is={ current } item={ row } /></li>",
@@ -304,7 +309,7 @@ var declinedCases = []rowCase{
 	{name: "a handler under a condition", body: "<li @click={ row.done ? undo(row.id) : null }>x</li>", declined: declineHandler},
 	{name: "a handler cached on the view", body: "<li @click={ save }>x</li>"},
 	{name: "slot fallback content that reads view data", body: "<li><Slot name=\"cell\">{ mode }</Slot></li>", declined: declineFallback},
-	{name: "a marker argument that reads view data", body: "<li><Slot name=\"cell\" mode={ mode } /></li>", want: []string{"__d.mode"}},
+	{name: "a marker argument that reads view data", body: "<li><Slot name=\"cell\" mode={ mode } /></li>", want: []string{"__d.mode"}, handed: 1},
 	{name: "a clock function", body: "<li>{ timeago(row.at) }</li>", declined: declineClock},
 	{name: "a pure function", body: "<li>{ date(row.at) }</li>", want: []string{"s.item?.at"}},
 	{name: "a mutable selector", body: "<li><Component is={ picked } /></li>", declined: declineSelector},
