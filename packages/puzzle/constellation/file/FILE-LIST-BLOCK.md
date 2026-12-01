@@ -11,8 +11,8 @@ connections:
   - COMPONENT-PUZZLE-VIEW
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
   - DECISION-D204-ROW-PROOF
-verified_at: '2026-12-01T15:37:07.446Z'
-verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
+verified_at: '2026-12-01T18:54:58.283Z'
+verified_sha: 313b6ebf8f44618be97dea37ec6347a7f27886fb
 ---
 
 # listBlock.js

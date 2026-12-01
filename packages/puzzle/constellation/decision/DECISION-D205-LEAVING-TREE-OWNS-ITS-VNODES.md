@@ -12,8 +12,8 @@ connections:
   - COMPONENT-PUZZLE-VIEW
   - FILE-VIEW-MANAGER
   - TEST-TRANSITIONS-MORPH
-verified_at: '2026-12-01T15:22:01.729Z'
-verified_sha: fa965b930fec8d04260b6838e50ebeac63246959
+verified_at: '2026-12-01T18:54:58.283Z'
+verified_sha: 313b6ebf8f44618be97dea37ec6347a7f27886fb
 ---
 
 # D205 — A leaving tree owns its vnodes
