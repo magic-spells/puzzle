@@ -1,0 +1,21 @@
+<puzzle-view>
+  <div>
+    <h1>{ title }</h1>
+    <PickList fields={ fields }>
+      <Snippet fits="options" field>{#for option in options}<option value={ option.value } key={ option.key }>{ field.id }: { option.value }</option>{/for}</Snippet>
+    </PickList>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import PickList from './PickList.compiled.js';
+
+// A list of selects with the options drawn here, as a snippet. The fields,
+// the options and the title are this view's state.
+export default class PickRows extends PuzzleView {
+  created() {
+    this.setState({ title: 'Rows', fields: [], options: [] });
+  }
+}
+</script>

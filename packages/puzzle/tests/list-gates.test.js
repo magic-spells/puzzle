@@ -27,6 +27,7 @@ import BoundRows from './fixtures/row-gates/BoundRows.compiled.js';
 import StampCells from './fixtures/row-gates/StampCells.compiled.js';
 import GroupCells from './fixtures/row-gates/GroupCells.compiled.js';
 import WindowCells from './fixtures/row-gates/WindowCells.compiled.js';
+import PickRows from './fixtures/row-gates/PickRows.compiled.js';
 
 const ROWS = 1000;
 
@@ -391,5 +392,26 @@ describe('what an app author can notice', () => {
 
 		expect(after.label).toBe('typed');
 		expect(before.label).toBe('row 1');
+	});
+
+	// The row is the <select> itself, and the caller draws its options through
+	// a marker, so the patcher only ever gets a clone of the row.
+	it('puts a select that is a row back to its value when its options come through a marker', async () => {
+		const options = (set) => ['a', 'b', 'c'].map((value) => ({ key: value + set, value }));
+		const view = await mount(PickRows, { state: { fields: [{ id: 'x', value: 'b' }], options: options(1) } });
+		const select = view.find('select');
+		expect(select.value).toBe('b');
+
+		// New keys, so every <option> element is replaced under the same value.
+		await work(() => view.instance.setState({ options: options(2) }));
+		expect(select.value).toBe('b');
+
+		// A pick the handler turns down, then a render for another reason.
+		select.value = 'a';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		await work(() => view.instance.setState({ title: 'Renamed' }));
+
+		expect(view.find('select')).toBe(select);
+		expect(select.value).toBe('b');
 	});
 });

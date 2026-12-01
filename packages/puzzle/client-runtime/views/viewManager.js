@@ -1599,26 +1599,23 @@ function syncControl(el, vnode, owner) {
  * DOM, exactly as a full patch of it would. reuse() runs it for a vnode that
  * was not patched at all, and patch() ends with it.
  *
- * A list row answers for every control inside it. The list block collected
+ * Every vnode answers for itself, and has nothing to do unless it is a
+ * control.
+ *
+ * A list row also answers for every control below it. The list block collected
  * those vnodes into `controls` when it built the row (listBlock.js), so the
  * cost is O(controls), not O(row). The list is the only thing that reaches a
  * control below a child of the row that is itself reused: the patch stops at
- * that child. It collects from the row vnode down, so a controlled row root is
- * in its own list, and a row never also answers for itself. A control with no
- * live element (its subtree was unmounted) is skipped.
- *
- * Any other vnode answers for itself, and has nothing to do unless it is a
- * control.
+ * that child. A control with no live element (its subtree was unmounted) is
+ * skipped.
  *
  * @param {ViewNode & { controls?: ViewNode[] | null }} vnode
  * @param {PuzzleView | null} owner
  */
 function reassertControls(vnode, owner) {
+	if (vnode.el) syncControl(vnode.el, vnode, owner);
 	const controls = vnode.controls;
-	if (!controls) {
-		if (vnode.el) syncControl(vnode.el, vnode, owner);
-		return;
-	}
+	if (!controls) return;
 	for (let i = 0; i < controls.length; i++) {
 		const control = controls[i];
 		const el = control.el ?? slotClones.get(control)?.el;

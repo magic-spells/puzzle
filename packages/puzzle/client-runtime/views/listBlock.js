@@ -143,11 +143,11 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
 			// hybrid/static takeover) ever sees the difference.
 			row.vnode = null;
 			row.vnode = factory(row);
-			// The controlled form values inside a row are re-asserted from this
-			// list on every pass, whether the patcher reuses the row or patches
-			// it (viewManager's reassertControls): the contract patchAttrs and
-			// syncControl carry for every other subtree (§3.2). Collected once
-			// per build, walked once per pass: O(controls).
+			// The controlled form values below a row's root are re-asserted from
+			// this list on every pass, whether the patcher reuses the row or
+			// patches it (viewManager's reassertControls): the contract patchAttrs
+			// and syncControl carry for every other subtree. Collected once per
+			// build, walked once per pass: O(controls).
 			if (ctrl) collectControls(row.vnode);
 		} else {
 			cached++;
@@ -433,11 +433,13 @@ function newRow(k, item, i, gen) {
 
 /**
  * Give a freshly built row, or one root of a freshly built stamp, the list of
- * the controlled form vnodes inside it (§3.2). There is no list when there
- * are none, so `reassertControls` finds nothing on the common row.
+ * the controlled form vnodes below it. The root is not in its own list: every
+ * vnode answers for itself (viewManager's reassertControls). There is no list
+ * when there are none, so `reassertControls` finds nothing more on the common
+ * row.
  *
  * A COMPONENT vnode is walked through, never checked itself: its children are the
- * parent's slot content, which the child places by reference, and a cached row
+ * parent's slot content, which the child places by reference, and a reused row
  * stops the patch at the component — no applyParentUpdate, no re-render — so this
  * list is the only thing that reaches them. The child's OWN template is not in
  * these children; it re-asserts its controls whenever it patches.
@@ -467,12 +469,13 @@ function collectControls(vnode) {
  * @param {ViewNode[]} out
  */
 function collectInto(vnode, out) {
-	const attrs = vnode.attrs;
-	if (isControlTag(vnode.tag) && ('value' in attrs || 'checked' in attrs)) out.push(vnode);
-	if ('island' in attrs) return;
 	const children = vnode.children;
-	if (typeof children === 'string') return;
-	for (let i = 0; i < children.length; i++) collectInto(children[i], out);
+	if ('island' in vnode.attrs || typeof children === 'string') return;
+	for (let i = 0; i < children.length; i++) {
+		const child = children[i];
+		if (isControlTag(child.tag) && ('value' in child.attrs || 'checked' in child.attrs)) out.push(child);
+		collectInto(child, out);
+	}
 }
 
 // Two rows sharing a key within one render would share one row state: the second
