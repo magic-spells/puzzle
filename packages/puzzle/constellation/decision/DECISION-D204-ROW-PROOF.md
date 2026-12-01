@@ -37,6 +37,14 @@ difference:
 [puzzle] row cache proof: Inbox list #0 key 42 at tr>td[1]>text: cached "A", fresh "B"
 ```
 
+- **A kept snippet build is the same claim** ([[DECISION-D166-SNIPPETS]]).
+  `stamp()` builds the body a second time on a throwaway state with the
+  current arguments (`proveStamp`) and reports
+  `[puzzle] row cache proof: snippet "<fits>" (<params>) at <path>`. Both
+  checks go through one comparison (`rebuilt`). A snippet body belongs to the
+  view that declares it, which is not known where it is stamped, so no
+  `__proving` is set: a `bind` in a kept body is recorded twice in the dev
+  console.
 - **Development only, zero production bytes.** Every caller sits behind the
   inline `__PUZZLE_DEV__` probe. `TestBuildDevDefineDCE` checks that no
   production bundle holds `__proving`.
@@ -59,10 +67,10 @@ difference:
   stale bind target. A component compares its props and slot content, plus
   one clause: a record prop whose revision moved since the mounted child last
   refreshed is a difference. A slot marker that showed its fallback has the
-  fresh fallback built and compared.
+  fresh fallback built and compared. A marker's slot (`st`) is not compared:
+  it holds kept builds, not something the marker shows.
 - **What it cannot see:** a child component's own tree, what a handler does
-  when it fires, a snippet body, the live page (a typed control value), and
-  the patcher.
+  when it fires, the live page (a typed control value), and the patcher.
 - **The repo's tests fail on a report.** `tests/setup.js` sets the switch for
   every vitest suite and fails the test (`afterEach`, and `afterAll` for a
   late render) when a report arrived. A suite that counts calls to a row's
@@ -74,12 +82,17 @@ for what proof mode cannot see. One compiled fixture per row shape
 (`tests/fixtures/random-ops/`, built by `npm run build:random-ops`) gets a
 seeded stream of operations: change a field in place, replace an item with an
 equal or a changed object, write view state, re-run `data()`, swap, insert,
-remove, update a record. After every operation the live DOM, every form
-control's value and the arguments every handler receives must match a **fresh
-mount of the same state**. The fresh mount is the oracle, so no switch to turn
-caching off is needed. A fixture whose plain items reach a child component, as
-a prop or through a snippet, sets `inPlace: false` and skips the in-place
-change, because a child handed the same object does not see it change
+remove, update a record, and start a leave of the component that stamps a
+snippet. After every operation the live DOM, every form control's value and
+the arguments every handler receives must match a **fresh mount of the same
+state**. The fresh mount is the oracle, so no switch to turn caching off is
+needed. Snippet fixtures cover two declarations taking turns at one marker, a
+marker in a range loop, a control below a root of the body, a snippet declared
+in a row with no key, a body the compiler does not describe, markers that sit
+out renders, and a receiver that leaves with an animation. A fixture whose
+plain items reach a child component, as a prop or through a snippet, sets
+`inPlace: false` and skips the in-place change, because a child handed the
+same object does not see it change
 ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]]). `PUZZLE_RANDOM_OPS_SEED` replays a
 failure. Breadth of template shapes lives in the compiler's own table tests
 (`compiler/internal/codegen/rowinputs_test.go`).

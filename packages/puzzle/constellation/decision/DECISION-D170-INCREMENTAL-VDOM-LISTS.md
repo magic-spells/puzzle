@@ -31,7 +31,8 @@ the compiler emits. [[DECISION-D17-RENDER-FUNCTIONS-VDOM]] is the rendering
 decision this qualifies; [[DECISION-D62-HANDLER-CACHING]] is the handler half.
 [[DECISION-D204-ROW-PROOF]] is the safety net that checks the row rule, and
 [[DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES]] is the leave-path rule that lets
-a kept vnode be mounted again.
+a kept vnode be mounted again. [[DECISION-D166-SNIPPETS]] applies the same rule
+to a snippet stamped at a slot marker.
 
 ## Context
 
@@ -68,10 +69,11 @@ should cost almost nothing.
    - a `Date` the row shows: changed when its time differs;
    - any other object the row shows, a store record included: always changed,
      because it can change in place and nothing would see it;
-   - a value the row **hands on** (a component prop value, a two-way bind
-     target): changed when it is another object, or when its `RENDER_REV`
-     moved. This is how `propsEqual` compares a prop, applied one step
-     earlier. Handed-on values come first in the array; `meta.p` counts them.
+   - a value the row **hands on** (a component prop value, a slot marker's
+     argument, a two-way bind target): changed when it is another object, or
+     when its `RENDER_REV` moved. This is how `propsEqual` compares a prop,
+     applied one step earlier. Handed-on values come first in the array;
+     `meta.p` counts them.
    A read that throws counts as changed and drops the stored values, so no
    later pass can match values from before the throw. A row with no vnode
    (new, or its last build threw) is built. A null key builds uncached; so
@@ -121,7 +123,7 @@ should cost almost nothing.
    pin is marked placed; controlled form values are re-asserted
    (`reassertControls`); and it declines, sending the vnode down the ordinary
    path, for a component with no live instance or one marked `__walk`, and for
-   any element while a `__walk` render is on (after a failed mount, a failed
+   any element while a `__walk` render is on (after a view failed, a failed
    takeover, or an errorView retry). `patchKeyedChildren` first tries
    **nothing moved**: same length, each new child the same object as the old
    one at its index or a rebuilt vnode with the same key and tag and no `el`,
@@ -137,7 +139,8 @@ should cost almost nothing.
    component's slot content. A slot-expansion clone carries the list
    (`carryLinks`), and the element patch and the component patch both end
    with `reassertControls`, because a row holding a slot marker reaches the
-   patcher only as a clone, never as the same object.
+   patcher only as a clone, never as the same object. A kept snippet build
+   collects its controls the same way.
 7. **Static subtrees are built once** per instance (`this.__c[n]`) or per row
    or snippet state (`s.c[n]`): a maximal fully static subtree of 3 or more
    vnodes, or a fully static `island`'s children at any size. A handler the
@@ -178,23 +181,32 @@ changed in place does not reach the child until the object is replaced, even
 when the row shows that field too. Pass a new object, or pass the field
 itself as a prop.
 
-**Functions are taken as pure.** A reused row does not call its functions
-again, and the check never runs them. An app function that reads the clock, a
-module variable or the store shows a stale value in a reused row; compute such
-values in `data()`. `timeago` is the one clock function the compiler knows
-(`clockFunctions`), and a row calling it is not described.
+**A list drawn through a snippet** (a list component owns the `{#for}`, and
+the caller supplies each row's content as `<Snippet row>`) follows the same
+rule. The component's row hands the marker's arguments on, so it is kept while
+they are the same objects, and the marker keeps the snippet's last build while
+nothing the body shows or hands on changed ([[DECISION-D166-SNIPPETS]]). A row
+component inside the snippet renders only when its own row changed.
+
+**Functions are taken as pure.** A reused row or a kept snippet build does
+not call its functions again, and the check never runs them. An app function
+that reads the clock, a module variable or the store shows a stale value
+there; compute such values in `data()`. `timeago` is the one clock function
+the compiler knows (`clockFunctions`), and a row or snippet calling it is not
+described.
 
 **Non-lowered bodies.** A range `{#for}` body and an item loop that fell back to
 `.map` lower nothing inside them and cache nothing (`mapDepth`): such a body is
 emitted once and run per iteration, so a block or cache slot there would be
-shared by every iteration. A loop inside a `<Snippet>` body keeps `.map`
-because the stamp's state belongs to the component that stamps it. The
-snippet body itself is compiled like a one-row list, with its own state
-(`{ a: args, c: [] }`, new for each stamp) that its handlers and static
-subtrees cache on ([[DECISION-D166-SNIPPETS]]). An explicit `key=` is hoisted
-into the site meta only if it reads nothing from `render()`; a key reading
-`__d` or `__f` keeps `.map` for the site. The synthetic `ViewNode.keyOf(item)`
-key is always hoisted.
+shared by every iteration. A loop inside a `<Snippet>` body keeps `.map` too:
+the body's state is one build, which the receiving marker keeps or replaces
+whole, and a body that loops over an array is never kept, because the
+collection is a shown object. The snippet body itself is compiled like a
+one-row list, with its own state that its handlers and static subtrees cache
+on ([[DECISION-D166-SNIPPETS]]). An explicit `key=` is hoisted into the site
+meta only if it reads nothing from `render()`; a key reading `__d` or `__f`
+keeps `.map` for the site. The synthetic `ViewNode.keyOf(item)` key is always
+hoisted.
 
 **Row scope names are reserved by mangling**: rows use `s`, `s1`, …; an
 authored binding with that spelling that stays bare in a lowered body becomes
@@ -214,12 +226,15 @@ authored binding with that spelling that stays bare in a lowered body becomes
 - A kept vnode is mounted again only after its earlier mount was torn down, or
   after the leaving tree that held it took copies
   ([[DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES]]).
-- A failed child under a reused vnode is otherwise never revisited. A mount
-  failure and a takeover-failed placeholder mark the owner and every view
-  above it with the one-shot `__walk` flag (`walkFrom`), and an errorView
-  retry marks the owner it refreshes, so that render walks reused vnodes down
-  to the dead child and remounts it. The takeover-failed mark is cleared where
-  the placeholder is parked, because a kept row hands the same vnode back.
+- A failed child under a reused row, a kept snippet build or a static subtree
+  is otherwise never revisited. A view that fails (`__showErrorView`, on its
+  first mount or on an update) marks the view above it and every view above
+  that with the one-shot `__walk` flag (`walkFrom`). A takeover-failed
+  placeholder marks its owner the same way, and an errorView retry marks the
+  owner it refreshes. The next render walks reused vnodes down to the dead
+  child, and with no errorView in its place the patch mounts it again. The
+  takeover-failed mark is cleared where the placeholder is parked, because a
+  kept row hands the same vnode back.
 - `mountComponent` ignores a destroyed pinned instance, a takeover pin is
   adopted once, and `unmount` nulls `component`/`instance`, so a cached vnode
   can unmount and mount again.
@@ -231,6 +246,12 @@ authored binding with that spelling that stays bare in a lowered body becomes
   an unrelated state change, 0; a row reading a relation or a getter on an
   unrelated render, 0; a row whose handler is not cached, 1,000; one cell of a
   rows-by-columns table, 1 inner row.
+- The same file counts row components rendered in a list drawn through a
+  snippet. At 1,000 rows: select one, 2; update one, 1; swap two, 0; an
+  unrelated state change, 0. On the virtual-list piece (28 rows shown,
+  compiled from `../puzzle-pieces`): 2, 1, 2, 0 (its row component is handed
+  the index). A snippet declared in a keyed row, on an unrelated render: 0. A
+  row that holds a slot marker, on an unrelated render: 0 rows built.
 - `npm run bench`, asserted exactly: `keyed-list/update-one/1000`
   klRowsTouched 1, childDataRuns 1; `update-all` 1000 / 1000; `reorder` 0 / 0;
   `route-churn` navigate-burst rcAncestorRenders 1,200, params-burst 600;
@@ -241,7 +262,8 @@ authored binding with that spelling that stays bare in a lowered body becomes
 No byte gate; `npm run measure:size` reports bundle size. A loop-free app pays
 for `__c`, `__propRevs`/`propsEqual`, `RENDER_REV`, `reuse()` and the
 nothing-moved branch, `reassertControls`, `noSlot` and the leave-path copies,
-not for `listBlock.js`.
+not for `listBlock.js`. A loop-free app that uses a snippet also pays for
+`stamp`, `changed` and `collectControls`.
 
 ## Alternatives rejected
 
@@ -295,7 +317,7 @@ not for `listBlock.js`.
 
 ## Consequences
 
-- Contracts ([[DOC-SPEC-TEMPLATE]] §28/§31, [[DOC-SPEC-ANATOMY]] §4): a row
+- Contracts ([[DOC-SPEC-TEMPLATE]] §28/§31/§64, [[DOC-SPEC-ANATOMY]] §4): a row
   shows a changed field on the parent's next render however the field
   changed, a direct field assignment included. A record handed to a child
   refreshes that child on the record's own store mutations only; related
@@ -315,7 +337,8 @@ not for `listBlock.js`.
 - Tests: `list-block`, `list-changed` (the `changed()` table), `list-gates`,
   `list-rows-contract`, `list-cache-invalidation`, `list-control-replay`,
   `patch-identity`, `slot-expansion-skip`, `component-prop-bailout`,
-  `static-cache-shift`, `patch-replace-ordering` (vitest); `rowinputs_test.go`,
+  `static-cache-shift`, `patch-replace-ordering`,
+  `failed-child-under-cached-vnode` (vitest); `rowinputs_test.go`,
   `listblock_test.go`, `static_cache_test.go` (Go). Dev counters in
   [[FILE-DEVPERF]] report rows cached and built per pass and static sites
   allocated.
