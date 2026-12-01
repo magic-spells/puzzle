@@ -24,6 +24,8 @@ import RelatedRows from './fixtures/row-gates/RelatedRows.compiled.js';
 import TagRows from './fixtures/row-gates/TagRows.compiled.js';
 import GridRows from './fixtures/row-gates/GridRows.compiled.js';
 import BoundRows from './fixtures/row-gates/BoundRows.compiled.js';
+import StampCells from './fixtures/row-gates/StampCells.compiled.js';
+import WindowCells from './fixtures/row-gates/WindowCells.compiled.js';
 
 const ROWS = 1000;
 
@@ -224,6 +226,70 @@ describe('work gates: 1,000 rows', () => {
 		expect(inner).toHaveLength(ROWS);
 		expect(inner.reduce((sum, list) => sum + list.built, 0)).toBe(1);
 		expect(view.findAll('tr')[5].textContent).toBe('a5changedc5');
+	});
+});
+
+// A row that is a snippet, stamped by a child list (plan §8.2). A slot marker
+// stamps its snippet again when a value the body shows has changed, and at no
+// other time, so the row component under it renders only then.
+describe('work gates: rows that are snippets', () => {
+	describe.each([
+		['a list of 1,000 rows', StampCells, 0],
+		// Rows 1 to 20 are inside the window, and each row component is handed
+		// its index, so a row that moved renders.
+		['the virtual-list piece, 28 of 1,000 rows shown', WindowCells, 2],
+	])('%s', (_name, View, swapped) => {
+		it('select one row: 2 row components render', async () => {
+			const view = await mount(View, { state: { rows: plainRows() } });
+			await select(view, 'r1');
+
+			const seen = await select(view, 'r2');
+
+			expect(seen.cellRenders).toBe(2);
+			expect(classes(view, 'li b').slice(0, 4)).toEqual(['', '', 'on', '']);
+		});
+
+		it('update one row: 1 row component renders', async () => {
+			const rows = plainRows();
+			const view = await mount(View, { state: { rows } });
+
+			const next = rows.map((row, i) => (i === 3 ? { ...row, label: 'changed' } : row));
+			const seen = await work(() => view.instance.setState({ rows: next }));
+
+			expect(seen.cellRenders).toBe(1);
+			expect(view.findAll('li')[3].textContent).toBe('changed/note 3changed');
+		});
+
+		it(`swap two rows: ${swapped} row components render`, async () => {
+			const rows = plainRows();
+			const view = await mount(View, { state: { rows } });
+
+			const next = [...rows];
+			[next[1], next[20]] = [next[20], next[1]];
+			const seen = await work(() => view.instance.setState({ rows: next }));
+
+			expect(seen.cellRenders).toBe(swapped);
+			expect(view.findAll('li')[1].textContent).toBe('row 20/note 20row 20');
+			expect(view.findAll('li')[20].textContent).toBe('row 1/note 1row 1');
+		});
+
+		it('change one unrelated piece of state: 0 row components render', async () => {
+			const view = await mount(View, { state: { rows: plainRows() } });
+
+			const seen = await work(() => view.instance.setState({ title: 'Renamed' }));
+
+			expect(seen.cellRenders).toBe(0);
+			expect(view.find('h1').textContent).toBe('Renamed');
+		});
+	});
+
+	// The row hands its item to the marker and shows nothing of it.
+	it('a row that holds a slot marker, unrelated parent render: 0 rows built', async () => {
+		const view = await mount(StampCells, { state: { rows: plainRows() } });
+
+		const seen = await work(() => view.instance.setState({ title: 'Renamed' }));
+
+		expect(seen).toMatchObject({ built: 0, reused: ROWS });
 	});
 });
 
