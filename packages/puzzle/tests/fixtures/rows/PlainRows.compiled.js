@@ -121,6 +121,7 @@ const __L5 = { key: ViewNode.keyOf };
 const __L6 = { key: (col) => col };
 const __L7 = { key: ViewNode.keyOf };
 const __L8 = { key: ViewNode.keyOf };
+const __P0 = ['item'];
 
 PlainRows.prototype.render = function () {
   const __d = this.getData();
@@ -197,13 +198,14 @@ PlainRows.prototype.render = function () {
     new ViewNode(RowList, { items: __d.rows }, [
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
-        params: ['item'],
-        fn: ({ item }) => ([
+        params: __P0,
+        in: (s, v) => (v[0] = s.a.item?.label, v[1] = __d.suffix),
+        fn: (s) => ([
             new ViewNode('button', {
               class: 'snip',
-              '@click': (event) => this.events.pick(item?.id),
+              '@click': (s.h0 ??= (event) => this.events.pick(s.a.item?.id)),
             }, [
-              new ViewNode('text', { value: __s(item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) + '/' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
+              new ViewNode('text', { value: __s(s.a.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) + '/' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
             ]),
           ]),
       }),

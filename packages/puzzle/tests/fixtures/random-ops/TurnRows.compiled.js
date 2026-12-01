@@ -25,6 +25,9 @@ export default class TurnRows extends PuzzleView {
 
 import { ViewNode, SNIPPET_TAG, displayValue as __s } from '@magic-spells/puzzle';
 
+const __P0 = ['item'];
+const __P1 = ['item'];
+
 TurnRows.prototype.render = function () {
   const __d = this.getData();
 
@@ -33,10 +36,11 @@ TurnRows.prototype.render = function () {
       ? new ViewNode(Lister, { items: __d.rows }, [
           new ViewNode(SNIPPET_TAG, {
             fits: '',
-            params: ['item'],
-            fn: ({ item }) => ([
-                new ViewNode('b', { '@click': (event) => this.events.pickA(item) }, [
-                  new ViewNode('text', { value: __s(item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) }),
+            params: __P0,
+            in: (s, v) => (v[0] = s.a.item?.label),
+            fn: (s) => ([
+                new ViewNode('b', { '@click': (s.h0 ??= (event) => this.events.pickA(s.a.item)) }, [
+                  new ViewNode('text', { value: __s(s.a.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) }),
                 ]),
               ]),
           }),
@@ -44,10 +48,11 @@ TurnRows.prototype.render = function () {
       : new ViewNode(Lister, { items: __d.rows }, [
           new ViewNode(SNIPPET_TAG, {
             fits: '',
-            params: ['item'],
-            fn: ({ item }) => ([
-                new ViewNode('b', { '@click': (event) => this.events.pickB(item) }, [
-                  new ViewNode('text', { value: __s(item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) }),
+            params: __P1,
+            in: (s, v) => (v[0] = s.a.item?.label),
+            fn: (s) => ([
+                new ViewNode('b', { '@click': (s.h0 ??= (event) => this.events.pickB(s.a.item)) }, [
+                  new ViewNode('text', { value: __s(s.a.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) }),
                 ]),
               ]),
           }),
