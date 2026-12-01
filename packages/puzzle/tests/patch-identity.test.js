@@ -13,7 +13,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ViewManager, patch } from '../client-runtime/views/viewManager.js';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
-import { ViewNode } from '../client-runtime/views/ViewNode.js';
+import { SLOT_TAG, ViewNode } from '../client-runtime/views/ViewNode.js';
+import { Store } from '../client-runtime/datastore/store.js';
+import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
+import { mountView } from '../client-runtime/testing/index.js';
 
 const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
 const text = (value) => new ViewNode('text', { value });
@@ -354,5 +357,105 @@ describe('failed-mount recovery survives the unmount link-dropping', () => {
 		// only by accident of caching; what matters is the destroyed instance.
 		expect(container.querySelector('.child')?.textContent).toBe('ok');
 		expect(mountedInstances).toHaveLength(1);
+	});
+});
+
+// A keyed pass that moved nothing patches each child against the old child at
+// its own index. A child that is the same object as last render goes through
+// the identity short-circuit there, the same one patch() starts with.
+describe('a keyed pass that moved nothing', () => {
+	it('patches a row component that is marked for a walk', async () => {
+		// A wrapper whose slot child failed is marked, and so is every view above
+		// it. When a view above renders without a walk of its own (the wrapper's
+		// own retry refresh is still loading), the marked row must still reach
+		// patchComponent, whose parent update re-renders it and carries the walk on.
+		let renders = 0;
+		class Card extends PuzzleView {
+			render() {
+				renders++;
+				return h('div', { class: 'card' }, [new ViewNode(SLOT_TAG, {}, [])]);
+			}
+		}
+		const row = comp(Card, { key: 'a' }, [h('b', {}, [text('inside')])]);
+		const { vm } = mount(h('ul', {}, [row]));
+		await flush();
+
+		vm.render(h('ul', {}, [row]));
+		expect(renders).toBe(1);
+
+		row.component.__walk = true;
+		vm.render(h('ul', {}, [row]));
+		expect(renders).toBe(2);
+		expect(row.component.__walk).toBe(false);
+	});
+
+	it("remounts a row that a sibling's update destroyed earlier in the same pass", async () => {
+		// What a row needs is asked at its own turn, not before its siblings are
+		// patched. The right row is patched first. Its afterUpdate() writes a record
+		// and flushes the store, the left row's update throws, and the left row is
+		// destroyed. The pass then reaches the left row, the same vnode object as
+		// last render, and has to mount a fresh child there.
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		class Note extends PuzzleModel {
+			static schema = { id: Puzzle.string().primary(), text: Puzzle.string() };
+		}
+		const store = new Store({ note: Note });
+		const note = store.createRecord('note', { id: 'n', text: 'one' });
+		let fail = false;
+		let leftWasGone = false;
+
+		class Left extends PuzzleView {
+			data() {
+				return { text: this.ctx.store.findOne('note', 'n').text };
+			}
+
+			beforeUpdate() {
+				if (fail) {
+					fail = false;
+					throw new Error('boom');
+				}
+			}
+
+			render() {
+				return h('li', { class: 'left' }, [text(this.getData().text)]);
+			}
+		}
+		class Right extends PuzzleView {
+			data({ props }) {
+				return { n: props.n };
+			}
+
+			afterUpdate() {
+				fail = true;
+				note.update({ text: 'two' });
+				this.ctx.store.flush();
+				leftWasGone = view.find('.left') === null;
+			}
+
+			render() {
+				return h('li', { class: 'right' }, [text(String(this.getData().n))]);
+			}
+		}
+		// The same vnode object on every render — what a list block hands back.
+		const left = comp(Left, { key: 'l' }, []);
+		class List extends PuzzleView {
+			data() {
+				return { n: this.n ?? 0 };
+			}
+
+			render() {
+				return h('ul', {}, [left, comp(Right, { key: 'r', n: this.getData().n }, [])]);
+			}
+		}
+		const view = await mountView(List, { store });
+		expect(view.find('.left').textContent).toBe('one');
+
+		view.instance.n = 1;
+		view.instance.refresh();
+
+		expect(leftWasGone).toBe(true);
+		expect(view.find('.left')?.textContent).toBe('two');
+		expect(view.find('.right').textContent).toBe('1');
+		view.destroy();
 	});
 });

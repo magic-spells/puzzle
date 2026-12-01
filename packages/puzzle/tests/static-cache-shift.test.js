@@ -105,6 +105,22 @@ describe('a cached vnode behind an unkeyed run', () => {
 		}
 	});
 
+	it('keeps its own element when it trades places with a sibling of the same tag', () => {
+		// The list is the same length and every index holds the same tag and no
+		// key, so only the cached vnode's `el` says that it moved.
+		const { vm, container } = setup();
+		const S = buildStatic();
+		const tag = () => h('li', {}, [text('tag')]);
+		vm.render(h('ul', {}, [S, tag()]));
+		const [add, other] = container.querySelectorAll('li');
+
+		vm.render(h('ul', {}, [tag(), S]));
+
+		expect([...container.querySelectorAll('li')]).toEqual([other, add]);
+		expect(add.textContent).toBe('Add a tag');
+		expect(other.textContent).toBe('tag');
+	});
+
 	it('pairs a cached UNKEYED sibling with itself inside a keyed list', () => {
 		// Keyed rows reconcile by key, but unkeyed siblings still pair
 		// positionally among themselves — a variable unkeyed run shifts the
