@@ -198,7 +198,9 @@ export class Store {
 		// overlapping prepares compose — each holds every key it queried, and only the
 		// last hold to be released exposes the key to reconciliation again.
 		this._heldKeys = new Map();
-		// key → the sequence number of the most recent _notify that queued it.
+		// entry → the sequence number of the most recent _notify that queued it. An
+		// entry is a subscription key, or a changed record standing for its own
+		// key (see _notify).
 		// The number is what lets a subscriber tell a change it has ALREADY seen
 		// (enqueued before the evaluation that produced its committed model) from
 		// one that postdates it — see _deliverNotifications and D161.
@@ -485,21 +487,24 @@ export class Store {
 	}
 
 	/**
-	 * Called by PuzzleModel.destroy()/confirmed delete() — removes FIRST, then notifies.
+	 * Called by PuzzleModel.destroy()/confirmed delete(). The record is gone from
+	 * the store when this returns; subscribers hear of it at the next flush.
 	 * @param {StoreRecord} record
 	 */
 	removeRecord(record) {
 		const type = record._type;
 		if (!type) return;
 		const id = record[this.modelFor(type).primaryKey()];
-		this._typeMap(type).delete(recordKey(id));
 		// One removed-instance state for both local destroy() and D50's confirmed
 		// delete: stale references can delete idempotently and can never save() a
 		// resurrected copy. Set before detaching so lifecycle guards see a coherent
 		// terminal state as soon as removal completes.
 		record._deleted = true;
 		record._store = null;
+		// Queued while the index still holds the record, so _notify finds it and
+		// queues the record itself, like any other change (D207).
 		this._notify(type, id);
+		this._typeMap(type).delete(recordKey(id));
 		this._persist();
 	}
 
@@ -823,7 +828,7 @@ export class Store {
 	 * transactional reset and no fetch, on adapter apps too. Each call wraps `fn`
 	 * in its own closure, so observing the same function twice gives two
 	 * independent observations. The record key is spelled exactly as
-	 * _findOneLocal and _notify spell it, so `observe('task', '7', fn)` and a
+	 * _findOneLocal and the flush spell it, so `observe('task', '7', fn)` and a
 	 * change to task 7 meet on the same key, and a record that does not exist yet
 	 * fires when it is created.
 	 * @param {string} type
@@ -888,7 +893,6 @@ export class Store {
 	_notify(type, id) {
 		const seq = ++this._notifySeq;
 		this._pendingKeys.set(type, seq);
-		this._pendingKeys.set(type + REC_SEP + id, seq);
 		// Stamp the record with this sequence (D170, record render revision): it is the one
 		// number that says "this record's data changed" to a reader holding the same
 		// reference — row caches in list blocks and the component prop comparison.
@@ -897,14 +901,17 @@ export class Store {
 		// save reconciliation), so the revision advances with the notification and
 		// never independently of it.
 		//
-		// removeRecord deletes from the map BEFORE notifying, so the lookup misses
-		// for a removal — deliberately: a record that left the store needs no
-		// revision, its row leaves the list, and reordering the delete after the
-		// notify would hand subscribers a store that still contains it.
+		// A record being removed is already detached (see removeRecord) and keeps
+		// the revision it had: its row leaves the list.
 		// Read through `recordsByType` rather than `_typeMap`, which would CREATE an
 		// empty collection as a side effect of a notification.
 		const record = this.recordsByType.get(type)?.get(recordKey(id));
-		if (record) record[RENDER_REV] = seq;
+		if (record?._store) record[RENDER_REV] = seq;
+		// A record is its own pending entry (D207): flush spells its key, and only
+		// when someone may be subscribed to it. Spelling it here would build and
+		// hash a new string for every change. An id with no record behind it (a
+		// save response moving a record off its old id) has only its key.
+		this._pendingKeys.set(record ?? type + REC_SEP + id, seq);
 		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 			devperfStoreNotify(this, this._tracking);
 		}
@@ -972,9 +979,34 @@ export class Store {
 		// is what lets it recognise a batch it has already accounted for (D161).
 		// The key that carried that sequence rides along for the membership
 		// re-check below.
+		//
+		// A record entry (see _notify) gets its key here, spelled as _findOneLocal
+		// and observe() spell it. A batch larger than the subscription table first
+		// asks, once per type, whether any subscribed key names a record of that
+		// type, and spells nothing for a type none does. A smaller batch spells
+		// its keys: that costs less than the walk.
+		const subscribed = this.subscribersByKey;
+		/** @param {StoreRecord} record */
+		const keyOf = (record) =>
+			record._type + REC_SEP + record[this.modelFor(record._type).primaryKey()];
+		/** @type {Map<string, boolean> | false} type → some subscribed key names one of its records */
+		const watched = pending.size > subscribed.size && new Map();
 		const targets = new Map();
-		for (const [key, seq] of pending) {
-			const subs = this.subscribersByKey.get(key);
+		for (let [key, seq] of pending) {
+			if (typeof key !== 'string') {
+				if (watched) {
+					const type = key._type;
+					let any = watched.get(type);
+					if (any === undefined) {
+						const prefix = type + REC_SEP;
+						any = [...subscribed.keys()].some((name) => name.startsWith(prefix));
+						watched.set(type, any);
+					}
+					if (!any) continue;
+				}
+				key = keyOf(key);
+			}
+			const subs = subscribed.get(key);
 			if (!subs) continue;
 			for (const sub of subs) {
 				const seen = targets.get(sub);
@@ -988,7 +1020,11 @@ export class Store {
 		let keys;
 		let notified;
 		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
-			keys = [...pending.keys()];
+			// every changed key, each once: two entries can spell the same key (a
+			// removed record and the one created under its id)
+			keys = [
+				...new Set([...pending.keys()].map((key) => (typeof key === 'string' ? key : keyOf(key)))),
+			];
 			notified = new Set();
 		}
 		// Emptied before any subscriber runs, so a write made during delivery queues for

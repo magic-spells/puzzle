@@ -74,6 +74,83 @@ describe('store.observe (D184)', () => {
 		expect(fn).toHaveBeenCalledTimes(3);
 	});
 
+	// Who hears of a change is decided at the flush, not at the write: a changed
+	// record waits as itself and its key is only spelled then (D206).
+	it('a record observation added after the write, before the flush, is still called', () => {
+		const store = makeStore();
+		const created = vi.fn();
+		const updated = vi.fn();
+		const removed = vi.fn();
+
+		const t = store.createRecord('task', { id: 7, title: 'a' });
+		store.observe('task', 7, created);
+		store.flush();
+		expect(created).toHaveBeenCalledTimes(1);
+
+		t.update({ title: 'b' });
+		store.observe('task', '7', updated);
+		store.flush();
+		expect(updated).toHaveBeenCalledTimes(1);
+
+		t.destroy();
+		store.observe('task', 7, removed);
+		store.flush();
+		expect(removed).toHaveBeenCalledTimes(1);
+		expect(created).toHaveBeenCalledTimes(3);
+	});
+
+	it('a batch larger than the subscription table reaches exactly the records observed', () => {
+		const store = new Store({ task: Task, note: Task });
+		const all = vi.fn();
+		const one = vi.fn();
+		const other = vi.fn();
+		const note = vi.fn();
+		store.observe('task', all);
+		store.observe('task', 25, one);
+		store.observe('task', 999, other);
+		store.observe('note', 25, note);
+
+		for (let id = 1; id <= 50; id++) store.createRecord('task', { id, title: 'a' });
+		store.flush();
+		expect(all).toHaveBeenCalledTimes(1);
+		expect(one).toHaveBeenCalledTimes(1);
+		expect(other).not.toHaveBeenCalled();
+		expect(note).not.toHaveBeenCalled();
+
+		for (const task of store.findMany('task')) task.destroy();
+		store.flush();
+		expect(all).toHaveBeenCalledTimes(2);
+		expect(one).toHaveBeenCalledTimes(2);
+		expect(other).not.toHaveBeenCalled();
+		expect(note).not.toHaveBeenCalled();
+	});
+
+	it('a large batch of a type nobody observes by id calls only its collection observers', () => {
+		const store = new Store({ task: Task, note: Task });
+		const tasks = vi.fn();
+		const note = vi.fn();
+		store.observe('task', tasks);
+		store.observe('note', 1, note);
+
+		for (let id = 1; id <= 50; id++) store.createRecord('task', { id, title: 'a' });
+		store.flush();
+		expect(tasks).toHaveBeenCalledTimes(1);
+		expect(note).not.toHaveBeenCalled();
+	});
+
+	it('is called once when a record is removed and another created under its id in one batch', () => {
+		const store = makeStore();
+		const fn = vi.fn();
+		store.createRecord('task', { id: 7, title: 'a' });
+		store.flush();
+		store.observe('task', 7, fn);
+
+		store.findOne('task', 7).destroy();
+		store.createRecord('task', { id: 7, title: 'b' });
+		store.flush();
+		expect(fn).toHaveBeenCalledTimes(1);
+	});
+
 	it('is called at most once per flush however many records changed', () => {
 		const store = makeStore();
 		const fn = vi.fn();
