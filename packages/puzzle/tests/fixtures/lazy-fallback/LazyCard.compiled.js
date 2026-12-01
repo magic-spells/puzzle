@@ -43,7 +43,7 @@ LazyCard.prototype.render = function () {
       }, [
         new ViewNode('text', { value: __s(s.item, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'tip' : 0) }),
       ])
-    , __L0) }),
+    , __L0, (s, v) => (v[0] = s.item)) }),
     new ViewNode('input', { class: 'lazy-card-input' }, []),
   ]);
 };

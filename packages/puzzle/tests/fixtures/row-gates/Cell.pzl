@@ -1,0 +1,15 @@
+<puzzle-view>
+  <li class={ on ? 'on' : null }>{ row.label }/{ row.note }<Children/></li>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// A row component. It shows two fields of the item it is handed, and whatever
+// the row passes as content.
+export default class Cell extends PuzzleView {
+  data({ props }) {
+    return { row: props.row, on: props.on };
+  }
+}
+</script>

@@ -104,7 +104,7 @@ describe('one row rebuilt per single-record edit (compiled todos, 200 rows)', ()
 		// One loop site, one pass over it: the edited row rebuilt, every other row
 		// returned by reference for patch()'s identity short-circuit to skip.
 		expect(passes.length).toBe(1);
-		expect(passes[0]).toMatchObject({ built: 1, cached: ROWS - 1, conservative: 0 });
+		expect(passes[0]).toMatchObject({ built: 1, cached: ROWS - 1 });
 		expect(el.textContent).toContain('edited');
 	});
 });

@@ -22,7 +22,7 @@ export default class PlainRows extends PuzzleView {
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, counter: true, roots: 1, fields: ['id', 'label'] };
+const __L0 = { key: ViewNode.keyOf };
 
 PlainRows.prototype.render = function () {
   const __d = this.getData();
@@ -45,6 +45,5 @@ PlainRows.prototype.render = function () {
         ]),
       ])),
     ])
-  , __L0));
+  , __L0, (s, v) => (v[0] = s.item?.id === __d.selected ? 'danger' : null, v[1] = s.i, v[2] = s.item?.label)));
 };
-PlainRows.__roots = ['selected'];

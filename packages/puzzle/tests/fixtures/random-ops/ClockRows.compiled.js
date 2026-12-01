@@ -14,7 +14,7 @@ export default class ClockRows extends PuzzleView {}
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, fields: ['at', 'label'], volatile: true };
+const __L0 = { key: ViewNode.keyOf };
 
 ClockRows.prototype.render = function () {
   const __d = this.getData();

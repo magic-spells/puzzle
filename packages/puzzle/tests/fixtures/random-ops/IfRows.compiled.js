@@ -23,7 +23,7 @@ export default class IfRows extends PuzzleView {}
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, roots: 1, fields: ['big', 'detail', 'extra', 'flag', 'kind', 'left', 'n', 'note', 'on', 'open', 'right', 'summary'] };
+const __L0 = { key: ViewNode.keyOf };
 
 IfRows.prototype.render = function () {
   const __d = this.getData();
@@ -65,6 +65,5 @@ IfRows.prototype.render = function () {
           ])
         : new ViewNode('#'),
     ])
-  , __L0));
+  , __L0, (s, v) => (v[0] = s.item?.open, v[1] = (s.item?.open) && s.item?.detail, v[2] = !(s.item?.open) && s.item?.summary, v[3] = s.item?.kind, v[4] = !(s.item?.kind === 'a') && !(s.item?.kind === 'b') && (s.item?.kind === 'c') && s.item?.extra, v[5] = s.item?.on && s.item?.left, v[6] = s.item?.flag ? s.item?.right : __d.mark, v[7] = s.item?.note ?? __d.mark, v[8] = s.item?.n, v[9] = s.item?.big)));
 };
-IfRows.__roots = ['mark'];

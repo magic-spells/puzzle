@@ -115,14 +115,15 @@ describe('lazy marker fallbacks (D141)', () => {
 		expect(probeName).toHaveBeenCalledTimes(2);
 		const firstName = el.querySelector('.lazy-name');
 
-		// setState re-renders without re-running data(). The `rows` loop wraps each
-		// item in a plain object, so the list block rebuilds those rows and their
-		// fallbacks. The primitive `names` rows are clean: the block hands back the
-		// same cached row vnodes, and each marker's fallback — built once, on first
-		// use — keeps its vnode identity, so there is no rebuild and no DOM churn.
+		// setState re-renders without re-running data(). No row of either loop
+		// shows a value that changed, so the block hands back the same cached row
+		// vnodes, and each marker's fallback — built once, on first use — keeps its
+		// vnode identity, so there is no rebuild and no DOM churn. (Until the rows
+		// were compared by the values they show, the `rows` loop, whose items are
+		// plain objects, built its rows and their fallbacks again: 4 calls.)
 		rows.setState('unrelated', 1);
 		rows.flushUpdates();
-		expect(probe).toHaveBeenCalledTimes(4);
+		expect(probe).toHaveBeenCalledTimes(2);
 		expect(probeName).toHaveBeenCalledTimes(2);
 		expect(el.querySelector('.lazy-name')).toBe(firstName);
 		expect(names(el)).toEqual(['name:x', 'name:y']);

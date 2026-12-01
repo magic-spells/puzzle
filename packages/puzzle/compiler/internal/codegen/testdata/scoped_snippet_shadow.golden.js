@@ -8,7 +8,7 @@ export default class ScopedSnippetShadow extends PuzzleView {
 
 import { ViewNode, SNIPPET_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: (user) => user?.id, roots: 1 };
+const __L0 = { key: (user) => user?.id };
 
 ScopedSnippetShadow.prototype.render = function () {
   const __d = this.getData();
@@ -27,4 +27,3 @@ ScopedSnippetShadow.prototype.render = function () {
     ])
   , __L0));
 };
-ScopedSnippetShadow.__roots = ['title'];

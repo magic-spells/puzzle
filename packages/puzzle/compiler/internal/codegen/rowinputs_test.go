@@ -10,9 +10,9 @@ import (
 )
 
 // rowinputs_test.go — what each list row shows (D170, row inputs). Every case
-// here is one row body and the exact list the compiler makes for it: the text
-// of the inputs function, how many of its values are handed on, or the reason
-// the row is not described.
+// here is one row body and exactly what the compiler emits for it: the inputs
+// function its list call ends with and the count of handed-on values in its
+// meta, or the reason the row is not described.
 
 const rowScripts = "import { PuzzleView } from '@magic-spells/puzzle';\n" +
 	"import Row from './Row.pzl';\n" +
@@ -47,6 +47,33 @@ func inputsFn(scope string, values ...string) string {
 	return "(" + scope + ", v) => (" + strings.Join(parts, ", ") + ")"
 }
 
+// listCall is how the call of list site id ends: with the row's inputs
+// function, or at its meta when the row is not described (inputs "").
+func listCall(id int, inputs string) string {
+	call := ", __L" + strconv.Itoa(id)
+	if inputs != "" {
+		call += ", " + inputs
+	}
+	return call + ")"
+}
+
+// wantListCall asserts how the call of list site id ends.
+func wantListCall(t *testing.T, js string, id int, inputs string) {
+	t.Helper()
+	if want := listCall(id, inputs); !strings.Contains(js, want) {
+		t.Errorf("the call of list %d must end %s\n%s", id, want, js)
+	}
+}
+
+// wantListMeta asserts the meta const of list site id, written as the text
+// between its braces.
+func wantListMeta(t *testing.T, js string, id int, meta string) {
+	t.Helper()
+	if want := "const __L" + strconv.Itoa(id) + " = { " + meta + " };\n"; !strings.Contains(js, want) {
+		t.Errorf("list %d must have the meta %s%s", id, want, js)
+	}
+}
+
 // rowCase is one row, written as the body of `{#for row in rows, i}`. The list
 // tested is that row's, whatever lists its body holds.
 type rowCase struct {
@@ -63,18 +90,22 @@ func runRowCases(t *testing.T, cases []rowCase) {
 	t.Helper()
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			site := compileRows(t, "{#for row in rows, i}"+tc.body+"{/for}").sites[0]
-			if site.declined != tc.declined {
-				t.Fatalf("declined = %q, want %q", site.declined, tc.declined)
+			res := compileRows(t, "{#for row in rows, i}"+tc.body+"{/for}")
+			if got := res.sites[0].declined; got != tc.declined {
+				t.Fatalf("declined = %q, want %q", got, tc.declined)
 			}
-			if tc.declined != "" {
-				return
+			// A row that is not described has no inputs function and no count.
+			inputs, meta := "", listMetaOf(res.JS, 0)
+			if tc.declined == "" {
+				inputs = inputsFn("s", tc.want...)
 			}
-			if got, want := site.inputsJS(), inputsFn("s", tc.want...); got != want {
-				t.Errorf("inputs function\n got: %s\nwant: %s", got, want)
+			wantListCall(t, res.JS, 0, inputs)
+			p := ""
+			if tc.declined == "" && tc.handed > 0 {
+				p = ", p: " + strconv.Itoa(tc.handed)
 			}
-			if len(site.handed) != tc.handed {
-				t.Errorf("handed-on count = %d, want %d", len(site.handed), tc.handed)
+			if !strings.HasSuffix(meta, p+" };") || p == "" && strings.Contains(meta, ", p: ") {
+				t.Errorf("handed-on count: the meta must end %q, got %s", p+" };", meta)
 			}
 		})
 	}
@@ -305,6 +336,13 @@ var handlerCases = []rowCase{
 	{name: "the DOM event beside view data", body: "<li @input={ edit(mode, event.target.value) }>x</li>", declined: declineHandler},
 }
 
+// listMetaOf is the line that declares the meta const of list site id.
+func listMetaOf(js string, id int) string {
+	_, rest, _ := strings.Cut(js, "const __L"+strconv.Itoa(id)+" = ")
+	line, _, _ := strings.Cut(rest, "\n")
+	return line
+}
+
 func TestRowInputsRule(t *testing.T)     { runRowCases(t, ruleCases) }
 func TestRowInputsParts(t *testing.T)    { runRowCases(t, partCases) }
 func TestRowInputsKinds(t *testing.T)    { runRowCases(t, kindCases) }
@@ -317,45 +355,38 @@ func TestRowInputsHandlers(t *testing.T) { runRowCases(t, handlerCases) }
 // kindCases.
 func TestRowInputsFunctionText(t *testing.T) {
 	plain := compileRows(t, "{#for row in rows}"+
-		"<tr class={ row.id === selected ? 'danger' : null }><td>{ row.id }</td><td>{ row.label }</td></tr>{/for}").sites[0]
-	if got, want := plain.inputsJS(), "(s, v) => (v[0] = s.item?.id === __d.selected ? 'danger' : null, v[1] = s.item?.id, v[2] = s.item?.label)"; got != want {
-		t.Errorf("plain row\n got: %s\nwant: %s", got, want)
-	}
+		"<tr class={ row.id === selected ? 'danger' : null }><td>{ row.id }</td><td>{ row.label }</td></tr>{/for}").JS
+	wantListMeta(t, plain, 0, "key: ViewNode.keyOf")
+	wantListCall(t, plain, 0, "(s, v) => (v[0] = s.item?.id === __d.selected ? 'danger' : null, v[1] = s.item?.id, v[2] = s.item?.label)")
 }
 
 // Plan 6.5: a row that holds a list is not described, and the list inside it
 // is. Its inputs read the outer row's variable and view data.
 func TestRowInputsRowsInsideRows(t *testing.T) {
-	sites := compileRows(t, "{#for row in rows}<ul>"+
+	res := compileRows(t, "{#for row in rows}<ul>"+
 		"{#for cell in row.cells, j}<li>{ cell.text === highlight }{ cell.id === row.active }{ j }</li>{/for}"+
-		"</ul>{/for}").sites
-	if sites[0].declined != declineNestedList {
-		t.Errorf("outer row: declined = %q, want %q", sites[0].declined, declineNestedList)
+		"</ul>{/for}")
+	if got := res.sites[0].declined; got != declineNestedList {
+		t.Errorf("outer row: declined = %q, want %q", got, declineNestedList)
 	}
-	want := inputsFn("s1", "s1.item?.text === __d.highlight", "s1.item?.id === s.item?.active", "s1.i")
-	if got := sites[1].inputsJS(); sites[1].declined != "" || got != want {
-		t.Errorf("inner row (declined %q)\n got: %s\nwant: %s", sites[1].declined, got, want)
-	}
+	wantListCall(t, res.JS, 0, "")
+	wantListCall(t, res.JS, 1, inputsFn("s1", "s1.item?.text === __d.highlight", "s1.item?.id === s.item?.active", "s1.i"))
 
 	// Three levels: only the innermost row is described.
-	sites = compileRows(t, "{#for a in as}<ul>{#for b in a.bs}<li>"+
-		"{#for c in b.cs}<em>{ a.label }{ b.label }{ c.n }</em>{/for}</li>{/for}</ul>{/for}").sites
-	if sites[0].declined != declineNestedList || sites[1].declined != declineNestedList {
-		t.Errorf("both outer rows hold a list: %q, %q", sites[0].declined, sites[1].declined)
+	res = compileRows(t, "{#for a in as}<ul>{#for b in a.bs}<li>"+
+		"{#for c in b.cs}<em>{ a.label }{ b.label }{ c.n }</em>{/for}</li>{/for}</ul>{/for}")
+	if res.sites[0].declined != declineNestedList || res.sites[1].declined != declineNestedList {
+		t.Errorf("both outer rows hold a list: %q, %q", res.sites[0].declined, res.sites[1].declined)
 	}
-	want = inputsFn("s2", "s.item?.label", "s1.item?.label", "s2.item?.n")
-	if got := sites[2].inputsJS(); sites[2].declined != "" || got != want {
-		t.Errorf("innermost row (declined %q)\n got: %s\nwant: %s", sites[2].declined, got, want)
-	}
+	wantListCall(t, res.JS, 0, "")
+	wantListCall(t, res.JS, 1, "")
+	wantListCall(t, res.JS, 2, inputsFn("s2", "s.item?.label", "s1.item?.label", "s2.item?.n"))
 
 	// The inner list runs only when its branch does, so its rows do not repeat
 	// the outer row's guard. A marker's fallback is the outer row's too.
-	sites = compileRows(t, "{#for row in rows}<li>{#if row.open}<Slot name=\"cells\">"+
-		"<ul>{#for cell in row.cells}<li>{ cell.text }{ mode }</li>{/for}</ul></Slot>{/if}</li>{/for}").sites
-	want = inputsFn("s1", "s1.item?.text", "__d.mode")
-	if got := sites[1].inputsJS(); sites[1].declined != "" || got != want {
-		t.Errorf("inner row under a guard (declined %q)\n got: %s\nwant: %s", sites[1].declined, got, want)
-	}
+	res = compileRows(t, "{#for row in rows}<li>{#if row.open}<Slot name=\"cells\">"+
+		"<ul>{#for cell in row.cells}<li>{ cell.text }{ mode }</li>{/for}</ul></Slot>{/if}</li>{/for}")
+	wantListCall(t, res.JS, 1, inputsFn("s1", "s1.item?.text", "__d.mode"))
 }
 
 // The listener is written with the same target the row lists.
@@ -365,7 +396,7 @@ func TestRowInputsBindTargetIsTheEmittedTarget(t *testing.T) {
 			continue
 		}
 		res := compileRows(t, "{#for row in rows, i}"+tc.body+"{/for}")
-		if target := res.sites[0].handed[0]; !strings.Contains(res.JS, "this.__bind("+target+" ?? 0, ") {
+		if target := tc.want[0]; !strings.Contains(res.JS, "this.__bind("+target+" ?? 0, ") {
 			t.Errorf("%s: the listener must bind %s:\n%s", tc.name, target, res.JS)
 		}
 	}

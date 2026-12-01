@@ -13,12 +13,10 @@ import (
 // (DECISION-D170-INCREMENTAL-VDOM-LISTS, row inputs).
 //
 // For every lowered item-form {#for} the compiler lists the values a row
-// shows, as the text of one function. The runtime can run it to learn whether
-// a row changed since it was built:
+// shows, as the text of one function, the last argument of the list call. The
+// runtime runs it to learn whether a row changed since it was built:
 //
 //	(s, v) => (v[0] = s.item, v[1] = s.item?.id === __d.selected)
-//
-// The function is not emitted yet.
 //
 // The list is recorded where a row's render code is written: a value position
 // (valueInto), a handler (the caching verdict in attrKV) and a two-way bind

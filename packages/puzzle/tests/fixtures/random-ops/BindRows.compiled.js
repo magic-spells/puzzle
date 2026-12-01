@@ -23,7 +23,7 @@ export default class BindRows extends PuzzleView {}
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, ctrl: true, fields: ['done', 'size', 'text'] };
+const __L0 = { key: ViewNode.keyOf, ctrl: true, p: 1 };
 
 BindRows.prototype.render = function () {
   const __d = this.getData();
@@ -58,7 +58,7 @@ BindRows.prototype.render = function () {
           new ViewNode('text', { value: __s(s.item?.text, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.text' : 0) + '|' + __s(s.item?.done, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.done' : 0) + '|' + __s(s.item?.size, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.size' : 0) }),
         ]),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item, v[1] = s.item?.text, v[2] = s.item?.done, v[3] = s.item?.size))),
     new ViewNode('input', {
       value: __d.filter,
       '@input:bind': this.__bind(null, 'filter', 'v'),

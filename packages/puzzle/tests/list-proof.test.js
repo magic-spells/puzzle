@@ -41,14 +41,16 @@ afterEach(() => {
 const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
 const text = (value) => new ViewNode('text', { value });
 
-// A primitive item is its own key, and its row is reused while the value stays.
+// A primitive item is its own key.
 const KEY = { key: (item) => item };
+// The inputs function of a row that shows nothing which can change, so the row
+// is reused on every pass. Most rows here show more than that on purpose: the
+// difference is what proof mode has to find.
+const nothing = () => {};
 
 /** A bare view to host a block: `listRows` needs no DOM and no mount. */
 function host() {
-	const view = new PuzzleView({});
-	view.__dirty = 0;
-	return view;
+	return new PuzzleView({});
 }
 
 /**
@@ -60,9 +62,9 @@ function prove(cached, fresh = cached) {
 	const view = host();
 	let build = cached;
 	const factory = (s) => build(s);
-	__l(view, view, 0, ['k'], factory, KEY);
+	__l(view, view, 0, ['k'], factory, KEY, nothing);
 	build = fresh;
-	__l(view, view, 0, ['k'], factory, KEY);
+	__l(view, view, 0, ['k'], factory, KEY, nothing);
 	return reports.splice(0);
 }
 
@@ -123,8 +125,8 @@ describe('proof mode: a reused row that would build differently', () => {
 		expect(view.findAll('td')[1].textContent).toBe('A');
 		expect(reports).toEqual([]);
 
-		// A parent render that touches nothing the row shows. The record's revision
-		// did not move, so the row is reused, and `stamp` is not asked again.
+		// A parent render that touches nothing the row shows. The subject is the
+		// same subject, so the row is reused, and `stamp` is not asked again.
 		view.instance.setState('tick', 1);
 		await settled();
 
@@ -143,9 +145,9 @@ describe('proof mode: a reused row that would build differently', () => {
 			if (fail) throw new Error('boom');
 			return h('li', { key: s.k });
 		};
-		const first = __l(view, view, 0, ['k'], factory, KEY);
+		const first = __l(view, view, 0, ['k'], factory, KEY, nothing);
 		fail = true;
-		const second = __l(view, view, 0, ['k'], factory, KEY);
+		const second = __l(view, view, 0, ['k'], factory, KEY, nothing);
 
 		expect(second[0]).toBe(first[0]);
 		expect(reports).toEqual([AT + 'li: the fresh build threw Error: boom']);
@@ -230,6 +232,17 @@ describe('proof mode: what equal means', () => {
 		]);
 	});
 
+	it('a Date by its time', () => {
+		// The row compare takes a shown Date by its time, so a row is reused when
+		// its item was replaced by one with an equal Date. Proof mode has to call
+		// the two Dates equal as well.
+		const row = (value) => (s) => h('time', { key: s.k, datetime: value });
+		expect(prove(row(new Date(5)), row(new Date(5)))).toEqual([]);
+		expect(prove(row(new Date(5)), row(new Date(6)))).toEqual([
+			AT + 'time.datetime: cached 5, fresh 6',
+		]);
+	});
+
 	it('a handler equals a handler, and a class only itself', () => {
 		// A new closure on every build. An uncached handler is one, and so is a
 		// row-cached handler when the throwaway row builds its own.
@@ -301,7 +314,7 @@ describe('proof mode: what equal means', () => {
 				return h(
 					'ul',
 					{},
-					__l(this, this, 0, ['k'], (s) => h('li', { key: s.k }, [h(Counter)]), KEY)
+					__l(this, this, 0, ['k'], (s) => h('li', { key: s.k }, [h(Counter)]), KEY, nothing)
 				);
 			}
 		}
@@ -331,7 +344,8 @@ describe('proof mode: what equal means', () => {
 			}
 		}
 
-		// Rows keyed by an id. Each hands the record it looks up to a child.
+		// Rows keyed by an id. Each hands the record it looks up to a child, and
+		// lists nothing: a template cannot write this row, and that is the point.
 		class Subjects extends PuzzleView {
 			render() {
 				const { store } = this.ctx;
@@ -344,7 +358,8 @@ describe('proof mode: what equal means', () => {
 						0,
 						[1],
 						(s) => h('li', { key: s.k }, [h(Subject, { message: store.findOne('message', s.item) })]),
-						KEY
+						KEY,
+						nothing
 					)
 				);
 			}
@@ -422,7 +437,8 @@ describe('proof mode: what equal means', () => {
 									fallback: () => [text(label)],
 								}),
 							]),
-						KEY
+						KEY,
+						(s, v) => (v[0] = s.item)
 					)
 				);
 			}
@@ -472,10 +488,12 @@ describe('proof mode: the second build leaves real state alone', () => {
 			s.c[0] ??= h('span');
 			return h('ul', { key: s.k, '@click': s.h0 }, [
 				s.c[0],
-				...__l(view, s, 1, ['n'], (t) => h('li', { key: t.k }), KEY),
+				...__l(view, s, 1, ['n'], (t) => h('li', { key: t.k }), KEY, nothing),
 			]);
 		};
-		return () => __l(view, view, 0, ['k'], factory, KEY);
+		// The compiler gives a row with a list of its own no inputs function. This
+		// one has one, so that there is a reused row whose state holds a block.
+		return () => __l(view, view, 0, ['k'], factory, KEY, nothing);
 	}
 
 	it('fills the handlers, static subtrees and nested blocks of a throwaway row', () => {
@@ -525,7 +543,7 @@ describe('proof mode: the second build leaves real state alone', () => {
 			}
 		}
 
-		const __L1 = { key: ViewNode.keyOf, ctrl: true, fields: ['subject'] };
+		const __L1 = { key: ViewNode.keyOf, ctrl: true, p: 1 };
 
 		Notes.prototype.render = function () {
 			const __d = this.getData();
@@ -543,7 +561,7 @@ describe('proof mode: the second build leaves real state alone', () => {
 						value: s.item?.subject,
 						'@input:bind': this.__bind(s.item ?? 0, 'subject', 'v'),
 					}, [])
-				), __L1),
+				), __L1, (s, v) => (v[0] = s.item, v[1] = s.item?.subject)),
 			]);
 		};
 

@@ -159,8 +159,8 @@ type Result struct {
 	ClassName string
 
 	// sites are the lowered {#for} sites in source order, each with the list of
-	// what its row shows (rowinputs.go). Nothing emits the list yet; its tests
-	// read it here.
+	// what its row shows or why it is not described (rowinputs.go). Its tests
+	// read them here.
 	sites []*loopSite
 }
 
@@ -461,12 +461,7 @@ func compile(sec *parser.Sections, opts Options, inlined *[]string, res *Result)
 	if opts.ModulePath != "" {
 		b.WriteString(className + ".__pzlModule = " + jsString(opts.ModulePath) + ";\n")
 	}
-	// 3c. root dirty-mask names (D170, root dirty mask): the parent data roots some
-	//     loop body reads, indexed by the `roots` bit each site meta carries.
-	//     Absent when no site carries a mask, which is the common case — a view
-	//     with no `__roots` skips the mask computation entirely.
-	b.WriteString(c.emitRootsStamp(className))
-	// 3d. share() key (D197): the camelcase name nested views find this view's
+	// 3c. share() key (D197): the camelcase name nested views find this view's
 	//     shared values under. A minified build renames the class, so the name
 	//     the runtime would derive from it is lost; stamped only when the script
 	//     declares share().

@@ -24,7 +24,7 @@ export default class RangeRows extends PuzzleView {
 
 import { ViewNode, SNIPPET_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, roots: 1, fields: ['rating'] };
+const __L0 = { key: ViewNode.keyOf };
 
 RangeRows.prototype.render = function () {
   const __d = this.getData();
@@ -42,7 +42,7 @@ RangeRows.prototype.render = function () {
           new ViewNode('text', { value: __s(n, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'n' : 0) + __s(__d.mark, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'mark' : 0) }),
         ])
       ))
-    , __L0)),
+    , __L0, (s, v) => (v[0] = __d.mark, v[1] = s.item?.rating))),
     new ViewNode(Ranger, { count: __d.count }, [
       new ViewNode(SNIPPET_TAG, {
         fits: '',
@@ -56,4 +56,3 @@ RangeRows.prototype.render = function () {
     ]),
   ]);
 };
-RangeRows.__roots = ['mark'];

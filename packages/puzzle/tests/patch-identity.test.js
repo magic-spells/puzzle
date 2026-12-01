@@ -275,8 +275,8 @@ describe('a cached component vnode across an unmount', () => {
 		// flag; a CACHED one is the same object, so the short-circuit is what decides
 		// whether the position can ever recover — with `component === null` treated
 		// as "not describing the DOM", it falls through to patch()'s recovery arm and
-		// mounts a fresh child over the placeholder.
-		cached.takeoverFailed = false;
+		// mounts a fresh child over the placeholder. The mount that parked the
+		// placeholder cleared the flag, or this would only park another one.
 		vm.render(h('div', {}, [cached]));
 		await flush();
 

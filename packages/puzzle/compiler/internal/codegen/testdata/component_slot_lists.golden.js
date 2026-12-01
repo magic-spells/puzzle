@@ -6,9 +6,9 @@ export default class Slots extends Object {}
 
 import { ViewNode, listRows as __l, dynamicComponent as __dc } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, fields: ['props', 'title', 'type'] };
-const __L1 = { key: (row) => row?.slug, fields: ['props'], volatile: true };
-const __L2 = { key: ViewNode.keyOf, fields: ['props', 'title'] };
+const __L0 = { key: ViewNode.keyOf, p: 1 };
+const __L1 = { key: (row) => row?.slug };
+const __L2 = { key: ViewNode.keyOf, p: 1 };
 
 Slots.prototype.render = function () {
   const __d = this.getData();
@@ -20,7 +20,7 @@ Slots.prototype.render = function () {
         title: s.item?.title,
         key: s.k,
       }, [])
-    , __L0),
+    , __L0, (s, v) => (v[0] = s.item?.title, v[1] = s.item?.type, v[2] = s.item?.props)),
     ...__l(this, this, 1, __d.rows, (s) =>
       __dc(current, {
         ...(s.item?.props),
@@ -33,6 +33,6 @@ Slots.prototype.render = function () {
         title: s.item?.title,
         key: s.k,
       }, [])
-    , __L2),
+    , __L2, (s, v) => (v[0] = s.item?.title, v[1] = s.item?.props)),
   ]);
 };
