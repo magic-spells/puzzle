@@ -13,8 +13,8 @@ connections:
   - DECISION-D181-HASHED-OUTPUT-NAMES-AND-MODULEPRELOAD
   - DECISION-D76-CLI-UPGRADE
   - DECISION-D194-VITEST-PLUGIN
-verified_at: '2026-11-30T22:20:04.042Z'
-verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 The contract for the toolchain: the CLI surface, dev HMR and build-error reporting, the `hybrid`/`static` output modes, update notification and `puzzle upgrade`, interactive `puzzle init`, the `/testing` utilities, the `--fixtures` switch, the DevTools bridge, code splitting and production names, and `puzzle check`. See [[DOC-SPEC]] for the section index.

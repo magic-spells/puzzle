@@ -1,6 +1,6 @@
 ---
 name: 'D166 — Snippets: a `<Snippet>` declares a parameterized body a component stamps with data'
-status: built
+status: verified
 connections:
   - DECISION-D53-NAMED-SLOTS
   - DECISION-D71-SLOT-FORWARDING
@@ -16,6 +16,8 @@ connections:
   - TEST-COMPOSITION-MARKERS
   - DOC-SPEC-TEMPLATE
   - DOC-RELEASE-SURFACE
+verified_at: '2026-12-01T15:22:01.729Z'
+verified_sha: fa965b930fec8d04260b6838e50ebeac63246959
 ---
 
 # D166 — Snippets
@@ -61,13 +63,13 @@ A component that owns its loop — data table, virtual list, combobox, tree, mul
 - A snippet body is a new caller-owned body: caller scope plus its parameters; D141's nested-fallback rule doesn't fire on it.
 
 **Mechanics**
-- A snippet compiles to `new ViewNode(SNIPPET_TAG, { fits, params, fn: ({ user, group }) => [ …vnodes… ] })` in the invocation's **children** array (`SNIPPET_TAG = '#snippet'`, `ViewNode.js`; `fits: ''` is default). The destructured-object signature is what makes by-name binding work.
+- A snippet compiles to `new ViewNode(SNIPPET_TAG, { fits, params: __P<n>, p?, in?, fn: (s) => [ …vnodes… ] })` in the invocation's **children** array (`SNIPPET_TAG = '#snippet'`, `ViewNode.js`; `fits: ''` is default). The parameter names are a hoisted module-scope array (`__P<n>`, reserved by `scriptcollide.go` in a file that emits one), and the body reads each parameter by name off its state (`s.a.user`), which is what makes by-name binding work. `in` and `p` are the body's inputs function and its handed-on count, written by the same lister as a list row's ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]]); the runtime does not read them.
 - Children, not props, because `fn` closes over caller `__d` and loop variables and can't be identity-cached like D62 handlers; as a prop it would break the shallow compare and re-run the child's `data()` every caller render. The children channel is rebuilt every render and rides the slot-only parent-update path.
-- Partitioning puts snippets in a third bucket; an args-bearing marker with a matching snippet splices `fn(args)` — fresh vnodes per stamp, so N stamps patch through keyed reconciliation with no cloning.
+- Partitioning puts snippets in a third bucket; an args-bearing marker with a matching snippet calls `fn({ a: args, c: [] })` — a new state and fresh vnodes per stamp, so N stamps patch through keyed reconciliation with no cloning.
 - SSG and the static kernel share expansion. A `SNIPPET_TAG` vnode reaching the serializer or element mount throws the metadata-tag diagnostic (it came from a build the D89 scan couldn't see). A prepared takeover tree expands once, the recovery route included: `ViewManager.render()` expands every other tree before it routes to `renderFresh()`.
 - Dev-only warnings, once per (component, position): a declared param the marker does not hand over; an args-bearing marker that got plain content; a snippet `fn` that returned a marker. No unused-snippet warning (a marker in a false `{#if}` or empty `{#for}` is indistinguishable from a mistake).
 - Gated by `__PUZZLE_HAS_SNIPPETS__` (D89): an inline `typeof` probe at each site, never hoisted to a module const, so non-users pay nothing.
-- A snippet body is a non-lowered body for D170: no list blocks or static caches inside it.
+- For D170 a snippet body is compiled like a one-row list: its handlers and static subtrees cache on the stamp's state (`s.h<n>`, `s.c[n]`). A `{#for}` inside the body keeps `.map`, because the stamp's state belongs to the component that stamps it. A list row that declares a snippet is not described.
 
 **Forwarding.** A bare `<Children/>` inside a nested component invocation forwards the caller's snippets alongside default content (D71's rule), untouched and transitively; the inner component's partitioning consumes them. An args-bearing marker stamps locally and never forwards; a wrapper may do both. Runtime-only, behind the same probe.
 

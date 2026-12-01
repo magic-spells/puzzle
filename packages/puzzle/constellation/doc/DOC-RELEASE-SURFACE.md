@@ -26,8 +26,8 @@ connections:
   - DECISION-D181-HASHED-OUTPUT-NAMES-AND-MODULEPRELOAD
   - DECISION-D184-STORE-OBSERVE
   - DECISION-D194-VITEST-PLUGIN
-verified_at: '2026-11-29T03:26:43.066Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # Puzzle release surface

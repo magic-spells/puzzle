@@ -10,8 +10,8 @@ connections:
   - COMPONENT-CODEGEN
   - FILE-CODEGEN
   - DOC-COMPILER-DESIGN
-verified_at: '2026-11-29T03:24:22.658Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 code_refs:
   - compiler/internal/codegen/scriptcollide.go
   - compiler/internal/codegen/codegen.go
@@ -35,8 +35,9 @@ line no `.pzl` contains.
   always; and only when used `SLOT_TAG`, `SNIPPET_TAG`, `PORTAL_TAG`, `__s`
   (display coercion, D127), `__l` (list blocks, D170), `__e`/`__r` (loop guards,
   D173), `__u` (dynamic URL bindings, D186), `__dc` (`<Component>`, D180), one
-  `__svg_N` per unique `{#svg}` in dedup mode, and one `__L<n>` list-block meta
-  const per lowered `{#for}` site. Only `ViewNode` is reserved in every file;
+  `__svg_N` per unique `{#svg}` in dedup mode, one `__L<n>` list-block meta
+  const per lowered `{#for}` site, and one `__P<n>` parameter-name array per
+  `<Snippet>` (D166). Only `ViewNode` is reserved in every file;
   render-scope helpers (`__d`, `__f`) are shadowed inside the render body and
   never collide. The message (`reservedBindingEmission`) names what the file
   emits under that identifier and why.

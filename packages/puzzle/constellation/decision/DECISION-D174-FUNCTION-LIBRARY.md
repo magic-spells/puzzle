@@ -1,6 +1,6 @@
 ---
 name: 'D174 — The function library: 19 standard functions, PuzzleKit-only link and timeago, sanitized raw'
-status: built
+status: verified
 connections:
   - DECISION-D172-ONE-LANGUAGE-TWO-DIALECTS
   - DOC-LANGUAGE-CORE
@@ -15,6 +15,8 @@ connections:
   - DECISION-D150-RAW-TEMPLATE-BLOCK
   - DECISION-D79-LINK-FUNCTION
   - DECISION-D199-UPGRADE-PASS
+verified_at: '2026-12-01T15:22:01.729Z'
+verified_sha: fa965b930fec8d04260b6838e50ebeac63246959
 ---
 
 # D174 — The function library
@@ -63,8 +65,9 @@ app-registered functions.
   translations.
 
 **PuzzleKit-only (2)**: `link(url)` (router-aware,
-[[DECISION-D79-LINK-FUNCTION]]) and `timeago(v)` (reads the clock, so a row
-calling it is `volatile`, D170). An app may override either silently.
+[[DECISION-D79-LINK-FUNCTION]]) and `timeago(v)` (reads the clock, so a list
+row calling it is not described and is built on every pass, D170). An app may
+override either silently.
 
 **Sites-only**: the platform helpers (`url`, `asset_url`, `menu_link`,
 `image_url`, `image_srcset`, `image_tag`, `class_map`) plus a Liquid-style

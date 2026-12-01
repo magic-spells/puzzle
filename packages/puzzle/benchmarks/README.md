@@ -493,7 +493,7 @@ bookkeeping.** Against 0.7.0, `islands/shell-renders` went from 576ms to 629ms
 controlled fields, a full re-render per keystroke) by 17–18%. Only the typing
 step reaches the edge of the ~18% band, but every one of them points the same
 way, and the two earlier 0.8.0 runs read higher still (+14%, 7–12% and 18–28%). These views have no keyed row list for the cache to skip. The likely cost
-is the machinery D170 gives every view, which the card lists (the `__dirty` root
+was the machinery D170 gave every view in 0.8.0 (the `__dirty` root
 mask, static-subtree cache reads, the `__propRevs` compare, `syncControl`
 re-asserting controlled values); this harness does not separate the parts.
 The `listener-churn` churn arm moves the other way (855ms to 544ms at 10,000),

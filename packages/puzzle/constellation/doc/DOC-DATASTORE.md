@@ -1,6 +1,6 @@
 ---
 name: Puzzle datastore
-status: built
+status: verified
 connections:
   - DECISION-D193-SERVER-QUERIES
   - DOC-SPEC
@@ -15,6 +15,8 @@ connections:
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
   - DECISION-D184-STORE-OBSERVE
   - DECISION-D189-AGENT-HOOKS
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # Puzzle datastore
@@ -105,7 +107,7 @@ Inside `data()`, `findOne` subscribes that record and `findMany` the collection;
 
 Outside a view, `store.observe('task', fn)` watches the collection and `store.observe('task', id, fn)` one record (D184), including its creation if it does not exist yet. `fn()` gets no arguments and runs once per flush that carries a matching change. Each call is a separate observation; `stop()` removes exactly that one and is idempotent. Nothing stops an observer for you, so code that observes from a view calls `stop()` in its teardown.
 
-A record prop or `{#for}` row refreshes when that record changes through `update()` or any store path (D170). A related record's fields, a getter's inputs and direct field assignment do not count — re-query by id in `data()` when a child needs those.
+A record prop refreshes its child when that record changes through `update()` or any store path (D170). A related record's fields, a getter's inputs and a direct field assignment do not refresh the child: re-query by id in the child's `data()` when it needs those. A `{#for}` row compares the values it shows, so it shows a changed related field or getter on the next render of its view. A direct field assignment notifies nobody, so nothing asks for that render.
 
 ## Persistence
 

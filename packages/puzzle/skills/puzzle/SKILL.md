@@ -213,8 +213,8 @@ that render removes does not run. Don't name a component `Params`, `Props` or
 `Shared`.
 
 Names starting with `__` belong to the compiler: don't define `__`-prefixed
-fields or methods on a component (`__c`, `__lists`, `__dirty`, `__rgen`,
-`__propRevs`, a static `__roots`, …) or bind them in a `<script>` (`__l`,
+fields or methods on a component (`__c`, `__lists`, `__walk`,
+`__propRevs`, …) or bind them in a `<script>` (`__l`,
 `__e`, `__r`, `__L0`, …; binding one the compiled template also emits,
 such as `__l` beside a `{#for}`, is a compile error).
 

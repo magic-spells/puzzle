@@ -1,7 +1,7 @@
 ---
 name: 'D47 — Per-navigation route snapshot: `this.route` rides the D19 gate'
 status: verified
-verified_at: '2026-11-30T22:20:04.042Z'
+verified_at: '2026-12-01T15:37:07.446Z'
 connections:
   - DECISION-D19-NAVIGATION-COMMIT
   - DECISION-D30-NESTED-ROUTES
@@ -15,7 +15,7 @@ connections:
 code_refs:
   - client-runtime/router/router.js
   - client-runtime/views/PuzzleView.js
-verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # D47 — Per-navigation route snapshot: `this.route`
