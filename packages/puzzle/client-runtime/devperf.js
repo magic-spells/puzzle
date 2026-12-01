@@ -134,7 +134,8 @@ const totals = {
 	// List blocks (D170): rows returned from the row cache, and rows rebuilt.
 	listRowsCached: 0,
 	listRowsBuilt: 0,
-	// Static subtrees (D170 §3.3) newly allocated into a view's `__c`. A template
+	// Static subtrees (D170 §3.3) newly allocated into a view's `__c`, and the
+	// slots of its slot markers, which are kept there too. A template
 	// whose cached sites are working reports these on the FIRST render of an
 	// instance and zero on every render after it — the counterpart to the island
 	// measurement on COMPONENT-VIEW-MANAGER, which recorded 20,000 child vnodes
