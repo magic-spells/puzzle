@@ -771,7 +771,7 @@ function expandChildList(kids, parts) {
 					parts.callSite.forwarded = true;
 					// Forward every snippet even if a different marker in this wrapper already
 					// consumed it — snippet functions are reusable, and two consumers may stamp
-					// the same declaration. The original vnodes remain unmodified and uninvoked.
+					// the same declaration. Forwarding leaves the original vnodes as they are.
 					continue;
 				}
 				const snippet = parts.snippets && parts.snippets[markerName];

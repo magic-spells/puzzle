@@ -234,7 +234,7 @@ describe('two {#for} loops in one element — each old child is claimed once', (
 		expect(p.children[0]).toBe(first);
 	});
 
-	it('two record loops whose ids overlap, rows cached by listRows', () => {
+	it('two record loops whose ids overlap, rows reused by listRows', () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		class Admin extends PuzzleModel {
 			static schema = { id: Puzzle.number().primary(), name: Puzzle.string() };
