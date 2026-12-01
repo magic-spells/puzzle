@@ -271,9 +271,7 @@ enforced, not merely advised.
   files) and every item-form `{#for}` row keyed. Production sizes: hello-world
   **23.0 KB gzip**, todos **27.0 KB gzip** (about +1 KB each over 0.8.0,
   mostly the D182–D189 built-in APIs).
-- **`0.10.0` (npm `latest`, tagged `v0.10.0`; `release/0.10.1` is the working
-  branch, stamped `0.10.1` and not yet published — its notes are the CHANGELOG's
-  `## 0.10.1` section):** forms, server queries, tests and deploys. D190 `env` config values (`import.meta.env.KEY`); D191
+- **`0.10.0` (tagged `v0.10.0`):** forms, server queries, tests and deploys. D190 `env` config values (`import.meta.env.KEY`); D191
   `setState()`/`getState()` (BREAKING: `setData()` is gone; a `setState()` of
   a key `data()` read re-runs `data()`, D23); D192 the opt-in `/forms`
   subpath (`createForm`); D193 server queries (`findMany` `query`,
@@ -293,8 +291,21 @@ enforced, not merely advised.
   `injectStaticShell` take no `title`, and the `todos` starter is gone
   (`puzzle init` offers `default` and `static`). New examples: `auth`,
   `paginated-posts`. Production sizes: hello-world **23.9 KB gzip**, todos
-  **27.8 KB gzip** (+0.9 KB and +0.8 KB over 0.9.0). The next free decision number
-  is **D204** (0.10.1 holds D203, the build file).
+  **27.8 KB gzip** (+0.9 KB and +0.8 KB over 0.9.0).
+- **`0.10.1` (npm `latest`, published 2026-11-30, tagged `v0.10.1` and
+  `packages/puzzle-lang/v0.10.1`; `release/0.10.1` is the newest release
+  branch):** a patch, mostly list rendering. D203 the build file: SPA and
+  hybrid builds write `puzzle-build.json` and `<meta name="puzzle-build">`,
+  and a `lazy()` view that fails to load reloads the page when the deployed
+  build id differs from the running one. A keyed reorder re-inserts only the
+  rows that changed position (the moved row loses focus and its animations
+  restart; DOM that outside code rearranges needs `island`); a keyed re-render
+  matches rows by position before building key maps; a row cell holding a
+  row-cached handler is cached with the row; each model schema is normalized
+  once; compiled templates are about half a percent smaller. The full list is
+  the CHANGELOG's `## 0.10.1` section. Production sizes: hello-world
+  **23.8 KB gzip**, todos **27.7 KB gzip**. The next free decision number is
+  **D204**.
 - Product line: v1 through v1.81 (D134 = v1.64, D141 = v1.65, D144 = v1.66,
   D145 = v1.67, D147 = v1.68, D148 = v1.69, D150 = v1.70, the D145 errorView
   amendment = v1.71, D157 = v1.72, D158 = v1.73, D159 = v1.74, D160 = v1.75,
