@@ -54,13 +54,9 @@ import (
 // loopSite is one lowered {#for}, or one <Snippet>: its identity in the emitted
 // module plus the facts collected from its body while that body is emitted.
 type loopSite struct {
-	id    int    // `__L<id>` and the second argument of the __list call; `__P<id>` for a snippet
-	depth int    // 0 for a top-level loop, 1 for a loop inside a row, …
-	scope string // the factory parameter: "s", "s1", "s2", …
-
-	item    string // the loop variable name (for attributing item reads)
-	counter string // the counter name, "" when the loop declares none
-	params  string // a snippet's parameter names, as the `__P<id>` array
+	id     int    // `__L<id>` and the second argument of the __list call; `__P<id>` for a snippet
+	scope  string // the factory parameter: "s", "s1", "s2", …
+	params string // a snippet's parameter names, as the `__P<id>` array
 
 	keyFn string // the meta's `key:` function, always emitted
 	ctrl  bool   // the body holds a controlled form value → `ctrl: true`
@@ -213,13 +209,10 @@ func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn st
 	name := scopeName(depth)
 
 	site := &loopSite{
-		id:      len(c.listSites),
-		depth:   depth,
-		scope:   name,
-		item:    f.Item,
-		counter: f.Counter,
-		keyFn:   keyFn,
-		ctrl:    forBodyHasControl(f.Body),
+		id:    len(c.listSites),
+		scope: name,
+		keyFn: keyFn,
+		ctrl:  forBodyHasControl(f.Body),
 	}
 	c.listSites = append(c.listSites, site)
 	c.decline(declineNestedList)
