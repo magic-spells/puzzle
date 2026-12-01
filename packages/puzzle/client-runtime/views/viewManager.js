@@ -190,14 +190,18 @@ export function moveManager(vm, container, ref) {
 
 /**
  * What a clone must carry to stay patchable: the live links of the vnode it
- * replaces (fresh, unmounted vnodes just copy nulls).
- * @param {ViewNode} from
- * @param {ViewNode} to
+ * replaces (fresh, unmounted vnodes just copy nulls), and a list row's
+ * `controls`. A row that holds a slot marker is cloned on every render, so the
+ * clone is the only vnode of that row the patcher ever sees
+ * (reassertControls).
+ * @param {ViewNode & { controls?: ViewNode[] | null }} from
+ * @param {ViewNode & { controls?: ViewNode[] | null }} to
  */
 function carryLinks(from, to) {
 	to.el = from.el;
 	to.component = from.component;
 	to.instance = from.instance;
+	if (from.controls) to.controls = from.controls;
 	if (typeof __PUZZLE_TAKEOVER__ === 'undefined' || __PUZZLE_TAKEOVER__) {
 		to.takeoverPreloaded = from.takeoverPreloaded;
 		to.takeoverFailed = from.takeoverFailed;
@@ -1271,19 +1275,8 @@ function reuse(vnode, owner) {
 	// Controlled form values are the one thing the patcher re-asserts on every
 	// pass even when nothing changed, because the LIVE DOM can drift out of band
 	// (typing into a change-committed input, clicking a checkbox, an IME
-	// composition the bind guard is holding back). A cached subtree carrying such
-	// controls arrives with the `controls` list the list block collected when it
-	// built the row; everything else has nothing to re-assert and reads
-	// `undefined` here.
-	//
-	// The `controls` list is what reaches controls under a cached ROW ROOT.
-	// It collects from the row vnode down, so a controlled row root is in its
-	// own list — hence `else`, never both. A cached control reached through an
-	// ORDINARY patch has no list of its own (slot expansion clones the row
-	// vnode, and the clone carries no `controls`), so it re-asserts itself
-	// here; a fresh row would have restored it through patchAttrs.
-	if (vnode.controls) reassertControls(vnode.controls, owner);
-	else if (vnode.el) syncControl(vnode.el, vnode, owner);
+	// composition the bind guard is holding back).
+	reassertControls(vnode, owner);
 	return true;
 }
 
@@ -1385,6 +1378,10 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 			return;
 		}
 		patchComponent(oldVnode, newVnode);
+		// A row that holds a slot marker arrives as a clone, never as the same
+		// object. Its controls sit in the child's slot content, which the child
+		// places by reference, so only the row's list reaches them.
+		if (newVnode.controls) reassertControls(newVnode, owner);
 		return;
 	}
 
@@ -1466,8 +1463,10 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 	// was unchanged (patchAttrs skips it) or churned entirely — either way the
 	// selection can desync — and a range's new `value` was clamped to its old
 	// `max` when a later attr raised it in this same pass. Re-assert the
-	// controlled value once attrs and children have settled (SPEC §5).
-	syncControl(el, newVnode, owner);
+	// controlled value once attrs and children have settled (SPEC §5). A list
+	// row re-asserts its whole list: the children pass stops at every child that
+	// is the same object as last render, and a control can sit below one.
+	reassertControls(newVnode, owner);
 }
 
 /**
@@ -1571,20 +1570,34 @@ function syncControl(el, vnode, owner) {
 }
 
 /**
- * The identity short-circuit's one piece of work (D170): a cached
- * subtree that was NOT rebuilt still has to re-assert its controlled form values
- * against the live DOM, exactly as a full patch would. The list block collected
- * these vnodes when it built the row, so the cost is O(controls), not O(row). A
- * vnode with no live element (its subtree was unmounted) is skipped.
+ * Re-assert the controlled form values a vnode answers for, against the live
+ * DOM, exactly as a full patch of it would. reuse() runs it for a vnode that
+ * was not patched at all, and patch() ends with it.
  *
- * @param {ViewNode[]} controls
+ * A list row answers for every control inside it. The list block collected
+ * those vnodes into `controls` when it built the row (listBlock.js), so the
+ * cost is O(controls), not O(row). The list is the only thing that reaches a
+ * control below a child of the row that is itself reused: the patch stops at
+ * that child. It collects from the row vnode down, so a controlled row root is
+ * in its own list, and a row never also answers for itself. A control with no
+ * live element (its subtree was unmounted) is skipped.
+ *
+ * Any other vnode answers for itself, and has nothing to do unless it is a
+ * control.
+ *
+ * @param {ViewNode & { controls?: ViewNode[] | null }} vnode
  * @param {PuzzleView | null} owner
  */
-function reassertControls(controls, owner) {
+function reassertControls(vnode, owner) {
+	const controls = vnode.controls;
+	if (!controls) {
+		if (vnode.el) syncControl(vnode.el, vnode, owner);
+		return;
+	}
 	for (let i = 0; i < controls.length; i++) {
-		const vnode = controls[i];
-		const el = vnode.el ?? slotClones.get(vnode)?.el;
-		if (el) syncControl(el, vnode, owner);
+		const control = controls[i];
+		const el = control.el ?? slotClones.get(control)?.el;
+		if (el) syncControl(el, control, owner);
 	}
 }
 

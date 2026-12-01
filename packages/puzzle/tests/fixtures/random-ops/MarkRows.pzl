@@ -1,0 +1,28 @@
+<puzzle-view>
+  <div>
+    <ul>
+      {#for row in rows}
+        <li><span><input type="checkbox" checked={ row.done } /></span><Slot name="note" label={ row.label }>{ row.label }</Slot></li>
+      {/for}
+    </ul>
+    <ul>
+      {#for row in recs}
+        <li><span><input type="checkbox" checked={ row.done } /></span><Slot name="tag" label={ row.label }>{ row.label }</Slot></li>
+      {/for}
+    </ul>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// A bound checkbox beside a slot marker whose argument is a plain value, over
+// plain items and over records. Such a row is reused while it shows the same
+// values, and slot expansion clones it on every render, so the patcher never
+// gets the row as the same object.
+export default class MarkRows extends PuzzleView {
+  data() {
+    return { recs: this.ctx.store.findMany('item').toSorted((a, b) => a.rank - b.rank) };
+  }
+}
+</script>
