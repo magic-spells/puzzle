@@ -99,15 +99,14 @@ func cloneScope(scope scopeMap) scopeMap {
 // ---- render facts (D170) ----------------------------------------------------
 
 // exprFacts is what one lowered expression READ, classified from its tree:
-// the data roots, the template bindings, and whether it calls a library
-// function. They decide whether a handler is cached (D62), whether a loop key
-// can be hoisted out of render(), and whether slot fallback content reads view
-// data. The list of what a row shows is built from the value positions
-// themselves (`inputs`).
+// whether it reads view data, the template bindings, and whether it calls a
+// library function. They decide whether a handler is cached (D62), whether a
+// loop key can be hoisted out of render(), and whether slot fallback content
+// reads view data. The list of what a row shows is built from the value
+// positions themselves (`inputs`).
 type exprFacts struct {
-	// roots are the data roots read (`__d.<name>`), in first-read order,
-	// distinct.
-	roots []string
+	// dataRead is set by a read of view data (`__d.<name>`).
+	dataRead bool
 	// locals are the template bindings read.
 	locals map[string]bool
 	// libRead is set by a library function call, which reads the render's
@@ -118,15 +117,6 @@ type exprFacts struct {
 	// inputs are the value positions lowered into these facts, for the list of
 	// what the row shows (rowinputs.go).
 	inputs []rowInput
-}
-
-func (f *exprFacts) addRoot(name string) {
-	for _, r := range f.roots {
-		if r == name {
-			return
-		}
-	}
-	f.roots = append(f.roots, name)
 }
 
 func (f *exprFacts) local(name string) {
@@ -759,9 +749,8 @@ func escapeTemplateText(s string) string {
 
 // ---- facts ------------------------------------------------------------------
 
-// note records into l.facts what n reads (D170): data roots, template
-// bindings, and library calls. It walks the tree in source order, so roots are
-// recorded in the order they are read.
+// note records into l.facts what n reads (D170): view data, template
+// bindings, and library calls.
 func (l *lowerer) note(n expr.Node) {
 	if l.facts == nil {
 		return
@@ -813,7 +802,7 @@ func (l *lowerer) note(n expr.Node) {
 func (l *lowerer) noteName(name string) {
 	switch kind, _ := l.resolve(name); kind {
 	case refData:
-		l.facts.addRoot(name)
+		l.facts.dataRead = true
 	case refBinding:
 		l.facts.local(name)
 	}
@@ -961,7 +950,7 @@ func (l *lowerer) handler(n expr.Node, src string, bareAsReference bool) (eventV
 		}
 		ev := l.handlerArgs(args)
 		l.writeHandler(name, args, call, eventParam, bareAsReference)
-		dataFree := len(ev.roots) == 0 && !ev.libRead
+		dataFree := !ev.dataRead && !ev.libRead
 		out := eventValue{refs: slices.Sorted(maps.Keys(ev.locals))}
 		out.cacheable = len(out.refs) == 0 && dataFree
 		out.rowCacheable = len(out.refs) > 0 && dataFree

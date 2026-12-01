@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SnippetChainHost from './fixtures/snippets/SnippetChainHost.compiled.js';
 import SnippetsHost from './fixtures/snippets/SnippetsHost.compiled.js';
+import ShapesHost from './fixtures/snippets/ShapesHost.compiled.js';
 
 let mounted = null;
 
@@ -69,6 +70,71 @@ describe('snippets — real compiler output (D166)', () => {
 		]);
 		expect(el.querySelector('.chain-default').textContent.trim()).toBe('chain-default:Core');
 		expect(el.querySelector('slot')).toBeNull();
+		expect(el.querySelector('#snippet')).toBeNull();
+		expect(warn).not.toHaveBeenCalled();
+	});
+
+	// One snippet for each shape of stamp: no parameters, fewer parameters than
+	// the marker hands over, a marker inside a `.map` loop, and one declaration
+	// stamped by two markers (the list's own, and the leaf it is forwarded to).
+	it('gives every stamp of every shape its own nodes, handlers and arguments', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const el = document.createElement('div');
+		document.body.appendChild(el);
+		mounted = new ShapesHost();
+		await mounted.mount(el);
+		const texts = (selector) => [...el.querySelectorAll(selector)].map((node) => node.textContent.trim());
+		const click = (selector) => {
+			for (const node of el.querySelectorAll(selector)) {
+				node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+			}
+		};
+		const page = () => ({
+			title: texts('.shape-title .title'),
+			rows: texts('.shape-rows .row'),
+			keyed: texts('.shape-keyed .keyed'),
+			own: texts('.shape-own .mark'),
+			leaf: texts('.shape-leaf .mark'),
+		});
+
+		expect(page()).toEqual({
+			title: ['v1'],
+			rows: ['Ada/v1', 'Grace/v1'],
+			keyed: ['Ada', 'Grace'],
+			own: ['list:v1'],
+			leaf: ['leaf:v1'],
+		});
+		// A static subtree is cached on a stamp's state, so each row has its own.
+		expect(el.querySelectorAll('.shape-rows li > .deco')).toHaveLength(2);
+
+		// A handler is cached on a stamp's state too, and reads that stamp's arguments.
+		click('.title, .row, .mark');
+		expect(mounted.calls).toEqual([['bump'], ['pick', 1], ['pick', 2], ['mark', 'list'], ['mark', 'leaf']]);
+
+		mounted.calls.length = 0;
+		mounted.setState({
+			items: [{ id: 2, label: 'Grace' }, { id: 3, label: 'Linus' }, { id: 1, label: 'Ada' }],
+			title: 'v2',
+		});
+		mounted.flushUpdates();
+
+		expect(page()).toEqual({
+			title: ['v2'],
+			rows: ['Grace/v2', 'Linus/v2', 'Ada/v2'],
+			keyed: ['Grace', 'Linus', 'Ada'],
+			own: ['list:v2'],
+			leaf: ['leaf:v2'],
+		});
+		expect(el.querySelectorAll('.shape-rows li > .deco')).toHaveLength(3);
+		click('.title, .row, .mark');
+		expect(mounted.calls).toEqual([
+			['bump'],
+			['pick', 2],
+			['pick', 3],
+			['pick', 1],
+			['mark', 'list'],
+			['mark', 'leaf'],
+		]);
 		expect(el.querySelector('#snippet')).toBeNull();
 		expect(warn).not.toHaveBeenCalled();
 	});

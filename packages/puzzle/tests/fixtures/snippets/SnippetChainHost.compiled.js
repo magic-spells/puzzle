@@ -29,6 +29,10 @@ export default class SnippetChainHost extends PuzzleView {
 
 import { ViewNode, SNIPPET_TAG, displayValue as __s } from '@magic-spells/puzzle';
 
+const __P0 = ['group'];
+const __P1 = ['user', 'group'];
+const __P2 = ['group'];
+
 SnippetChainHost.prototype.render = function () {
   const __d = this.getData();
 
@@ -39,26 +43,29 @@ SnippetChainHost.prototype.render = function () {
     }, [
       new ViewNode(SNIPPET_TAG, {
         fits: 'heading',
-        params: ['group'],
-        fn: ({ group }) => ([
-            new ViewNode('text', { value: 'chain-heading:' + __s(group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) }),
+        params: __P0,
+        in: (s, v) => (v[0] = s.a.group?.title),
+        fn: (s) => ([
+            new ViewNode('text', { value: 'chain-heading:' + __s(s.a.group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) }),
           ]),
       }),
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
-        params: ['user', 'group'],
-        fn: ({ user, group }) => ([
+        params: __P1,
+        in: (s, v) => (v[0] = s.a.group?.title, v[1] = s.a.user?.name),
+        fn: (s) => ([
             new ViewNode('span', { class: 'chain-person' }, [
-              new ViewNode('text', { value: 'chain-row:' + __s(group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) + ':' + __s(user?.name, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'user.name' : 0) }),
+              new ViewNode('text', { value: 'chain-row:' + __s(s.a.group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) + ':' + __s(s.a.user?.name, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'user.name' : 0) }),
             ]),
           ]),
       }),
       new ViewNode(SNIPPET_TAG, {
         fits: '',
-        params: ['group'],
-        fn: ({ group }) => ([
+        params: __P2,
+        in: (s, v) => (v[0] = s.a.group?.title),
+        fn: (s) => ([
             new ViewNode('span', { class: 'chain-default' }, [
-              new ViewNode('text', { value: 'chain-default:' + __s(group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) }),
+              new ViewNode('text', { value: 'chain-default:' + __s(s.a.group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) }),
             ]),
           ]),
       }),

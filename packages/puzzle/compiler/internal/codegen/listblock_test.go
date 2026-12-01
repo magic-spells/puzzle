@@ -248,12 +248,10 @@ func TestListBlockNestedLoops(t *testing.T) {
 	wantListCall(t, got, 1, "(s1, v) => (v[0] = s1.item?.name)")
 }
 
-// A loop inside a <Snippet> body keeps today's `.map(…)`: the body is stamped
-// fresh per expansion, so a block keyed by site id would be shared between
-// stamps.
+// A loop inside a <Snippet> body keeps `.map(…)`.
 func TestListBlockSnippetBodyKeepsMap(t *testing.T) {
 	got := compileSrc(t, listSrc("  <Row><Snippet rows>{#for r in rows}<li>{ r.name }</li>{/for}</Snippet></Row>"))
-	if !strings.Contains(got, "__e(rows).map((r) =>") {
+	if !strings.Contains(got, "__e(s.a.rows).map((r) =>") {
 		t.Errorf("a loop inside a snippet body must keep the .map emission:\n%s", got)
 	}
 	if strings.Contains(got, "__L0") || strings.Contains(got, "__l(") {
@@ -498,26 +496,15 @@ func TestListBlockNestedRangeCounterShadowingInnerRowScope(t *testing.T) {
 	wantListCall(t, got, 1, "(s1, v) => (v[0] = s1.item?.name)")
 }
 
-// A <Snippet> parameter is destructured by its AUTHORED name — the marker
-// argument contract — but binds a mangled local when it would shadow a row.
+// A <Snippet> parameter is read off the snippet's state by its AUTHORED name —
+// the marker argument contract — so one spelled like a row scope shadows nothing.
 func TestListBlockSnippetParamShadowingRowScope(t *testing.T) {
 	got := compileSrc(t, listSrc(
-		"  {#for todo in todos}<li><Row><Snippet s>{ s }{ todo.text }</Snippet></Row></li>{/for}",
+		"  {#for todo in todos}<li><Row><Snippet s>{ s }</Snippet></Row></li>{/for}",
 	))
-	if !strings.Contains(got, "params: ['s']") {
-		t.Errorf("the snippet's declared parameter name must stay authored:\n%s", got)
+	if !strings.Contains(got, "__s(s1.a.s,") {
+		t.Errorf("the parameter must be read off the snippet's state:\n%s", got)
 	}
-	if !strings.Contains(got, "fn: ({ s: __pzls }) =>") {
-		t.Errorf("the colliding parameter must bind a mangled local:\n%s", got)
-	}
-	if !strings.Contains(got, "__s(__pzls,") {
-		t.Errorf("the parameter's reads must be rewritten to the mangled name:\n%s", got)
-	}
-	if !strings.Contains(got, "__s(s.item?.text,") {
-		t.Errorf("the row local must still read off the row scope:\n%s", got)
-	}
-	// A row that declares a snippet is not described.
-	wantListCall(t, got, 0, "")
 }
 
 // --- C3: an inner row is built again when a value of the row around it changes ---

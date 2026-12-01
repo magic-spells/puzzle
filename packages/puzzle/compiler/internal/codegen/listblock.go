@@ -44,18 +44,18 @@ import (
 //
 // Two loops are deliberately NOT lowered:
 //   - range loops, whose rows are cheap and keyed by value (D170, list blocks);
-//   - loops inside a <Snippet> body, which is stamped fresh per expansion, so a
-//     block keyed by site id would be shared between stamps (D170 emission contract).
+//   - loops inside a <Snippet> body (emitFor says why).
+//
+// A <Snippet> body is compiled as a one-row list (emitSnippet). It is a site on
+// the same stack, with a state of its own, so its handlers, static subtrees and
+// inputs go through the code a row's do.
 
-// loopSite is one lowered {#for}: its identity in the emitted module plus the
-// facts collected from its body while that body is emitted.
+// loopSite is one lowered {#for}, or one <Snippet>: its identity in the emitted
+// module plus the facts collected from its body while that body is emitted.
 type loopSite struct {
-	id    int    // `__L<id>` and the second argument of the __list call
-	depth int    // 0 for a top-level loop, 1 for a loop inside a row, …
-	scope string // the factory parameter: "s", "s1", "s2", …
-
-	item    string // the loop variable name (for attributing item reads)
-	counter string // the counter name, "" when the loop declares none
+	id     int    // `__L<id>` and the second argument of the __list call; `__P<id>` for a snippet
+	scope  string // the factory parameter: "s", "s1", "s2", …
+	params string // a snippet's parameter names, as the `__P<id>` array
 
 	keyFn string // the meta's `key:` function, always emitted
 	ctrl  bool   // the body holds a controlled form value → `ctrl: true`
@@ -98,7 +98,7 @@ func (c *compiler) absorb(f *exprFacts, scope scopeMap) {
 	if f == nil || len(c.loops) == 0 {
 		return
 	}
-	if c.fallbackDepth > 0 && len(f.roots) > 0 {
+	if c.fallbackDepth > 0 && f.dataRead {
 		c.decline(declineFallback)
 	}
 	for _, in := range f.inputs {
@@ -106,41 +106,26 @@ func (c *compiler) absorb(f *exprFacts, scope scopeMap) {
 	}
 }
 
-// siteOwning returns the lowered loop whose item or counter `name` currently
-// resolves to, or nil when the binding is something else (a range variable, a
-// snippet parameter, `event`).
-func siteOwning(loops []*loopSite, scope scopeMap, name string) *loopSite {
-	if i := siteIndexOwning(loops, scope, name); i >= 0 {
-		return loops[i]
-	}
-	return nil
-}
-
-// siteIndexOwning is siteOwning by index, so a caller can tell an enclosing
-// site's local from the innermost one's. -1 when nothing owns the name.
-func siteIndexOwning(loops []*loopSite, scope scopeMap, name string) int {
-	js, bound := scope[name]
-	if !bound || js == "" {
-		return -1
-	}
-	for i := len(loops) - 1; i >= 0; i-- {
-		site := loops[i]
-		if name == site.item && js == site.scope+".item" {
-			return i
-		}
-		if site.counter != "" && name == site.counter && js == site.scope+".i" {
-			return i
+// owned reports whether `name` currently reads a site's state (a row's item or
+// counter, a snippet's parameter) and not some other binding (a range
+// variable, `event`).
+func owned(loops []*loopSite, scope scopeMap, name string) bool {
+	js := scope[name]
+	for _, site := range loops {
+		switch s := site.scope; js {
+		case s + ".item", s + ".i", s + ".a." + name:
+			return true
 		}
 	}
-	return -1
+	return false
 }
 
 // bareBinding binds an AUTHORED name that stays BARE in the emitted JS and
-// returns the identifier to emit for it. Inside a lowered {#for} body the row
-// scope objects are named `s`, `s1`, … , so an authored binding spelled the same
-// way (a range counter, a non-lowered loop's item or counter, a <Snippet>
-// parameter) would shadow the object the surrounding row reads its locals off
-// — `{#for 1...2, s}` inside a row emits `.map((s) => … s.item.text …)`, a
+// returns the identifier to emit for it. Inside a lowered {#for} body or a
+// <Snippet> body the state objects are named `s`, `s1`, … , so an authored
+// binding spelled the same way (a range counter, a non-lowered loop's item or
+// counter) would shadow the object the body reads its locals off —
+// `{#for 1...2, s}` inside a row emits `.map((s) => … s.item.text …)`, a
 // TypeError on the first iteration. The colliding binding is mangled to a
 // `__`-prefixed identifier (authored names cannot start with `__`, and no
 // emitted name is spelled this way) and its reads are rewritten through the
@@ -157,22 +142,34 @@ func (c *compiler) bareBinding(scope scopeMap, name string) (scopeMap, string) {
 	return scopeAdd(scope, name), name
 }
 
-// rowScope is the innermost lowered loop's scope object name, or "" when the
-// emitter is not inside a row body (or is inside a <Snippet> body, which owns
-// no cache).
+// rowScope is the innermost site being emitted, a row or a snippet, whose
+// state the body caches on. It is nil outside both.
 func (c *compiler) rowScope() *loopSite {
-	if c.snippetDepth > 0 || len(c.loops) == 0 {
+	if len(c.loops) == 0 {
 		return nil
 	}
 	return c.loops[len(c.loops)-1]
 }
 
+// enter makes site the innermost one for the body about to be emitted, and
+// returns the call that leaves it. A site's guards and fallback bodies are its
+// own: the list inside a guarded branch runs only when the branch does.
+func (c *compiler) enter(site *loopSite) (leave func()) {
+	guard, fallbackDepth := c.guard, c.fallbackDepth
+	c.guard, c.fallbackDepth = "", 0
+	c.loops = append(c.loops, site)
+	return func() {
+		c.loops = c.loops[:len(c.loops)-1]
+		c.guard, c.fallbackDepth = guard, fallbackDepth
+	}
+}
+
 // rowStable returns the row scope a handler is cached on, or nil when it must
 // stay a fresh closure. A handler is the same function for the life of the
-// innermost row when every binding its arguments captured belongs to a lowered
-// loop: it reads them off the live row scopes when it fires. A range-loop
-// variable or a snippet parameter is re-bound per iteration/expansion, so a
-// closure over one stays fresh even when a row scope is available. The handler
+// innermost row when every binding its arguments captured belongs to a site
+// (owned): it reads them off the live states when it fires. A range-loop
+// variable is bound again on each pass of its loop, so a closure over one
+// stays fresh even when a row scope is available. The handler
 // emitter and the static-subtree classifier both ask here, so a cell holding
 // such a handler is cached with it (D170).
 func (c *compiler) rowStable(ev eventValue, scope scopeMap) *loopSite {
@@ -180,7 +177,7 @@ func (c *compiler) rowStable(ev eventValue, scope scopeMap) *loopSite {
 		return nil
 	}
 	for _, name := range ev.refs {
-		if siteOwning(c.loops, scope, name) == nil {
+		if !owned(c.loops, scope, name) {
 			return nil
 		}
 	}
@@ -202,13 +199,10 @@ func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn st
 	name := scopeName(depth)
 
 	site := &loopSite{
-		id:      len(c.listSites),
-		depth:   depth,
-		scope:   name,
-		item:    f.Item,
-		counter: f.Counter,
-		keyFn:   keyFn,
-		ctrl:    forBodyHasControl(f.Body),
+		id:    len(c.listSites),
+		scope: name,
+		keyFn: keyFn,
+		ctrl:  forBodyHasControl(f.Body),
 	}
 	c.listSites = append(c.listSites, site)
 	c.decline(declineNestedList)
@@ -222,14 +216,8 @@ func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn st
 		bodyScope = scopeAddAs(bodyScope, f.Counter, name+".i")
 	}
 
-	// A row's guards and fallback bodies are its own: the list inside a guarded
-	// branch runs only when the branch does.
-	guard, fallbackDepth := c.guard, c.fallbackDepth
-	c.guard, c.fallbackDepth = "", 0
-	c.loops = append(c.loops, site)
+	defer c.enter(site)()
 	body, err := c.forBody(f, bodyScope, name+".k", ind+2, site)
-	c.loops = c.loops[:len(c.loops)-1]
-	c.guard, c.fallbackDepth = guard, fallbackDepth
 	if err != nil {
 		return "", err
 	}
@@ -306,7 +294,7 @@ func (c *compiler) listKeyFn(f *parser.For, scope scopeMap) (fn string, lowerabl
 	default:
 		return "", false, nil
 	}
-	if len(facts.roots) > 0 || facts.libRead {
+	if facts.dataRead || facts.libRead {
 		return "", false, nil
 	}
 	params := f.Item
@@ -447,16 +435,16 @@ func elementIsControl(el *parser.Element) bool {
 
 // emitListMetaConsts emits one `const __L<id> = {…};` per lowered site, in
 // source order, for the block after the injected import line. Returns "" when
-// the file has no lowered loop, so a loop-free module is byte-identical to
-// pre-D170 output.
+// the file has no lowered loop and no <Snippet>, so such a module is
+// byte-identical to pre-D170 output.
 //
 // The meta holds the site's fixed facts: the key function, `ctrl` when the
 // body holds a controlled form value, and `p`, how many of the row's inputs
 // are handed on (they come first in the inputs function).
+//
+// One `const __P<id> = […];` per <Snippet> follows: its parameter names. The
+// array is the declaration's identity, so each declaration has its own.
 func (c *compiler) emitListMetaConsts() string {
-	if len(c.listSites) == 0 {
-		return ""
-	}
 	var b strings.Builder
 	for _, site := range c.listSites {
 		b.WriteString("const __L")
@@ -472,16 +460,23 @@ func (c *compiler) emitListMetaConsts() string {
 		}
 		b.WriteString(" };\n")
 	}
+	for _, site := range c.snippets {
+		b.WriteString("const __P" + strconv.Itoa(site.id) + " = " + site.params + ";\n")
+	}
 	return b.String()
 }
 
 // listMetaNames returns the module-scope names this file emits for its list
-// sites, so a <script> that binds one of them is a positioned compile error
-// rather than an esbuild duplicate-declaration against an injected line.
+// sites and its snippets, so a <script> that binds one of them is a positioned
+// compile error rather than an esbuild duplicate-declaration against an
+// injected line.
 func (c *compiler) listMetaNames() []string {
-	out := make([]string, 0, len(c.listSites))
+	out := make([]string, 0, len(c.listSites)+len(c.snippets))
 	for _, site := range c.listSites {
 		out = append(out, "__L"+strconv.Itoa(site.id))
+	}
+	for _, site := range c.snippets {
+		out = append(out, "__P"+strconv.Itoa(site.id))
 	}
 	return out
 }

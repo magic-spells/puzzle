@@ -1,0 +1,37 @@
+<puzzle-view class="shapes-host">
+  <ShapeList items={ items } prefix={ prefix }>
+    <Snippet fits="title"><b class="title" @click={ bump }>{ title }</b></Snippet>
+
+    <Snippet fits="row" item>
+      <span class="deco"><i>*</i><b>*</b></span>
+      <button class="row" @click={ pick(item.id) }>{ item.label }/{ title }</button>
+    </Snippet>
+
+    <Snippet fits="keyed" item><i class="keyed">{ item.label }</i></Snippet>
+
+    <Snippet fits="mark" at><em class="mark" @click={ mark(at) }>{ at }:{ title }</em></Snippet>
+  </ShapeList>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import ShapeList from './ShapeList.compiled.js';
+
+export default class ShapesHost extends PuzzleView {
+  calls = [];
+
+  created() {
+    this.setState({
+      items: [{ id: 1, label: 'Ada' }, { id: 2, label: 'Grace' }],
+      prefix: 'k',
+      title: 'v1',
+    });
+  }
+
+  events = {
+    bump: () => this.calls.push(['bump']),
+    pick: (id) => this.calls.push(['pick', id]),
+    mark: (at) => this.calls.push(['mark', at]),
+  };
+}
+</script>

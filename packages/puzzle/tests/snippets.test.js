@@ -10,7 +10,9 @@ const text = (value) => new ViewNode('text', { value });
 const comp = (View, props = {}, children = []) => new ViewNode(View, props, children);
 const marker = (name, args, fallback = []) =>
 	new ViewNode(SLOT_TAG, { ...(name ? { name } : {}), ...(args ? { args } : {}) }, fallback);
-const snippet = (fits, params, fn) => new ViewNode(SNIPPET_TAG, { fits, params, fn });
+// A snippet's `fn` takes the stamp's state. The marker's arguments are at `a`.
+const snippet = (fits, params, body) =>
+	new ViewNode(SNIPPET_TAG, { fits, params, fn: (s) => body(s.a) });
 
 const mounted = [];
 const container = () => {
@@ -66,6 +68,40 @@ describe('snippets — runtime join (D166)', () => {
 		]);
 		expect(el.querySelector('aside').textContent).toBe('default:Core');
 		expect(el.querySelectorAll('#snippet')).toHaveLength(0);
+	});
+
+	it('hands every stamp a new state: the arguments at `a`, and `c` for what the body caches', async () => {
+		const users = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Grace' }];
+		const group = { title: 'Core' };
+		const states = [];
+		const view = new Regions();
+		mounted.push(view);
+		await view.mount(container(), {
+			props: { users, group },
+			children: [
+				new ViewNode(SNIPPET_TAG, {
+					fits: 'row',
+					params: ['user'],
+					fn: (s) => {
+						states.push(s);
+						return [text(s.a.user.name)];
+					},
+				}),
+			],
+		});
+
+		expect(states).toEqual([
+			{ a: { user: users[0], group }, c: [] },
+			{ a: { user: users[1], group }, c: [] },
+		]);
+		expect(states[0].a.user).toBe(users[0]);
+		expect(states[1].c).not.toBe(states[0].c);
+
+		// The next render stamps again, and no stamp gets an earlier state.
+		view.refresh();
+		view.flushUpdates();
+		expect(states).toHaveLength(4);
+		expect(new Set(states).size).toBe(4);
 	});
 
 	it('stamps fresh vnodes for every keyed row and patches one changed stamp independently', async () => {

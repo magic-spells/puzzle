@@ -43,7 +43,7 @@ const unused = 1, embeds = { card: TaskCard };
 const PREFIX = 'card-';
 export default class Home extends PuzzleView { data() { const current = TaskCard; return {current}; } }
 </script>`)
-	for _, want := range []string{"__dc(TaskCard, { title: __d.TaskCard }", "__dc(embeds?.[PREFIX + __d.kind]", "__dc(s.item?.['card']", "__dc(TaskCard, {}, [])"} {
+	for _, want := range []string{"__dc(TaskCard, { title: __d.TaskCard }", "__dc(embeds?.[PREFIX + __d.kind]", "__dc(s.item?.['card']", "__dc(s.a.TaskCard, {}, [])"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("selector scope missing %q:\n%s", want, got)
 		}
