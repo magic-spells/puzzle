@@ -1,0 +1,565 @@
+// @vitest-environment jsdom
+//
+// Proof mode for reused list rows: the development-only check at the end of
+// client-runtime/views/listBlock.js.
+//
+// When a list returns a row from its cache, proof mode builds that row again on
+// a throwaway row state and compares the fresh vnodes with the cached ones. A
+// row that differs is reported to `globalThis.__PUZZLE_PROVE_ROWS__`.
+// tests/setup.js installs a reporter there that fails the running test, so
+// every other suite proves the rows it reuses. This suite causes reports on
+// purpose, so it collects them instead.
+//
+// In order: the switch; the report, on a row the compiler emits; what "equal"
+// means, one test per rule; the two things the patcher rewrites on a cached
+// vnode; and that the second build changes nothing a render without proof mode
+// would see.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
+import { ViewNode, SLOT_TAG } from '../client-runtime/views/ViewNode.js';
+import { listRows as __l } from '../client-runtime/views/listBlock.js';
+import { displayValue as __s } from '../client-runtime/display.js';
+import { Store } from '../client-runtime/datastore/store.js';
+import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
+import { devperfInstallSink } from '../client-runtime/devperf.js';
+import { mountView, settled } from '../client-runtime/testing/index.js';
+
+const installedBySetup = globalThis.__PUZZLE_PROVE_ROWS__;
+const reports = [];
+const collect = (report) => reports.push(report);
+globalThis.__PUZZLE_PROVE_ROWS__ = collect;
+
+const handles = [];
+
+afterEach(() => {
+	for (const handle of handles.splice(0)) handle.destroy();
+	vi.restoreAllMocks();
+	reports.length = 0;
+	globalThis.__PUZZLE_PROVE_ROWS__ = collect;
+});
+
+const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
+const text = (value) => new ViewNode('text', { value });
+
+// A primitive item is its own key, and its row is reused while the value stays.
+const KEY = { key: (item) => item };
+
+/** A bare view to host a block: `listRows` needs no DOM and no mount. */
+function host() {
+	const view = new PuzzleView({});
+	view.__dirty = 0;
+	return view;
+}
+
+/**
+ * One row, two passes. The first pass builds the row with `cached`. The second
+ * pass reuses it, so proof mode builds it again, this time with `fresh`.
+ * Returns what proof mode reported.
+ */
+function prove(cached, fresh = cached) {
+	const view = host();
+	let build = cached;
+	const factory = (s) => build(s);
+	__l(view, view, 0, ['k'], factory, KEY);
+	build = fresh;
+	__l(view, view, 0, ['k'], factory, KEY);
+	return reports.splice(0);
+}
+
+// Every report from `prove` starts with this.
+const AT = '[puzzle] row cache proof: PuzzleView list #0 key "k" at ';
+
+class Message extends PuzzleModel {
+	static schema = {
+		id: Puzzle.number().primary(),
+		subject: Puzzle.string(),
+	};
+}
+
+// `pzlc --mode view` output for this template, with the imports pointed at the
+// runtime's own files:
+//
+//   <table>
+//     {#for message in messages}
+//       <tr>
+//         <td>{ message.subject }</td>
+//         <td>{ stamp(message.subject) }</td>
+//       </tr>
+//     {/for}
+//   </table>
+class Inbox extends PuzzleView {
+	data() {
+		return { messages: this.ctx.store.findMany('message') };
+	}
+}
+
+const __L0 = { key: ViewNode.keyOf, fields: ['subject'] };
+
+Inbox.prototype.render = function () {
+	const __d = this.getData();
+	const __f = this.ctx.formatters;
+
+	return new ViewNode('puzzle-view', {}, [
+		new ViewNode('table', {}, __l(this, this, 0, __d.messages, (s) =>
+			new ViewNode('tr', { key: s.k }, [
+				new ViewNode('td', {}, [
+					new ViewNode('text', { value: __s(s.item?.subject, 'message.subject') }),
+				]),
+				new ViewNode('td', {}, [
+					new ViewNode('text', { value: __s(__f.get("stamp")(s.item?.subject), 'stamp(message.subject)') }),
+				]),
+			])
+		, __L0)),
+	]);
+};
+
+describe('proof mode: the switch', () => {
+	it('is on in every suite, through tests/setup.js', () => {
+		expect(installedBySetup).toBeTypeOf('function');
+		expect(installedBySetup).not.toBe(collect);
+	});
+
+	it('builds a reused row a second time only while it is on', () => {
+		let builds = 0;
+		const row = (s) => {
+			builds++;
+			return h('li', { key: s.k });
+		};
+
+		prove(row);
+		expect(builds).toBe(2);
+
+		builds = 0;
+		globalThis.__PUZZLE_PROVE_ROWS__ = undefined;
+		prove(row);
+		expect(builds).toBe(1);
+	});
+});
+
+describe('proof mode: a reused row that would build differently', () => {
+	it('reports an impure function with the view, the list, the key and the path', async () => {
+		const store = new Store({ message: Message });
+		store.createRecord('message', { id: 42, subject: 'Hello' });
+		// Not a function of its argument: each call gives the next letter.
+		let calls = 0;
+		const stamp = () => 'ABC'[calls++];
+
+		const view = await mountView(Inbox, { store, functions: { stamp } });
+		handles.push(view);
+		expect(view.findAll('td')[1].textContent).toBe('A');
+		expect(reports).toEqual([]);
+
+		// A parent render that touches nothing the row shows. The record's revision
+		// did not move, so the row is reused, and `stamp` is not asked again.
+		view.instance.setState('tick', 1);
+		await settled();
+
+		expect(reports).toEqual([
+			'[puzzle] row cache proof: Inbox list #0 key 42 at tr>td[1]>text: cached "A", fresh "B"',
+		]);
+		// The report is all proof mode does. The page still shows the cached row,
+		// as it does with proof mode off.
+		expect(view.findAll('td')[1].textContent).toBe('A');
+	});
+
+	it('reports a fresh build that throws, and lets the pass finish', () => {
+		const view = host();
+		let fail = false;
+		const factory = (s) => {
+			if (fail) throw new Error('boom');
+			return h('li', { key: s.k });
+		};
+		const first = __l(view, view, 0, ['k'], factory, KEY);
+		fail = true;
+		const second = __l(view, view, 0, ['k'], factory, KEY);
+
+		expect(second[0]).toBe(first[0]);
+		expect(reports).toEqual([AT + 'li: the fresh build threw Error: boom']);
+	});
+});
+
+describe('proof mode: what equal means', () => {
+	it('the same tag', () => {
+		const row = (tag) => (s) => h('li', { key: s.k }, [h(tag)]);
+		expect(prove(row('b'), row('b'))).toEqual([]);
+		expect(prove(row('b'), row('i'))).toEqual([AT + 'li>b.tag: cached "b", fresh "i"']);
+
+		// A component's tag is its class.
+		class Avatar extends PuzzleView {}
+		class Badge extends PuzzleView {}
+		expect(prove(row(Avatar), row(Avatar))).toEqual([]);
+		expect(prove(row(Avatar), row(Badge))).toEqual([
+			AT + 'li>Avatar.tag: cached "Avatar", fresh "Badge"',
+		]);
+	});
+
+	it('the same key', () => {
+		const row = (key) => (s) => h('ul', { key: s.k }, [h('li', { key })]);
+		expect(prove(row('a'), row('a'))).toEqual([]);
+		expect(prove(row('a'), row('b'))).toEqual([AT + 'ul>li.key: cached "a", fresh "b"']);
+	});
+
+	it('the same attribute values', () => {
+		const row = (attrs) => (s) => h('li', { key: s.k, ...attrs });
+		expect(prove(row({ class: 'a', width: NaN }), row({ class: 'a', width: NaN }))).toEqual([]);
+		expect(prove(row({ class: 'a' }), row({ class: 'b' }))).toEqual([
+			AT + 'li.class: cached "a", fresh "b"',
+		]);
+		// An attribute only one of the two has, even one with no value: a missing
+		// attribute and an undefined one are different to the patcher (`'value' in
+		// attrs` decides what a `text` vnode is) and to a component's prop count.
+		expect(prove(row({ hidden: undefined }), row({}))).toEqual([
+			AT + 'li.hidden: cached Undefined, fresh Undefined',
+		]);
+
+		// A text node's value, and the number of children.
+		const cells = (...values) => (s) =>
+			h('tr', { key: s.k }, values.map((value) => h('td', {}, [text(value)])));
+		expect(prove(cells('x', 'A'), cells('x', 'B'))).toEqual([
+			AT + 'tr>td[1]>text: cached "A", fresh "B"',
+		]);
+		expect(prove(cells('x', 'A'), cells('x'))).toEqual([
+			AT + 'tr.children.length: cached 2, fresh 1',
+		]);
+	});
+
+	it('an array or a plain object by its contents, any other object by identity', () => {
+		const row = (value) => (s) => h('li', { key: s.k, value });
+		// An object literal in a template is a new object on every build.
+		expect(prove(row({ a: [1, { b: 2 }] }), row({ a: [1, { b: 2 }] }))).toEqual([]);
+		expect(prove(row({ a: [1, { b: 2 }] }), row({ a: [1, { b: 3 }] }))).toEqual([
+			AT + 'li.value.a.1.b: cached 2, fresh 3',
+		]);
+
+		// Two records with the same fields are still two records.
+		const one = new Store({ message: Message }).createRecord('message', { id: 1, subject: 'x' });
+		const two = new Store({ message: Message }).createRecord('message', { id: 1, subject: 'x' });
+		expect(prove(row(one), row(one))).toEqual([]);
+		expect(prove(row(one), row(two))).toEqual([AT + 'li.value: cached Object, fresh Object']);
+	});
+
+	it('a handler equals a handler', () => {
+		// A new closure on every build. An uncached handler is one, and so is a
+		// row-cached handler when the throwaway row builds its own.
+		const row = (s) => h('button', { key: s.k, '@click': () => s.item });
+		expect(prove(row, row)).toEqual([]);
+
+		// A handler that went away is still a difference.
+		const off = (s) => h('button', { key: s.k, '@click': null });
+		expect(prove(row, off)).toEqual([AT + 'button.@click: cached Function, fresh Null']);
+	});
+
+	it('a bind attribute must be the same function', () => {
+		const owner = host();
+		const first = { text: 'x' };
+		const second = { text: 'x' };
+		const row = (target) => (s) =>
+			h('div', { key: s.k }, [
+				h('input', { value: target.text, '@input:bind': owner.__bind(target, 'text', 'v') }),
+			]);
+
+		// `__bind` hands out one function per target, so a row bound to the same
+		// object proves equal however often it is built.
+		expect(prove(row(first), row(first))).toEqual([]);
+		// A different function means the cached row would write to an object the
+		// list no longer holds.
+		expect(prove(row(first), row(second))).toEqual([
+			AT + 'div>input.@input:bind: cached Function, fresh Function',
+		]);
+	});
+
+	it('a component by its props and its slot content', () => {
+		class Card extends PuzzleView {}
+		const row = (label, body) => (s) =>
+			h('li', { key: s.k }, [h(Card, { label }, [text(body)])]);
+
+		expect(prove(row('a', 'x'), row('a', 'x'))).toEqual([]);
+		expect(prove(row('a', 'x'), row('b', 'x'))).toEqual([
+			AT + 'li>Card.label: cached "a", fresh "b"',
+		]);
+		expect(prove(row('a', 'x'), row('a', 'y'))).toEqual([
+			AT + 'li>Card>text: cached "x", fresh "y"',
+		]);
+	});
+
+	it("a component's own tree is not compared", async () => {
+		const counters = [];
+
+		class Counter extends PuzzleView {
+			created() {
+				counters.push(this);
+			}
+
+			render() {
+				return h('b', {}, [text(String(this.getData().n ?? 0))]);
+			}
+		}
+
+		class Counters extends PuzzleView {
+			render() {
+				return h(
+					'ul',
+					{},
+					__l(this, this, 0, ['k'], (s) => h('li', { key: s.k }, [h(Counter)]), KEY)
+				);
+			}
+		}
+
+		const view = await mountView(Counters);
+		handles.push(view);
+
+		// The child changes what it shows by itself. Its row in the parent is the
+		// same row: same class, same props, same slot content.
+		counters[0].setState('n', 1);
+		await settled();
+		view.instance.setState('tick', 1);
+		await settled();
+
+		expect(view.find('b').textContent).toBe('1');
+		expect(reports).toEqual([]);
+	});
+
+	it('a slot marker by its name and its arguments only', () => {
+		const row = (name, item, filled) => (s) => {
+			const marker = h(SLOT_TAG, { name, args: { item }, fallback: () => [text('fallback')] });
+			if (filled) {
+				// What viewManager's `fill` leaves on a marker that showed its fallback.
+				marker.children = marker.attrs.fallback();
+				marker.attrs.fallback = null;
+			}
+			return h('li', { key: s.k }, [marker]);
+		};
+
+		expect(prove(row('cell', 1, true), row('cell', 1, false))).toEqual([]);
+		expect(prove(row('cell', 1, true), row('cell', 2, false))).toEqual([
+			AT + 'li>slot.args.item: cached 1, fresh 2',
+		]);
+		expect(prove(row('cell', 1, true), row('head', 1, false))).toEqual([
+			AT + 'li>slot.name: cached "cell", fresh "head"',
+		]);
+	});
+
+	it('an island by its attributes only', () => {
+		const row = (name, seed) => (s) =>
+			h('div', { key: s.k, island: true, class: name }, [text(seed)]);
+
+		// A patch keeps the mounted children on a rebuilt island, so the cached
+		// row may hold an older seed than a fresh build gives.
+		expect(prove(row('map', 'old'), row('map', 'new'))).toEqual([]);
+		expect(prove(row('map', 'old'), row('chart', 'old'))).toEqual([
+			AT + 'div.class: cached "map", fresh "chart"',
+		]);
+	});
+});
+
+// The two rules above exist because the patcher rewrites a cached vnode. These
+// run the patcher itself, so a change to what it rewrites shows up here.
+describe('proof mode: no report for what the patcher rewrites', () => {
+	it('a marker that showed its fallback', async () => {
+		class Cells extends PuzzleView {
+			render() {
+				return h(
+					'ul',
+					{},
+					__l(
+						this,
+						this,
+						0,
+						['k'],
+						(s) =>
+							h('li', { key: s.k }, [
+								h(SLOT_TAG, {
+									name: 'cell',
+									args: { item: s.item },
+									fallback: () => [text('fallback')],
+								}),
+							]),
+						KEY
+					)
+				);
+			}
+		}
+
+		// Nothing fills the marker, so the first render builds its fallback into
+		// the cached marker and clears the thunk.
+		const view = await mountView(Cells);
+		handles.push(view);
+		view.instance.setState('tick', 1);
+		await settled();
+
+		expect(view.find('li').textContent).toBe('fallback');
+		expect(reports).toEqual([]);
+	});
+
+	it('an island whose row was rebuilt', async () => {
+		class Isles extends PuzzleView {
+			data() {
+				return { messages: this.ctx.store.findMany('message') };
+			}
+
+			render() {
+				return h(
+					'div',
+					{},
+					__l(
+						this,
+						this,
+						0,
+						this.getData().messages,
+						(s) => h('p', { key: s.k, island: true }, [text(s.item.subject)]),
+						__L0
+					)
+				);
+			}
+		}
+
+		const store = new Store({ message: Message });
+		const message = store.createRecord('message', { id: 1, subject: 'old' });
+		const view = await mountView(Isles, { store });
+		handles.push(view);
+
+		// The record changes, so the row is rebuilt with a new seed. The patch
+		// keeps the mounted children on it: an island's children are frozen.
+		message.update({ subject: 'new' });
+		await settled();
+		// Now the row is reused. Its island still holds the old seed.
+		view.instance.setState('tick', 1);
+		await settled();
+
+		expect(view.find('p').textContent).toBe('old');
+		expect(reports).toEqual([]);
+	});
+});
+
+describe('proof mode: the second build leaves real state alone', () => {
+	// A row with everything a row state holds: a cached handler, a static
+	// subtree, and a nested list whose block lives on the row.
+	function nestedRows(view, states = []) {
+		const factory = (s) => {
+			states.push(s);
+			s.h0 ??= () => s.item;
+			s.c[0] ??= h('span');
+			return h('ul', { key: s.k, '@click': s.h0 }, [
+				s.c[0],
+				...__l(view, s, 1, ['n'], (t) => h('li', { key: t.k }), KEY),
+			]);
+		};
+		return () => __l(view, view, 0, ['k'], factory, KEY);
+	}
+
+	it('fills the handlers, static subtrees and nested blocks of a throwaway row', () => {
+		const states = [];
+		const pass = nestedRows(host(), states);
+
+		const first = pass();
+		const real = states[0];
+		const handler = real.h0;
+		const subtree = real.c[0];
+		const block = real.__lists[1];
+		const gen = block.gen;
+
+		const second = pass();
+		const throwaway = states[1];
+
+		// The pass returned the cached row. Proof mode built one more beside it.
+		expect(second[0]).toBe(first[0]);
+		expect(states).toHaveLength(2);
+		expect(throwaway).not.toBe(real);
+
+		expect(real.h0).toBe(handler);
+		expect(real.c[0]).toBe(subtree);
+		expect(real.__lists[1]).toBe(block);
+		expect(block.gen).toBe(gen);
+
+		expect(throwaway.h0).not.toBe(handler);
+		expect(throwaway.c[0]).not.toBe(subtree);
+		expect(throwaway.__lists[1]).not.toBe(block);
+		expect(reports).toEqual([]);
+	});
+
+	it("stays out of the view's bind diagnostics", async () => {
+		// `pzlc --mode view` output for a plain-object bind beside record rows
+		// that bind the same field:
+		//
+		//   <input class="draft" value={ draft.subject } />
+		//   {#for message in messages}
+		//     <input value={ message.subject } />
+		//   {/for}
+		let builds = 0;
+
+		class Notes extends PuzzleView {
+			data() {
+				// A new `draft` on every run: the mistake the diagnostic names.
+				return { draft: { subject: '' }, messages: this.ctx.store.findMany('message') };
+			}
+		}
+
+		const __L1 = { key: ViewNode.keyOf, ctrl: true, fields: ['subject'] };
+
+		Notes.prototype.render = function () {
+			const __d = this.getData();
+
+			return new ViewNode('puzzle-view', {}, [
+				new ViewNode('input', {
+					class: 'draft',
+					value: __d.draft?.subject,
+					'@input:bind': this.__bind(__d.draft ?? 0, 'subject', 'v'),
+				}, []),
+				...__l(this, this, 0, __d.messages, (s) => (
+					builds++,
+					new ViewNode('input', {
+						key: s.k,
+						value: s.item?.subject,
+						'@input:bind': this.__bind(s.item ?? 0, 'subject', 'v'),
+					}, [])
+				), __L1),
+			]);
+		};
+
+		const store = new Store({ message: Message });
+		store.createRecord('message', { id: 1, subject: 'one' });
+		store.createRecord('message', { id: 2, subject: 'two' });
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const view = await mountView(Notes, { store });
+		handles.push(view);
+		expect(builds).toBe(2);
+
+		// Typing writes to the old `draft`; the render that follows gets a new one,
+		// so the write is lost and the view says so, once.
+		const draft = view.find('.draft');
+		draft.value = 'typed';
+		draft.dispatchEvent(new InputEvent('input', { bubbles: true }));
+		await settled();
+
+		// Both rows were reused in that render, and proven: two more builds, with
+		// the same bound function each, so nothing to report.
+		expect(builds).toBe(4);
+		expect(reports).toEqual([]);
+		// Those two builds called `__bind` for two more objects under the same
+		// field. Had the view counted them, it could no longer tell which object
+		// replaced the one written to, and would have kept quiet.
+		const lost = warn.mock.calls.filter((call) =>
+			String(call[0]).includes('object behind a bound path')
+		);
+		expect(lost).toHaveLength(1);
+	});
+
+	it('stays out of the development counters', () => {
+		const pass = nestedRows(host());
+		const events = [];
+		const off = devperfInstallSink((event) => {
+			if (event.type === 'list-rows') events.push([event.cached, event.built]);
+		});
+		try {
+			pass();
+			// The nested list, then the list that holds it.
+			expect(events.splice(0)).toEqual([[0, 1], [0, 1]]);
+
+			pass();
+			// One reused row. The nested list the throwaway row built is not counted.
+			expect(events).toEqual([[1, 0]]);
+		} finally {
+			off();
+		}
+	});
+});
