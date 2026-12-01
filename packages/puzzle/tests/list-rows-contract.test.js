@@ -97,6 +97,7 @@ afterEach(() => {
 	clock = 1;
 	stamped.length = 0;
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 describe.each(TWINS)('row contract — $name', (twin) => {
@@ -287,6 +288,10 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 describe('row contract — purity of app functions in a reused record row', () => {
 	it('does not re-run an impure app function on an unrelated parent render', async () => {
 		// §9.3 item 3, first half: an app function is taken at its word (§6.7, SPEC template §6).
+		// Proof mode asks the function again to check each reused row, which is
+		// what this test must not see, so it is off here. With it on, these rows
+		// are the fault tests/list-proof.test.js plants.
+		vi.stubGlobal('__PUZZLE_PROVE_ROWS__', undefined);
 		const view = await mountView(RecordRows, {
 			...TWINS[1].options(),
 			i18n: { locale: 'en', strings: STRINGS.en },

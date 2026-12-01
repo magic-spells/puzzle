@@ -38,6 +38,7 @@ afterEach(() => {
 	for (const view of mounted.splice(0)) view.destroy();
 	document.body.replaceChildren();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 // `probe` counts every evaluation of the `note` fallback body, `probeName`
@@ -99,6 +100,8 @@ describe('lazy marker fallbacks (D141)', () => {
 	});
 
 	it('builds an unfilled fallback once per marker and reuses it for a clean cached row', async () => {
+		// Proof mode would build the fallback of a reused row again, and be counted.
+		vi.stubGlobal('__PUZZLE_PROVE_ROWS__', undefined);
 		const { formatters, probe, probeName } = probeFormatters();
 		const rows = new LazyRows({ formatters });
 		mounted.push(rows);
@@ -147,6 +150,8 @@ describe('lazy marker fallbacks (D141)', () => {
 	});
 
 	it('builds a deferred fallback when a later render leaves the position unfilled', async () => {
+		// Proof mode would build the fallback of a reused row again, and be counted.
+		vi.stubGlobal('__PUZZLE_PROVE_ROWS__', undefined);
 		const { formatters, probe, probeName } = probeFormatters();
 
 		class Host extends PuzzleView {

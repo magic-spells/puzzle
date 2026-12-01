@@ -25,6 +25,12 @@ const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children)
 const text = (value) => new ViewNode('text', { value });
 const comp = (Class, attrs = {}, children = []) => new ViewNode(Class, attrs, children);
 
+// Proof mode off (tests/setup.js). These views are written by hand to break a
+// rule the compiler keeps: one counts its factory calls, and `Nested` gives its
+// outer site fewer roots than its body reads, so its row is stale on purpose
+// and proof mode says so.
+globalThis.__PUZZLE_PROVE_ROWS__ = undefined;
+
 // The shape `key={item}` compiles to: for a primitive row the key IS the item.
 const KEY = { key: (item) => item };
 

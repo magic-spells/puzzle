@@ -24,6 +24,11 @@ declare const __PUZZLE_HAS_LAZY__: boolean;
 declare const __PUZZLE_HAS_FLIP__: boolean;
 declare const __PUZZLE_HAS_LISTENER_OPTIONS__: boolean;
 
+// Proof mode for reused list rows (client-runtime/views/listBlock.js). A
+// runtime switch, not a build flag: while it is a function, a development
+// build proves every reused row and hands it one line for each row that fails.
+declare var __PUZZLE_PROVE_ROWS__: ((report: string) => void) | undefined;
+
 interface Window {
 	/** The mounted app, published in dev builds for the DevTools bridge. */
 	__PUZZLE_APP__?: any;

@@ -44,6 +44,8 @@ declare module '../../client-runtime/views/PuzzleView.js' {
 		__takeoverTree?: any;
 		/** Set on a mounted errorView so its own failure reports as `error-view`. */
 		__errorViewFailed?: () => void;
+		/** True while proof mode builds one of this view's reused rows again (listBlock, development only). */
+		__proving?: boolean;
 
 		// ---- installed by the adapter capability (D161) ----
 		_settleData?(
