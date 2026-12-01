@@ -16,7 +16,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
 import { ViewNode, PORTAL_TAG, SLOT_TAG } from '../client-runtime/views/ViewNode.js';
-import { listRows as __l } from '../client-runtime/views/listBlock.js';
+import { listRows as __l, stamp } from '../client-runtime/views/listBlock.js';
 import { Store } from '../client-runtime/datastore/store.js';
 import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
 import { devperfInstallSink } from '../client-runtime/devperf.js';
@@ -151,6 +151,27 @@ describe('proof mode: a reused row that would build differently', () => {
 
 		expect(second[0]).toBe(first[0]);
 		expect(reports).toEqual([AT + 'li: the fresh build threw Error: boom']);
+	});
+
+	// The nodes a slot marker keeps for its snippet are the same claim.
+	it('reports a kept stamp with what the snippet fits, its parameters and the path', () => {
+		let calls = 0;
+		const snippet = {
+			fits: 'row',
+			params: ['item', 'index'],
+			in: nothing,
+			fn: () => [h('b', {}, [text('ABC'[calls++])])],
+		};
+		const marker = { args: {}, st: {} };
+
+		const first = stamp(snippet, marker);
+		expect(reports).toEqual([]);
+		const second = stamp(snippet, marker);
+
+		expect(second).toBe(first);
+		expect(reports).toEqual([
+			'[puzzle] row cache proof: snippet "row" (item,index) at #snippet>b>text: cached "A", fresh "B"',
+		]);
 	});
 });
 

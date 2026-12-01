@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
 import { ViewNode, SLOT_TAG, SNIPPET_TAG } from '../client-runtime/views/ViewNode.js';
 import { expandSlots } from '../client-runtime/views/viewManager.js';
+import { stamp } from '../client-runtime/views/listBlock.js';
 import { serialize } from '../client-runtime/ssg/serialize.js';
 
 const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
@@ -70,7 +71,7 @@ describe('snippets — runtime join (D166)', () => {
 		expect(el.querySelectorAll('#snippet')).toHaveLength(0);
 	});
 
-	it('hands every stamp a new state: the arguments at `a`, and `c` for what the body caches', async () => {
+	it('hands a snippet written by hand a new state for every stamp: the arguments at `a`, and `c` for what the body caches', async () => {
 		const users = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Grace' }];
 		const group = { title: 'Core' };
 		const states = [];
@@ -629,6 +630,31 @@ describe('snippets — development diagnostics', () => {
 		expect(warn).toHaveBeenCalledWith(
 			'[puzzle] snippet fits slot "row" returned a composition marker — markers inside <Snippet> bodies are compile errors and belong in the component\'s own template'
 		);
+	});
+});
+
+describe('snippets — the nodes a marker keeps', () => {
+	// The values are stored before the body runs, so only the missing nodes say
+	// that the body still has to be rendered.
+	it('renders the body again on the next stamp when it threw', () => {
+		let fail = false;
+		const row = {
+			params: ['label'],
+			in: (s, v) => (v[0] = s.a.label),
+			fn: (s) => {
+				if (fail) throw new Error('body failed');
+				return [text(s.a.label)];
+			},
+		};
+		const st = {};
+		const at = (label) => stamp(row, { args: { label }, st });
+
+		at('a');
+		fail = true;
+		expect(() => at('b')).toThrow('body failed');
+		fail = false;
+
+		expect(at('b')[0].attrs.value).toBe('b');
 	});
 });
 
