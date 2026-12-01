@@ -596,9 +596,7 @@ type compiler struct {
 	// subtree analysis — raises it for those two tags, so the look-ahead passes
 	// count the same text vnodes emission produces.
 	preserveWS int
-	// snippetDepth > 0 inside a <Snippet> body, where loops keep `.map`: the
-	// body's state lasts one stamp, so a list block on it would be built again
-	// at every stamp.
+	// snippetDepth > 0 inside a <Snippet> body, where loops keep `.map` (emitFor).
 	snippetDepth int
 	// staticCacheDepth > 0 while emitting inside an already-wrapped static
 	// subtree, so only the MAXIMAL qualifying subtree gets a wrapper.
@@ -1353,11 +1351,12 @@ func (c *compiler) emitFor(f *parser.For, ind int, scope scopeMap) (string, erro
 			sp(ind+2) + body + "\n" + sp(ind) + ")", nil
 	}
 	// Item form lowers to a persistent list block (D170, list blocks) unless the
-	// site cannot own one: a <Snippet> body's state lasts one stamp, a
-	// non-lowered loop body is emitted once and evaluated per iteration (so one
-	// block would serve every iteration's list), and an explicit key that reads
-	// render-scope state cannot become a module-scope arrow. All three keep
-	// today's `.map(…)`.
+	// site cannot own one: a <Snippet> body's state belongs to the component
+	// that stamps it, which decides how long it lasts; a non-lowered loop body
+	// is emitted once and evaluated per iteration (so one block would serve
+	// every iteration's list); and an explicit key that reads render-scope
+	// state cannot become a module-scope arrow. All three keep today's
+	// `.map(…)`.
 	if c.snippetDepth == 0 && c.mapDepth == 0 {
 		keyFn, lowerable, err := c.listKeyFn(f, scope)
 		if err != nil {

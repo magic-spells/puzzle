@@ -44,8 +44,7 @@ import (
 //
 // Two loops are deliberately NOT lowered:
 //   - range loops, whose rows are cheap and keyed by value (D170, list blocks);
-//   - loops inside a <Snippet> body, whose state lasts one stamp, so a block on
-//     it would be built again at every stamp.
+//   - loops inside a <Snippet> body (emitFor says why).
 //
 // A <Snippet> body is compiled as a one-row list (emitSnippet). It is a site on
 // the same stack, with a state of its own, so its handlers, static subtrees and

@@ -248,8 +248,7 @@ func TestListBlockNestedLoops(t *testing.T) {
 	wantListCall(t, got, 1, "(s1, v) => (v[0] = s1.item?.name)")
 }
 
-// A loop inside a <Snippet> body keeps `.map(…)`: the body's state lasts one
-// stamp, so a block on it would be built again at every stamp.
+// A loop inside a <Snippet> body keeps `.map(…)`.
 func TestListBlockSnippetBodyKeepsMap(t *testing.T) {
 	got := compileSrc(t, listSrc("  <Row><Snippet rows>{#for r in rows}<li>{ r.name }</li>{/for}</Snippet></Row>"))
 	if !strings.Contains(got, "__e(s.a.rows).map((r) =>") {

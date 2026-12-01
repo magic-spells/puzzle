@@ -768,9 +768,7 @@ function expandChildList(kids, parts) {
 					if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 						warnSnippetShape(snippet, k.attrs.args || {}, markerName, parts.component);
 					}
-					// A snippet is compiled as a one-row list, and this is its state:
-					// the marker's arguments at `a`, and `c` for what the body caches.
-					// Each stamp has a new one, so two stamps share nothing.
+					// The stamp's state: marker arguments at `a`, body caches at `c`.
 					const stampedNodes = snippet.attrs.fn({ a: k.attrs.args || {}, c: [] });
 					if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 						warnSnippetOutputMarker(stampedNodes, markerName, parts.component);
