@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 //
-// What forces a list block to rebuild rows it would otherwise hand back from
-// the cache (D170).
+// What makes a list block build a row again that it would otherwise hand back
+// from the cache (D170).
 //
-// The root dirty mask (`view.__dirty`) is a PER-RENDER delta: it says which of
-// this template's loop-read roots changed in THIS render. A block that was not
-// invoked in a render — its `{#if}` was false, or its enclosing row was cached
-// — never sees the bits that flipped while it was away, and by the time it runs
-// again the mask is clean. So the block also tracks the view's render counter
-// and treats "I missed a render" as "every row is dirty this pass".
+// A row is compared with the values it stored the last time ITS BLOCK ran, not
+// with the last render. A block that was not invoked in a render — its `{#if}`
+// was false — has stored nothing for that render, so when it runs again it
+// still finds the change that happened while it was away, and it keeps a row
+// that shows the same values as before.
 //
 // The last block pins an errorView retry reaching a failed child that is
 // sitting under a cached row: the owner's refresh would otherwise short-circuit
@@ -25,10 +24,8 @@ const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children)
 const text = (value) => new ViewNode('text', { value });
 const comp = (Class, attrs = {}, children = []) => new ViewNode(Class, attrs, children);
 
-// Proof mode off (tests/setup.js). These views are written by hand to break a
-// rule the compiler keeps: one counts its factory calls, and `Nested` gives its
-// outer site fewer roots than its body reads, so its row is stale on purpose
-// and proof mode says so.
+// Proof mode off (tests/setup.js): these views count how often a row is built,
+// and proof mode builds every reused row a second time.
 globalThis.__PUZZLE_PROVE_ROWS__ = undefined;
 
 // The shape `key={item}` compiles to: for a primitive row the key IS the item.
@@ -51,12 +48,10 @@ async function flush() {
 	}
 }
 
-describe('a block that skipped a render does not trust the root mask', () => {
-	// `{#if show}{#for item in items}<p key={item}>{label}</p>{/for}{/if}`, with
-	// `label` as the site's one read root (bit 0).
+describe('a block that skipped a render compares with what it last stored', () => {
+	// `{#if show}{#for item in items}<p key={item}>{label}</p>{/for}{/if}`: the
+	// row shows `label`, so that is the one value it lists.
 	class Toggled extends PuzzleView {
-		static __roots = ['label'];
-
 		created() {
 			this.show = true;
 			this.label = 'A';
@@ -87,7 +82,8 @@ describe('a block that skipped a render does not trust the root mask', () => {
 								this.builds++;
 								return h('p', { key: s.k }, [text(d.label)]);
 							},
-							{ ...KEY, roots: 1 }
+							KEY,
+							(s, v) => (v[0] = d.label)
 						)
 					: []
 			);
@@ -100,13 +96,25 @@ describe('a block that skipped a render does not trust the root mask', () => {
 		expect(view.find('p').textContent).toBe('A');
 
 		// Three commits, separately: hide (the block is not invoked), change the
-		// root the body reads (still not invoked — this is the render whose mask
-		// bit the block never sees), show again.
+		// value the row shows (still not invoked), show again.
 		await view.instance.set({ show: false });
 		await view.instance.set({ label: 'B' });
 		await view.instance.set({ show: true });
 
 		expect(view.find('p').textContent).toBe('B');
+		expect(view.instance.builds).toBe(2);
+	});
+
+	it('keeps a row across the renders it sat out when nothing it shows changed', async () => {
+		const view = await mountView(Toggled);
+		handles.push(view);
+
+		await view.instance.set({ show: false });
+		await view.instance.set({ show: true });
+
+		// The element was removed and mounted again; the row was not built again.
+		expect(view.find('p').textContent).toBe('A');
+		expect(view.instance.builds).toBe(1);
 	});
 
 	it('still caches a row for a list invoked on every render', async () => {
@@ -114,28 +122,27 @@ describe('a block that skipped a render does not trust the root mask', () => {
 		handles.push(view);
 		expect(view.instance.builds).toBe(1);
 
-		// Two renders that change nothing the body reads: the row is handed back
+		// Two renders that change nothing the row shows: the row is handed back
 		// from the cache both times.
 		await view.instance.set({});
 		await view.instance.set({});
 		expect(view.instance.builds).toBe(1);
 
-		// And a root the body DOES read still rebuilds it, once.
+		// And a value the row DOES show still rebuilds it, once.
 		await view.instance.set({ label: 'B' });
 		expect(view.instance.builds).toBe(2);
 		expect(view.find('p').textContent).toBe('B');
 	});
 
-	it('rebuilds a NESTED block whose outer row was cached across the change', async () => {
-		// Outer site reads `bump` (bit 0); the inner site reads `tag` (bit 1). A
-		// render that only changes `tag` leaves the outer row cached, so the inner
-		// block is never invoked and never sees its own bit.
+	it('builds a NESTED row when its own value changed, and not when the outer row is built', async () => {
+		// The outer row shows `bump` and holds a list, so the compiler gives it no
+		// inputs function: it is built on every render, and the inner block runs
+		// on every render. The inner row shows `tag`.
 		class Nested extends PuzzleView {
-			static __roots = ['bump', 'tag'];
-
 			created() {
 				this.bump = 0;
 				this.tag = 'A';
+				this.inner = 0;
 			}
 
 			data() {
@@ -164,11 +171,15 @@ describe('a block that skipped a render does not trust the root mask', () => {
 									s,
 									1,
 									d.items,
-									(t) => h('p', { key: t.k }, [text(d.tag)]),
-									{ ...KEY, roots: 2 }
+									(t) => {
+										this.inner++;
+										return h('p', { key: t.k }, [text(d.tag)]);
+									},
+									KEY,
+									(t, v) => (v[0] = d.tag)
 								),
 							]),
-						{ ...KEY, roots: 1 }
+						KEY
 					)
 				);
 			}
@@ -177,20 +188,19 @@ describe('a block that skipped a render does not trust the root mask', () => {
 		const view = await mountView(Nested);
 		handles.push(view);
 		expect(view.find('p').textContent).toBe('A');
+		expect(view.instance.inner).toBe(1);
 
-		// Only `tag` changes: the outer row caches, so the inner block sits this
-		// render out and the row on screen is still the old one. (A real compile
-		// gives the outer site every root its body reads, nested sites included;
-		// splitting them here is what makes the inner block miss a render at all.)
+		// Only `tag` changes: the inner row shows it at once.
 		await view.instance.set({ tag: 'B' });
 		expect(view.find('section').dataset.bump).toBe('0');
-		expect(view.find('p').textContent).toBe('A');
+		expect(view.find('p').textContent).toBe('B');
+		expect(view.instance.inner).toBe(2);
 
-		// Now the outer row rebuilds for its own reason. The inner block runs again
-		// with a mask that no longer mentions `tag`.
+		// The outer row is built for its own reason. The inner row is kept.
 		await view.instance.set({ bump: 1 });
 		expect(view.find('section').dataset.bump).toBe('1');
 		expect(view.find('p').textContent).toBe('B');
+		expect(view.instance.inner).toBe(2);
 	});
 });
 
@@ -237,7 +247,7 @@ describe('errorView retry through a cached list row', () => {
 				return h(
 					'puzzle-view',
 					{},
-					listRows(this, this, 0, this.getData().ids, (s) => h('li', { key: s.k }, [comp(Child)]), KEY)
+					listRows(this, this, 0, this.getData().ids, (s) => h('li', { key: s.k }, [comp(Child)]), KEY, () => {})
 				);
 			}
 		}

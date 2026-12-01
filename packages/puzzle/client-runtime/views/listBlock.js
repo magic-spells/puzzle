@@ -4,16 +4,19 @@
  *
  * An item-form `{#for}` no longer compiles to `items.map(item => new ViewNode(…))`.
  * It compiles to one call into a per-site block that keeps ONE row state per key
- * across renders and returns the SAME vnode subtree for a row whose inputs did
+ * across renders and returns the SAME vnode subtree for a row whose values did
  * not change:
  *
  *   import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
- *   const __L0 = { key: ViewNode.keyOf };
+ *   const __L0 = { key: ViewNode.keyOf, p: 1 };
  *   …
  *   __l(this, this, 0, __d.filteredTodos, (s) =>
  *     new ViewNode(TodoItem, { key: s.k, todo: s.item,
  *       remove: (s.h0 ??= (event) => this.events.deleteTodo(s.item)) }, [])
- *   , __L0)
+ *   , __L0, (s, v) => (v[0] = s.item))
+ *
+ * The last argument is the row's inputs function. It lists the values a row
+ * shows, and a row is built again when one of them has changed (`changed`).
  *
  * The import is injected only by a module that actually lowers a loop, exactly
  * the way `displayValue as __s` is — so a loop-free app never pulls this module
@@ -42,7 +45,7 @@ import { isControlTag, propsEqual } from './viewManager.js';
  * One row's persistent state — the scope object the compiled row factory
  * receives (it adds its own `h0…` handler slots on first use).
  *
- * @typedef {{ k: any, item: any, i: number, rev: number, v: any[] | null,
+ * @typedef {{ k: any, item: any, i: number, v: any[] | null,
  *   r: number[] | null, vnode: any, gen: number, c: any[],
  *   __lists: any[] | undefined }} ListRow
  */
@@ -58,21 +61,26 @@ import { isControlTag, propsEqual } from './viewManager.js';
 /**
  * Render one loop site.
  *
- * @param {import('./PuzzleView.js').PuzzleView} view the PuzzleView whose render() is running — the owner of
- *   the `__dirty` root mask (§3.6) and the reporter of the dev counters
+ * A row is built when a value it shows has changed since it was last built,
+ * and at no other time. `inputs` lists those values, and `changed` compares
+ * them. A call with no `inputs` builds every row on every pass: that is a row
+ * the compiler does not describe, and a call written by hand.
+ *
+ * @param {import('./PuzzleView.js').PuzzleView} view the PuzzleView whose render() is running — the
+ *   reporter of the dev counters
  * @param {{ __lists?: any[] }} owner where this site's block lives: the view for a top-level
  *   loop, the enclosing ROW STATE for a nested one, so inner blocks are keyed
  *   per outer row and die with it
  * @param {number} id the site id (per file, shared with the `__h`/`__c` counters)
  * @param {any} items the loop's items (any value: a non-list loops zero times, D173 V12)
  * @param {(row: object) => import('./ViewNode.js').ViewNode} factory the compiled row body
- * @param {{ key: (item: any, index: number) => any, counter?: boolean, ctrl?: boolean,
- *   roots?: number, fields?: string[], deep?: boolean, volatile?: boolean }} meta the
- *   site's static facts: `key` (always), plus `counter`, `ctrl`, `roots`, `fields`,
- *   `deep`, `volatile` when non-default
+ * @param {{ key: (item: any, index: number) => any, ctrl?: boolean, p?: number }} meta the
+ *   site's fixed facts: `key` (always), `ctrl` when the body holds a controlled
+ *   form value, and `p`, how many of the row's inputs are handed on
+ * @param {(row: any, out: any[]) => unknown} [inputs] the row's compiled inputs function
  * @returns {import('./ViewNode.js').ViewNode[]} the row vnodes, in order
  */
-export function listRows(view, owner, id, items, factory, meta) {
+export function listRows(view, owner, id, items, factory, meta, inputs) {
 	// A missing collection loops zero times, and so does any other non-list
 	// (D173 V12) — this is the one place a lowered site's collection is read.
 	items = loopItems(items);
@@ -80,39 +88,8 @@ export function listRows(view, owner, id, items, factory, meta) {
 	const block = (blocks[id] ??= { rows: new Map(), gen: 0, seen: 0, verdicts: null, t: null });
 	const rows = block.rows;
 	const gen = ++block.gen;
-
-	// A block that MISSED a render cannot trust the root mask (D170). `view.__dirty`
-	// is a per-render DELTA: a site whose `{#if}` was false — or whose enclosing row
-	// was cached, which is exactly "not invoked" for a nested block — never sees the
-	// bits that flipped while it was away, and by the time it runs again the mask is
-	// clean and its rows would hand back stale vnodes. So if this view rendered more
-	// than once since this block last ran, every row is dirty for this pass; the row
-	// STATE survives, so handlers and nested blocks stay stable. A view that renders
-	// outside the counter (prerender, takeover) leaves `__rgen` at 0 and this false.
-	const rgen = view.__rgen;
-	const missedRender = rgen - block.seen > 1;
-	block.seen = rgen;
-
 	const key = meta.key;
-	const counter = meta.counter === true;
 	const ctrl = meta.ctrl === true;
-	const roots = meta.roots || 0;
-	// A body reading a parent root the render changed (`selectedId === todo.id`)
-	// dirties every row of this site, once, for the whole pass (§3.6).
-	const rootsDirty = roots !== 0 && (view.__dirty & roots) !== 0;
-	// `volatile` is the compiler's "I could not analyse this body" flag: a
-	// body reading the clock (`timeago(…)`) depends on state no root mask and
-	// no record revision covers, so the site gives up caching exactly as a
-	// plain-object row does.
-	const volatile = meta.volatile === true;
-	// A `deep` site is conservative for every class, so it needs no schema check
-	// at all; a site with `fields` needs one verdict per model class (cached on
-	// the block). A site with neither — the common one, and the shape the todos
-	// loop compiles to — decides both with this pair of booleans and never
-	// touches the schema.
-	const deep = meta.deep === true;
-	const fields = meta.fields;
-	const checkFields = !deep && fields !== undefined && fields.length > 0;
 
 	const out = new Array(items.length);
 	// Rows reached through the key map this pass. When it equals the map's size
@@ -141,56 +118,31 @@ export function listRows(view, owner, id, items, factory, meta) {
 			) {
 				warnDuplicateListKey(k);
 			}
-			out[i] = factory(newRow(k, item, i, gen, revisionOf(item)));
+			out[i] = factory(newRow(k, item, i, gen));
 			built++;
 			continue;
 		}
 
-		const rev = revisionOf(item);
-		let dirty;
 		seen++;
 		if (row === undefined) {
-			// A brand-new row stores the item's CURRENT revision, not 0: it is about
-			// to be built against exactly this state, and the next pass compares
-			// against what this build saw.
-			row = newRow(k, item, i, gen, rev);
+			row = newRow(k, item, i, gen);
 			rows.set(k, row);
-			dirty = true;
 		} else {
-			// §3.2's dirtiness rules, in the order they are cheapest to decide:
-			//
-			// - a different item object (a replacement record, a new plain object);
-			// - a RECORD whose stored revision advanced — the reference is identical,
-			//   so this is the only thing that can say its data changed;
-			// - anything else object-shaped (plain object, array, function): it can be
-			//   mutated in place with no revision to observe, so it is always dirty,
-			//   exactly as today. Primitive items cache on `!==` alone;
-			// - the index, when the body reads the counter;
-			// - a parent root the body reads, or an unanalysable body;
-			// - a row with no vnode: its last build threw (see below).
-			dirty =
-				row.vnode === null ||
-				row.item !== item ||
-				(rev >= 0
-					? rev !== row.rev || deep || (checkFields && isConservative(block, item, fields))
-					: rev === NOT_CACHEABLE) ||
-				(counter && row.i !== i) ||
-				rootsDirty ||
-				missedRender ||
-				volatile;
+			// A cached handler reads the row's item and index when it fires, so
+			// both are current on every pass, also in a row that is not built.
 			row.item = item;
 			row.i = i;
-			row.rev = rev >= 0 ? rev : 0;
 			row.gen = gen;
 		}
 
-		if (dirty) {
+		// `changed` comes before the vnode test, so it stores this pass's values
+		// every time. A row with no vnode is new, or its last build threw.
+		if (!inputs || changed(block, row, inputs, meta.p) || row.vnode === null) {
 			built++;
-			// The row's item, index and revision are already committed above, so a
-			// factory that THROWS must not leave the previous vnode (or a new row's
-			// null) looking clean: cleared first, the row stays dirty until a build
-			// completes. Only a view that renders the same instance again after a
-			// throw (the hybrid/static takeover) ever sees the difference.
+			// A factory that THROWS must not leave the previous vnode looking
+			// current: cleared first, the row is built again on the next pass. Only
+			// a view that renders the same instance again after a throw (the
+			// hybrid/static takeover) ever sees the difference.
 			row.vnode = null;
 			row.vnode = factory(row);
 			// Controlled form values inside a CACHED row are re-asserted from this
@@ -222,7 +174,7 @@ export function listRows(view, owner, id, items, factory, meta) {
 	}
 
 	if ((typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) && !view.__proving) {
-		devperfListRows(view, cached, built, deep || isConservativeSite(block) ? 1 : 0);
+		devperfListRows(view, cached, built, 0);
 	}
 	return out;
 }
@@ -254,7 +206,8 @@ export function listRows(view, owner, id, items, factory, meta) {
  * @param {ListBlock} block
  * @param {ListRow} row
  * @param {(row: ListRow, out: any[]) => unknown} inputs
- * @param {number} handed how many of the values, from the first, are handed on
+ * @param {number} [handed] how many of the values, from the first, are handed on
+ *   (none when it is missing)
  * @returns {boolean}
  */
 export function changed(block, row, inputs, handed) {
@@ -396,15 +349,13 @@ function warnLoopOnce(message) {
  * @param {any} item
  * @param {number} i
  * @param {number} gen
- * @param {number} rev
  * @returns {ListRow}
  */
-function newRow(k, item, i, gen, rev) {
+function newRow(k, item, i, gen) {
 	return {
 		k,
 		item,
 		i,
-		rev: rev >= 0 ? rev : 0,
 		v: null,
 		r: null,
 		vnode: null,
@@ -593,7 +544,7 @@ function proveRow(view, id, row, factory) {
 	let found;
 	view.__proving = true;
 	try {
-		found = vnodeDiff(row.vnode, factory(newRow(row.k, row.item, row.i, row.gen, row.rev)), path);
+		found = vnodeDiff(row.vnode, factory(newRow(row.k, row.item, row.i, row.gen)), path);
 	} catch (error) {
 		// A throw must not leave this function: it would abort a render that
 		// succeeds with proof mode off.
@@ -680,8 +631,11 @@ function vnodeDiff(a, b, path) {
  * - Two arrays, or two plain objects, are equal when they have the same keys
  *   with equal values, and two arrays also the same length: slot arguments,
  *   an object literal passed as a prop, and a vnode's own attributes.
- * - Anything else that is an object (a record, a form, a Date, any class
- *   instance) equals only itself.
+ * - Two dates are equal when their times are. That is how `changed` compares
+ *   a date the row shows, so a row is reused across a new `Date` with the same
+ *   time.
+ * - Anything else that is an object (a record, a form, any class instance)
+ *   equals only itself.
  *
  * @param {any} a the cached value
  * @param {any} b the fresh value
@@ -693,6 +647,7 @@ function valueDiff(a, b, path, exact) {
 	if (a === b || (a !== a && b !== b)) return '';
 	if (exact) return miss(path, a, b);
 	if (typeof a === 'function' && typeof b === 'function' && !a.prototype && !b.prototype) return '';
+	if (a instanceof Date && b instanceof Date) return valueDiff(a.getTime(), b.getTime(), path);
 	const proto = a && typeof a === 'object' && Object.getPrototypeOf(a);
 	if (
 		(proto === Object.prototype || proto === Array.prototype) &&

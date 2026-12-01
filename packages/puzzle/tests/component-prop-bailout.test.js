@@ -165,7 +165,8 @@ function makeRecordRowClasses(count) {
 }
 
 function makeRecordList(rowClasses) {
-	const meta = { key: (todo) => ViewNode.keyOf(todo) };
+	// The row hands its item to the child and shows nothing itself.
+	const meta = { key: (todo) => ViewNode.keyOf(todo), p: 1 };
 	return Object.defineProperty(
 		class extends PuzzleView {
 			selectById = (id) => {
@@ -197,7 +198,8 @@ function makeRecordList(rowClasses) {
 								},
 								[]
 							),
-						meta
+						meta,
+						(s, v) => (v[0] = s.item)
 					)
 				);
 			}
