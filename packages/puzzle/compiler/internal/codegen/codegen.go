@@ -403,9 +403,10 @@ func compile(sec *parser.Sections, opts Options, inlined *[]string, res *Result)
 	for _, src := range c.svgOrder {
 		emitted = append(emitted, c.svgIdent[src])
 	}
-	// One `const __L<n>` per lowered {#for} site (D170) — module-scope
-	// declarations exactly like the import locals, so the same collision rule
-	// applies and only the names THIS file emits are reserved.
+	// One `const __L<n>` per lowered {#for} site (D170) and one `const __P<n>`
+	// per <Snippet> — module-scope declarations exactly like the import locals,
+	// so the same collision rule applies and only the names THIS file emits are
+	// reserved.
 	emitted = append(emitted, c.listMetaNames()...)
 	if err := checkReservedScriptBindings(sec.Scripts, scriptToks, emitted, opts.Filename, sec.ScriptsPos); err != nil {
 		return "", err

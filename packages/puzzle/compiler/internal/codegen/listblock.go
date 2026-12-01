@@ -122,11 +122,11 @@ func owned(loops []*loopSite, scope scopeMap, name string) bool {
 }
 
 // bareBinding binds an AUTHORED name that stays BARE in the emitted JS and
-// returns the identifier to emit for it. Inside a lowered {#for} body the row
-// scope objects are named `s`, `s1`, … , so an authored binding spelled the same
-// way (a range counter, a non-lowered loop's item or counter) would shadow the
-// object the surrounding row reads its locals off
-// — `{#for 1...2, s}` inside a row emits `.map((s) => … s.item.text …)`, a
+// returns the identifier to emit for it. Inside a lowered {#for} body or a
+// <Snippet> body the state objects are named `s`, `s1`, … , so an authored
+// binding spelled the same way (a range counter, a non-lowered loop's item or
+// counter) would shadow the object the body reads its locals off —
+// `{#for 1...2, s}` inside a row emits `.map((s) => … s.item.text …)`, a
 // TypeError on the first iteration. The colliding binding is mangled to a
 // `__`-prefixed identifier (authored names cannot start with `__`, and no
 // emitted name is spelled this way) and its reads are rewritten through the
@@ -437,8 +437,8 @@ func elementIsControl(el *parser.Element) bool {
 
 // emitListMetaConsts emits one `const __L<id> = {…};` per lowered site, in
 // source order, for the block after the injected import line. Returns "" when
-// the file has no lowered loop, so a loop-free module is byte-identical to
-// pre-D170 output.
+// the file has no lowered loop and no <Snippet>, so such a module is
+// byte-identical to pre-D170 output.
 //
 // The meta holds the site's fixed facts: the key function, `ctrl` when the
 // body holds a controlled form value, and `p`, how many of the row's inputs
@@ -469,8 +469,9 @@ func (c *compiler) emitListMetaConsts() string {
 }
 
 // listMetaNames returns the module-scope names this file emits for its list
-// sites, so a <script> that binds one of them is a positioned compile error
-// rather than an esbuild duplicate-declaration against an injected line.
+// sites and its snippets, so a <script> that binds one of them is a positioned
+// compile error rather than an esbuild duplicate-declaration against an
+// injected line.
 func (c *compiler) listMetaNames() []string {
 	out := make([]string, 0, len(c.listSites)+len(c.snippets))
 	for _, site := range c.listSites {
