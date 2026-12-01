@@ -580,10 +580,6 @@ type compiler struct {
 	// viewCacheSites is the per-file `this.__c[n]` counter for view-level static
 	// subtree caches. render() and renderSkeleton() share it, like `__h`.
 	viewCacheSites int
-	// rootOrder/rootIndex are the file-level `__roots` array: the parent data
-	// roots some loop body reads, in first-read order.
-	rootOrder []string
-	rootIndex map[string]int
 	// analyzing > 0 during a look-ahead pass (conditional arity, {#for} body
 	// root extraction). Those passes resolve expressions in a scope that is not
 	// the one they will be emitted in and throw the text away, so their facts

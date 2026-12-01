@@ -98,22 +98,18 @@ func cloneScope(scope scopeMap) scopeMap {
 
 // ---- render facts (D170) ----------------------------------------------------
 
-// exprFacts is what one lowered expression READ, classified from its tree. A
-// list block needs three things from a loop body — which parent data roots it
-// reads (the `roots` dirty mask), which members it reads off the row item
-// (`fields`/`deep`), and whether it reads a value that can change with no data
-// mutation (`volatile`). The list of what a row shows is built from the value
-// positions themselves (`inputs`).
+// exprFacts is what one lowered expression READ, classified from its tree:
+// the data roots, the template bindings, and whether it calls a library
+// function. They decide whether a handler is cached (D62), whether a loop key
+// can be hoisted out of render(), and whether slot fallback content reads view
+// data. The list of what a row shows is built from the value positions
+// themselves (`inputs`).
 type exprFacts struct {
 	// roots are the data roots read (`__d.<name>`), in first-read order,
 	// distinct.
 	roots []string
-	// locals records how each template binding was read.
-	locals map[string]*localRead
-	// volatileRead is set by a call to a clock-reading library function
-	// (clockFunctions): its value can differ between two renders with no data
-	// mutation, so a cached row would freeze it (D170 volatile).
-	volatileRead bool
+	// locals are the template bindings read.
+	locals map[string]bool
 	// libRead is set by a library function call, which reads the render's
 	// function registry (`__f`). A handler whose arguments call one is not
 	// data-independent (D62), and a loop key that calls one cannot be hoisted
@@ -122,35 +118,6 @@ type exprFacts struct {
 	// inputs are the value positions lowered into these facts, for the list of
 	// what the row shows (rowinputs.go).
 	inputs []rowInput
-}
-
-// localRead is how one template binding was used inside an expression.
-type localRead struct {
-	// fields are the depth-one member names read off the binding
-	// (`todo.text` → "text"), in first-read order, distinct.
-	fields []string
-	// deep marks a read the row revision cannot cover: a deeper path
-	// (`todo.author.name`), a computed member (`todo[k]`), or a method call on
-	// the binding or a path off it (`todo.text.trim()`).
-	deep bool
-	// bareInCall marks the binding passed WHOLE as a call argument —
-	// `fmt(todo)`, whose result is displayed, so the row depends on more than
-	// the item's own identity.
-	bareInCall bool
-	// whole marks a whole-value read that IS the entire expression — `{ todo }`,
-	// `todo={ todo }`. Such a read depends on the item's identity alone, which
-	// the row revision covers exactly.
-	whole bool
-	// opaque marks a whole-value read that is NOT the entire expression: an
-	// operand, a template-literal part, an array element or object value, a
-	// call argument. The compiler cannot
-	// see which members the value reaches, so the site is conservative (`deep`)
-	// exactly as a relation read is.
-	opaque bool
-	// renderRead marks a read evaluated during RENDER. Handler arguments are
-	// read at fire time off the live row scope, so their local reads never
-	// reach the caller (see lowerer.handlerArgs).
-	renderRead bool
 }
 
 func (f *exprFacts) addRoot(name string) {
@@ -162,25 +129,11 @@ func (f *exprFacts) addRoot(name string) {
 	f.roots = append(f.roots, name)
 }
 
-func (f *exprFacts) local(name string) *localRead {
+func (f *exprFacts) local(name string) {
 	if f.locals == nil {
-		f.locals = map[string]*localRead{}
+		f.locals = map[string]bool{}
 	}
-	r := f.locals[name]
-	if r == nil {
-		r = &localRead{}
-		f.locals[name] = r
-	}
-	return r
-}
-
-func (r *localRead) addField(name string) {
-	for _, f := range r.fields {
-		if f == name {
-			return
-		}
-	}
-	r.fields = append(r.fields, name)
+	f.locals[name] = true
 }
 
 // ---- the function library ---------------------------------------------------
@@ -214,9 +167,9 @@ func IsLibraryFunction(name string) bool { return libraryFunctions[name] }
 
 // clockFunctions are the library functions whose output depends on the
 // current time rather than on their arguments alone, so a cached row using one
-// would display a frozen value ("1 second ago", forever); a site calling one
-// is `volatile` (D170). The runtime manifest (builtins.json) lists names
-// only, so the one clock-reading built-in is named here. App-registered
+// would display a frozen value ("1 second ago", forever); a row calling one
+// is not described (rowinputs.go). The runtime manifest (builtins.json) lists
+// names only, so the one clock-reading built-in is named here. App-registered
 // functions are pure by contract.
 var clockFunctions = map[string]bool{"timeago": true}
 
@@ -806,29 +759,20 @@ func escapeTemplateText(s string) string {
 
 // ---- facts ------------------------------------------------------------------
 
-// readCtx is where a bare binding is read.
-type readCtx int
-
-const (
-	readWhole   readCtx = iota // the entire expression
-	readOperand                // part of a larger expression
-	readArg                    // a call argument
-)
-
-// note records into l.facts what n reads (D170): data roots, template-binding
-// reads by shape, and volatile or library calls. It walks the tree in source
-// order, so roots are recorded in the order they are read.
-func (l *lowerer) note(n expr.Node, ctx readCtx) {
+// note records into l.facts what n reads (D170): data roots, template
+// bindings, and library calls. It walks the tree in source order, so roots are
+// recorded in the order they are read.
+func (l *lowerer) note(n expr.Node) {
 	if l.facts == nil {
 		return
 	}
 	switch n := n.(type) {
 	case *expr.Identifier:
-		l.noteName(n.Name, ctx)
+		l.noteName(n.Name)
 	case *expr.Member:
-		l.noteMember(n, false)
+		l.noteMember(n)
 	case *expr.Chain:
-		l.note(n.Expr, ctx)
+		l.note(n.Expr)
 	case *expr.Call:
 		l.noteCall(n)
 	case *expr.Arrow:
@@ -836,89 +780,50 @@ func (l *lowerer) note(n expr.Node, ctx readCtx) {
 		for _, p := range n.Params {
 			l.params = append(l.params, paramBinding{name: p.Name, js: p.Name})
 		}
-		l.note(n.Body, readOperand)
+		l.note(n.Body)
 		l.params = l.params[:mark]
 	case *expr.TemplateLiteral:
 		for _, e := range n.Exprs {
-			l.note(e, readOperand)
+			l.note(e)
 		}
 	case *expr.Unary:
-		l.note(n.Operand, readOperand)
+		l.note(n.Operand)
 	case *expr.Binary:
-		l.note(n.Left, readOperand)
-		l.note(n.Right, readOperand)
+		l.note(n.Left)
+		l.note(n.Right)
 	case *expr.Logical:
-		l.note(n.Left, readOperand)
-		l.note(n.Right, readOperand)
+		l.note(n.Left)
+		l.note(n.Right)
 	case *expr.Conditional:
-		l.note(n.Test, readOperand)
-		l.note(n.Consequent, readOperand)
-		l.note(n.Alternate, readOperand)
+		l.note(n.Test)
+		l.note(n.Consequent)
+		l.note(n.Alternate)
 	case *expr.Array:
 		for _, e := range n.Elements {
-			l.note(e, readOperand)
+			l.note(e)
 		}
 	case *expr.Object:
 		for _, e := range n.Entries {
-			l.note(e.Value, readOperand)
+			l.note(e.Value)
 		}
 	}
 }
 
 // noteName records a bare name read.
-func (l *lowerer) noteName(name string, ctx readCtx) {
+func (l *lowerer) noteName(name string) {
 	switch kind, _ := l.resolve(name); kind {
 	case refData:
 		l.facts.addRoot(name)
 	case refBinding:
-		read := l.facts.local(name)
-		read.renderRead = true
-		if ctx == readArg {
-			read.bareInCall = true
-		}
-		if ctx == readWhole {
-			read.whole = true
-		} else {
-			read.opaque = true
-		}
+		l.facts.local(name)
 	}
 }
 
-// noteMember records a member read. step reports that m is itself the object
-// of a further step or a method's callee, which makes a read off a binding
-// deep: only `todo.text` (or `todo?.text`) as the last step is a field.
-func (l *lowerer) noteMember(m *expr.Member, step bool) {
-	if id, ok := m.Object.(*expr.Identifier); ok {
-		if kind, _ := l.resolve(id.Name); kind == refBinding {
-			read := l.facts.local(id.Name)
-			read.renderRead = true
-			if m.Computed || step {
-				read.deep = true
-			} else {
-				read.addField(m.Property)
-			}
-		} else {
-			l.noteName(id.Name, readOperand)
-		}
-	} else {
-		l.noteStep(m.Object)
-	}
+// noteMember records a member read.
+func (l *lowerer) noteMember(m *expr.Member) {
+	l.note(m.Object)
 	if m.Computed {
-		l.note(m.Index, readOperand)
-	}
-}
-
-// noteStep records the object of a member step.
-func (l *lowerer) noteStep(n expr.Node) {
-	switch n := n.(type) {
-	case *expr.Member:
-		l.noteMember(n, true)
-	case *expr.Chain:
-		l.noteStep(n.Expr)
-	case *expr.Call:
-		l.noteCall(n)
-	default:
-		l.note(n, readOperand)
+		l.note(m.Index)
 	}
 }
 
@@ -926,14 +831,11 @@ func (l *lowerer) noteCall(c *expr.Call) {
 	switch callee := c.Callee.(type) {
 	case *expr.Identifier:
 		l.facts.libRead = true
-		if clockFunctions[callee.Name] {
-			l.facts.volatileRead = true
-		}
 	case *expr.Member:
-		l.noteMember(callee, true)
+		l.noteMember(callee)
 	}
 	for _, a := range c.Args {
-		l.note(a, readArg)
+		l.note(a)
 	}
 }
 
@@ -941,12 +843,12 @@ func (l *lowerer) noteCall(c *expr.Call) {
 
 // value lowers a value position, recording what it reads into l.facts.
 func (l *lowerer) value(n expr.Node) {
-	l.note(n, readWhole)
+	l.note(n)
 	l.top(n)
 }
 
-// value lowers a value position with the emitter's fact sink, distributes
-// what it read to the enclosing list sites, and returns the JS.
+// value lowers a value position with the emitter's fact sink, gives what it
+// read to the innermost row, and returns the JS.
 func (c *compiler) value(n expr.Node, scope scopeMap) string {
 	f := c.factSink()
 	out := c.valueInto(n, scope, f)
@@ -1085,7 +987,7 @@ func (l *lowerer) handler(n expr.Node, src string, bareAsReference bool) (eventV
 			l.handlerArgs(f.args)
 		}
 	}
-	l.note(cond.Test, readWhole)
+	l.note(cond.Test)
 	// The condition is evaluated during render and may toggle function ↔
 	// null, so the conditional value is never cached — by the instance cache
 	// or by a row scope. It is a value position, guarded like any other.
@@ -1116,7 +1018,7 @@ func (l *lowerer) handlerArgs(args []expr.Node) *exprFacts {
 	l.facts = scratch
 	l.event = "event" // any non-empty value: the DOM event is in scope
 	for _, a := range args {
-		l.note(a, readArg)
+		l.note(a)
 	}
 	l.facts, l.event = saved, savedEvent
 	if saved != nil {
