@@ -75,6 +75,11 @@ type loopSite struct {
 
 	handlerSites int // `s.h<n>` counter, per site
 	cacheSites   int // `s.c[<n>]` counter, per site
+
+	// What the row shows (rowinputs.go): the values it hands on and the values
+	// it shows, in first-listed order, or why it is not described.
+	handed, shown []string
+	declined      string
 }
 
 // scopeName is the factory parameter at a given lowering depth: `s` at depth 0
@@ -142,6 +147,8 @@ func (c *compiler) factSink() *exprFacts {
 // whose own item did not change comes back cached while the outer row's item or
 // counter changed underneath it. A middle site that cached its rows would never
 // re-invoke the inner block, which is why the mark propagates the whole way up.
+//
+// The innermost row also lists what the expression shows (rowinputs.go).
 func (c *compiler) absorb(f *exprFacts, scope scopeMap) {
 	if f == nil || len(c.loops) == 0 {
 		return
@@ -178,6 +185,12 @@ func (c *compiler) absorb(f *exprFacts, scope scopeMap) {
 				c.loops[i].volatile = true
 			}
 		}
+	}
+	if c.fallbackDepth > 0 && len(f.roots) > 0 {
+		c.decline(declineFallback)
+	}
+	for _, in := range f.inputs {
+		c.list(in, scope)
 	}
 }
 
@@ -284,6 +297,7 @@ func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn st
 		fields:  map[string]bool{},
 	}
 	c.listSites = append(c.listSites, site)
+	c.decline(declineNestedList)
 
 	// The collection is resolved in the ENCLOSING scope, before the row locals
 	// exist — and its roots belong to the enclosing sites, not to this one.
@@ -294,9 +308,14 @@ func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn st
 		bodyScope = scopeAddAs(bodyScope, f.Counter, name+".i")
 	}
 
+	// A row's guards and fallback bodies are its own: the list inside a guarded
+	// branch runs only when the branch does.
+	guard, fallbackDepth := c.guard, c.fallbackDepth
+	c.guard, c.fallbackDepth = "", 0
 	c.loops = append(c.loops, site)
 	body, err := c.forBody(f, bodyScope, name+".k", ind+2, site)
 	c.loops = c.loops[:len(c.loops)-1]
+	c.guard, c.fallbackDepth = guard, fallbackDepth
 	if err != nil {
 		return "", err
 	}
