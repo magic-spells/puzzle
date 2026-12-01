@@ -226,6 +226,13 @@ component, and a row is drawn again only when one of them changed (D170).
 Selecting a row in a list of 1,000 plain objects draws two rows, and an
 unrelated `setState()` draws none, where every row used to be drawn.
 
+A list drawn through a snippet gets the same benefit. A slot marker that hands
+over arguments keeps what its `<Snippet>` drew last, and the snippet is drawn
+again only when a value it shows or hands on changed (D166). In a list of
+1,000 rows drawn through a snippet, selecting a row draws two rows, updating
+one draws one, and an unrelated `setState()` draws none, where all 1,000 used
+to be drawn.
+
 Templates compiled by 0.11 need the 0.11 runtime: the compiled list call
 changed shape. Build with the CLI and the `@magic-spells/puzzle` package of
 the same version.
@@ -253,10 +260,25 @@ the same version.
   its row is drawn again. A child given the same plain object still
   does not see a field changed in place on it: pass a new object, or pass the
   field itself as a prop.
-- **Functions called in a row are taken as pure.** A reused row does not call
-  them again, so an app function that reads the clock, a module variable or the
+- **A snippet is drawn again only when a value it shows or hands on
+  changed.** A marker with arguments (`<Children user={ user }/>`) keeps the
+  nodes its snippet drew, so a row component under it renders only when its
+  row changed. A snippet is still drawn on every stamp when its marker has no
+  arguments, when its body has one of the reasons in "Some rows are still
+  drawn on every render" below, when its body holds a `{#for}`, or when it is
+  declared in a `{#for}` row whose key is null. A child in a snippet body
+  given the same plain object does not see a field changed in place on it, as
+  in a row.
+- **Components in a snippet body survive a change before the marker.** When
+  an unkeyed list before a marker changes length, the components in the
+  snippet body are no longer destroyed and created again, text typed into an
+  uncontrolled input in the body is kept, and portal content is no longer
+  reordered.
+- **Functions called in a row or a snippet are taken as pure.** A reused row,
+  or a snippet that is not drawn again, does not call them again, so an app function that reads the clock, a module variable or the
   store shows a stale value. Compute such a value in `data()` and pass it in.
-  `timeago` is known to read the clock: a row that calls it is drawn every time.
+  `timeago` is known to read the clock: a row or a snippet that calls it is
+  drawn every time.
 - **Some rows are still drawn on every render.** A row that holds another
   `{#for}` (its inner rows are reused), declares a `<Snippet>`, holds a handler
   that reads view data, calls a function, uses a range `{#for}` variable or
@@ -285,6 +307,11 @@ the same version.
   inside it now hold their own copies of their tree (D205). A layout that swaps
   the element around `<Outlet/>` while the old one leaves still loses the routed
   page (D30).
+- **A child whose `data()` failed on an update was not mounted again.** With
+  no `errorView`, a child that failed inside a list row or a snippet that was
+  not drawn again stayed gone, because the next render of its parent skipped
+  the reused nodes above it. A view that fails now marks the views above it to
+  walk their tree on their next render, so that render mounts the child again.
 
 ## 0.10.1 — 2026-11-30
 
