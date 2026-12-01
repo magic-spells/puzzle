@@ -922,9 +922,9 @@ export class Store {
 	 * save whose 204 body changes nothing observable — still guarantees the
 	 * pending storage write lands.
 	 *
-	 * D63: frame-aligned batching (one flush per frame however many records
-	 * changed), with a timer in hidden tabs — see scheduler.js. A frame that fires
-	 * after an explicit flush() finds nothing pending.
+	 * D63: one flush however many records changed, as soon as the code that
+	 * wrote is done or on the next frame (a timer in hidden tabs) — see
+	 * scheduler.js. A job that runs after an explicit flush() finds nothing pending.
 	 */
 	_scheduleFlush() {
 		if (this._flushScheduled) return;

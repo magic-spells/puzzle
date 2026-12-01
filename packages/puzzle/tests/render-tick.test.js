@@ -43,6 +43,13 @@ async function frame() {
 	await Promise.resolve();
 }
 
+// Render once at the end of this task (D63). Until the next quiet frame, every
+// render and store flush scheduled after it waits for the frame.
+async function rendered(view) {
+	view.setState('warm', true);
+	await view.renderTick();
+}
+
 beforeEach(() => {
 	apps = [];
 	frames = [];
@@ -66,8 +73,19 @@ describe('renderTick() (D188)', () => {
 		expect(await new PuzzleView().renderTick()).toBeUndefined();
 	});
 
-	it('waits for a scheduled local render, with concurrent callers', async () => {
-		const { app, view, el } = await mount(Local);
+	it('resolves at the end of the task for a render scheduled after a quiet frame', async () => {
+		const { view, el } = await mount(Local);
+		view.setState('n', 1);
+		const a = view.renderTick();
+		const b = view.renderTick();
+		expect(el.textContent).toBe('0'); // batched, not synchronous
+		await Promise.all([a, b]); // no frame fired
+		expect(el.textContent).toBe('1');
+	});
+
+	it('waits for the frame for a render scheduled after that one, with concurrent callers', async () => {
+		const { view, el } = await mount(Local);
+		await rendered(view);
 		view.setState('n', 1);
 		const a = view.renderTick();
 		const b = view.renderTick();
@@ -78,6 +96,7 @@ describe('renderTick() (D188)', () => {
 		await frame();
 		await Promise.all([a, b]);
 		expect(el.textContent).toBe('1');
+		await frame(); // the frame that finds nothing waiting
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
@@ -185,9 +204,14 @@ describe('renderTick() (D188)', () => {
 		vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
 		const raf = vi.fn();
 		vi.stubGlobal('requestAnimationFrame', raf);
+		await rendered(view); // the work below waits for its timers
 		app.store.createRecord('note', { id: 'a', text: 'first' });
 		view.setState('n', 4);
 		const pending = view.renderTick();
+		const state = watch(pending);
+		await Promise.resolve();
+		expect(state.done).toBe(false);
+		expect(el.textContent).toBe('0');
 		await vi.runAllTimersAsync();
 		await pending;
 		expect(raf).not.toHaveBeenCalled();
@@ -197,6 +221,7 @@ describe('renderTick() (D188)', () => {
 
 	it('finishes when a tab hides after scheduling and ignores a late frame', async () => {
 		const { app, view, el } = await mount(Local);
+		await rendered(view);
 		const render = vi.spyOn(view, 'render');
 		view.setState('n', 5);
 		const pending = view.renderTick();
@@ -210,7 +235,7 @@ describe('renderTick() (D188)', () => {
 		expect(render).toHaveBeenCalledTimes(1);
 	});
 
-	it('ends at the frame for jobs a manual flush or destruction already satisfied', async () => {
+	it('ends at the end of the task for jobs a manual flush or destruction already satisfied', async () => {
 		const { app, view } = await mount(Local);
 		const render = vi.spyOn(view, 'render');
 		view.setState('n', 1);
@@ -218,23 +243,45 @@ describe('renderTick() (D188)', () => {
 		const pending = view.renderTick();
 		app.store.flush();
 		view.destroy();
+		await pending; // no frame fired
+		expect(render).not.toHaveBeenCalled();
+	});
+
+	it('ends at the frame for jobs a manual flush or destruction already satisfied', async () => {
+		const { app, view } = await mount(Local);
+		await rendered(view);
+		const render = vi.spyOn(view, 'render');
+		view.setState('n', 1);
+		app.store.createRecord('note', { id: 'a', text: 'first' });
+		const pending = view.renderTick();
+		const state = watch(pending);
+		app.store.flush();
+		view.destroy();
+		await Promise.resolve();
+		expect(state.done).toBe(false);
 		await frame();
 		await pending;
-		expect(vi.getTimerCount()).toBe(0);
 		expect(render).not.toHaveBeenCalled();
+		await frame(); // the frame that finds nothing waiting
+		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	it('ends at the frame for a view job an immediate render satisfied', async () => {
 		const { view, el } = await mount(Local);
+		await rendered(view);
 		const render = vi.spyOn(view, 'render');
 		view.setState('n', 1);
 		const pending = view.renderTick();
+		const state = watch(pending);
 		view.flushUpdates();
 		expect(el.textContent).toBe('1');
+		await Promise.resolve();
+		expect(state.done).toBe(false);
 		await frame();
 		await pending;
-		expect(vi.getTimerCount()).toBe(0);
 		expect(render).toHaveBeenCalledTimes(1);
+		await frame(); // the frame that finds nothing waiting
+		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	it('releases a throwing render job and accepts subsequent work', async () => {

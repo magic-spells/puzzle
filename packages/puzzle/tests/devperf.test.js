@@ -341,11 +341,15 @@ describe('dev performance store instrumentation', () => {
 		expect(flushes[1].notified).toBe(1); // the outer flush's delivery counted here
 
 		await settled();
+		// The flush the first create scheduled may have run by now (D63: at the end
+		// of its task when no frame work came before it, at the frame otherwise). It
+		// finds nothing to deliver and reports like any other flush.
+		const reported = flushes.length;
 		store.createRecord('item', {});
 		store.flush();
 
-		expect(flushes).toHaveLength(3);
-		expect(flushes[2].chainId).not.toBe(flushes[1].chainId);
+		expect(flushes).toHaveLength(reported + 1);
+		expect(flushes.at(-1).chainId).not.toBe(flushes[1].chainId);
 	});
 });
 

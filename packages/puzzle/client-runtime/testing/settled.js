@@ -208,7 +208,7 @@ export function registerRouter(router) {
  * Drain framework-owned work to a fixed point (v1.58, D94).
  *
  * Each pass forces registered stores through Store.flush(), applies any
- * rAF-scheduled setState render through PuzzleView.flushUpdates(), awaits the
+ * scheduled setState render through PuzzleView.flushUpdates(), awaits the
  * CURRENT last-wins data/navigation promises known at that point, then repeats.
  * Two unchanged microtask-stable passes cover work created by a promise
  * continuation without relying on requestAnimationFrame or D63's 220ms fallback

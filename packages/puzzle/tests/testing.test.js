@@ -404,6 +404,9 @@ describe('@magic-spells/puzzle/testing — settled convergence guard', () => {
 
 		const view = await mountView(FeedbackLoop);
 		handles.push(view);
+		// Two frames with nothing scheduled, so the counts below do not depend on
+		// what the test before this one left waiting (D63).
+		for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
 		view.instance.looping = true;
 		view.store.createRecord('item', {});
 
@@ -416,13 +419,17 @@ describe('@magic-spells/puzzle/testing — settled convergence guard', () => {
 			view.instance.looping = false;
 		}
 
+		// Each pass forces two flushes, six in all. The runtime's own flush for the
+		// first write, and for the write that one's data() made, run at the end of
+		// the task inside the first pass: eight data() refreshes. Every flush the
+		// loop schedules after those waits for the frame, which settled() never runs.
 		expect(error).toBeInstanceOf(Error);
 		expect(error.message).toBe(
 			'[puzzle/testing] settled() did not converge after 3 passes — ' +
 				'framework work was still being scheduled ' +
-				'(workVersion advanced 6 times across 3 passes). ' +
-				'Most active: store notifications for item (6), ' +
-				'view FeedbackLoop data refresh (6). ' +
+				'(workVersion advanced 8 times across 3 passes). ' +
+				'Most active: view FeedbackLoop data refresh (8), ' +
+				'store notifications for item (6). ' +
 				'Likely cause: a data() → store-write → data() cycle, ' +
 				'or a timer mutating the store. ' +
 				'Raise the bound with settled({ maxPasses }) if convergence is legitimately slow.'
