@@ -250,9 +250,9 @@ func TestBuildDevDefineDCE(t *testing.T) {
 	if strings.Contains(string(prodJS), thisHandlerSentinel) {
 		t.Errorf("production bundle must DCE the non-arrow handler warning — found %q present", thisHandlerSentinel)
 	}
-	// Proof mode for reused list rows (listBlock.js) sits behind the same inline
-	// probe. proveRow is the only reader of the switch and the only way into the
-	// second build and the compare, so they leave the bundle with it.
+	// Proof mode for reused list rows sits behind the same inline probe at each
+	// of its three sites, and all three name the flag: proveRow and the list
+	// counters in listBlock.js, and __bind in PuzzleView.js.
 	if strings.Contains(string(prodJS), rowProofSentinel) {
 		t.Errorf("production bundle must DCE proof mode for reused list rows — found %s present", rowProofSentinel)
 	}
@@ -271,9 +271,10 @@ const devperfSentinel = "__PUZZLE_PERF__"
 // for an `events` handler that is not an arrow and uses `this` (D03).
 const thisHandlerSentinel = "is not an arrow function"
 
-// rowProofSentinel is the runtime switch of listBlock.js's proof mode — a
-// property read on globalThis, so minifying cannot rename it away.
-const rowProofSentinel = "__PUZZLE_PROVE_ROWS__"
+// rowProofSentinel is the flag listBlock.js's proof mode sets on the view
+// while it builds a row a second time — a property name, so minifying cannot
+// rename it away.
+const rowProofSentinel = "__proving"
 
 // profileRequestSentinel is a minification-proof literal unique to the profiler
 // half of the DevTools bridge (devtools.js, D121) — a request type, so minifying
