@@ -28,7 +28,9 @@ class Todo extends PuzzleModel {
 }
 
 const store = () => new Store({ todo: Todo });
-const todo = (from = store()) => from.createRecord('todo', { id: 'a', text: 'A' });
+const todo = (from = store(), id = 'a') => from.createRecord('todo', { id, text: 'A' });
+/** Two records of one store. */
+const pair = (from = store()) => [todo(from), todo(from, 'b')];
 /** The record, after a change that moves its revision. */
 const moved = (record) => (record.update({ text: record.text + '!' }), record);
 
@@ -47,6 +49,19 @@ function twins() {
 	const [a, b] = [todo(), todo()];
 	expect(b[RENDER_REV]).toBe(a[RENDER_REV]);
 	return [a, b];
+}
+
+/** An object, and a function that hands it over with its next revision read set to throw. */
+function fragile() {
+	let broken = false;
+	const o = {
+		get [RENDER_REV]() {
+			if (!broken) return undefined;
+			broken = false;
+			throw new Error('the revision could not be read');
+		},
+	};
+	return [o, () => ((broken = true), o)];
 }
 
 /** The block of one list site and its row states, one row for each item. */
@@ -110,6 +125,10 @@ const CASES = [
 	['a handed-on record: another record with the same revision', 1, ([a, b] = twins()) => [yes([a]), yes([b])]],
 	['a handed-on plain object, then a record in its place', 1, (r = todo()) => [yes([{}]), yes([r]), no([r])]],
 	['a handed-on record after another value changed: its revision is stored too', 2, (r = todo(), o = {}) => [yes([{}, r]), yes(() => [o, moved(r)]), no([o, r])]],
+	['two handed-on records: each keeps its own revision', 2, ([a, b] = pair()) => [yes([a, b]), no([a, b]), yes(() => [a, moved(b)]), no([a, b])]],
+	// One read of the revision throws. `propsEqual` is asked after it, sees the
+	// same object, and calls it equal: the row is built, the child is left alone.
+	['a revision that cannot be read: changed, and so is the pass after', 1, ([o, failing] = fragile()) => [yes([o]), no([o]), yes(() => [failing()], true), yes([o], true), no([o])]],
 	// The two values `propsEqual` judges differently, because it compares with
 	// `!==`: `NaN` never equals itself there, and `0` equals `-0`.
 	['a handed-on NaN', 1, () => [yes([NaN]), no([NaN], false)]],
@@ -120,22 +139,13 @@ const CASES = [
 	['one handed on, one shown: the same object in both places', 1, (o = {}) => [yes([o, o]), yes([o, o])]],
 ];
 
-// The revisions a child given these props stores as its refresh begins
-// (PuzzleView's #snapshotPropRevs).
-function propRevs(props) {
-	const revs = {};
-	for (const k in props) {
-		if (typeof props[k]?.[RENDER_REV] === 'number') revs[k] = props[k][RENDER_REV];
-	}
-	return revs;
-}
-
 describe('changed(): must this row be built again?', () => {
 	it.each(CASES)('%s', (_name, handed, passes) => {
 		const { block, rows: [row] } = site();
-		// The props a child holds from the pass before, when every value is one.
+		// A child that is handed the row's values as its props, when every value
+		// is handed on, and the props it holds from the pass before.
+		const child = new PuzzleView({});
 		let before;
-		let seen;
 		for (const [n, pass] of passes().entries()) {
 			let read;
 			const answer = changed(block, row, (_s, v) => {
@@ -146,10 +156,11 @@ describe('changed(): must this row be built again?', () => {
 			if (!handed || !read || read.length > handed) continue;
 			const props = { ...read };
 			if (before) {
-				expect(propsEqual(before, props, { __propRevs: seen }), `propsEqual, pass ${n + 1}`).toBe(pass.equal);
+				expect(propsEqual(before, props, child), `propsEqual, pass ${n + 1}`).toBe(pass.equal);
 			}
 			before = props;
-			seen = propRevs(props);
+			// The child stores the revisions of its record props as a refresh begins.
+			child.refresh({ props });
 		}
 	});
 
@@ -159,6 +170,17 @@ describe('changed(): must this row be built again?', () => {
 		expect(row.v).toBeNull();
 		expect(row.r).toBeNull();
 		expect(block.t).toBeNull();
+	});
+
+	it('keeps the revisions of each row apart', () => {
+		const { block, rows: [first, second] } = site(2);
+		// Each row hands on its own record. A row's key is its place in the list.
+		const records = pair();
+		const inputs = (s, v) => (v[0] = records[s.k]);
+		const pass = () => [changed(block, first, inputs, 1), changed(block, second, inputs, 1)];
+
+		expect(pass()).toEqual([true, true]);
+		expect(pass()).toEqual([false, false]);
 	});
 
 	it("allocates no array in a steady pass: a row's old array is the next row's scratch", () => {
