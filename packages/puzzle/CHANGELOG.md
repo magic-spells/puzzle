@@ -293,8 +293,11 @@ the same version.
   dev counters no longer count conservative list sites.
 - **Creating records is faster.** A record keeps its hidden state (its store,
   type name, synced and removed flags, and render revision) in private fields,
-  where it used to define five hidden properties one by one (D206). Creating
-  10,000 records takes about 40% less time. `record._store`, `_type`,
+  where it used to define five hidden properties one by one (D206). A changed
+  record is queued for its subscribers as itself, and its key is spelled only
+  when a view or an observer is subscribed to a record of that type (D207).
+  Creating 10,000 records takes about 55% less time, and removing them about
+  65% less. `record._store`, `_type`,
   `_synced` and `_deleted` read as before. Two things differ at the edges: a
   `Proxy` around a record, or an object that has a record's prototype but was
   not built by its class (`Object.create(record)`, a deep clone that keeps the
