@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import SnippetChainHost from './fixtures/snippets/SnippetChainHost.compiled.js';
 import SnippetsHost from './fixtures/snippets/SnippetsHost.compiled.js';
 import ShapesHost from './fixtures/snippets/ShapesHost.compiled.js';
+import PaneHost from './fixtures/snippets/PaneHost.compiled.js';
 import Relay, { picks } from './fixtures/snippets/Relay.compiled.js';
 import { mountView, settled } from '../client-runtime/testing/index.js';
 
@@ -139,6 +140,40 @@ describe('snippets — real compiler output (D166)', () => {
 		]);
 		expect(el.querySelector('#snippet')).toBeNull();
 		expect(warn).not.toHaveBeenCalled();
+	});
+});
+
+// PaneHost's snippet holds a child keyed by the marker's argument, so a new
+// argument builds the stamp again and replaces the child. The child calls its
+// `closed` callback when it is torn down, and again when the host's `go()`
+// lets it. Beside the child is a cell that never changes, with a handler.
+describe('snippets — each build of a stamp reads its own arguments', () => {
+	async function replaced() {
+		mounted = await mountView(PaneHost);
+		mounted.instance.setState({ id: 'B' });
+		await settled();
+		expect(mounted.find('.closer').textContent).toBe('B');
+		return mounted.instance;
+	}
+
+	it('the earlier build, while its child is torn down', async () => {
+		const host = await replaced();
+		expect(host.log).toEqual(['A']);
+	});
+
+	it('the earlier build, when its child calls back after it is gone', async () => {
+		const host = await replaced();
+		host.log.length = 0;
+		host.go();
+		await settled();
+		expect(host.log).toEqual(['A', 'B']);
+	});
+
+	it('the next build, in a cell that never changes', async () => {
+		const host = await replaced();
+		host.log.length = 0;
+		mounted.find('i').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(host.log).toEqual(['B']);
 	});
 });
 

@@ -199,7 +199,7 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
  * The arrays are recycled. A row's old array becomes the next row's scratch
  * (`block.t`), so a pass over rows that already exist allocates nothing.
  *
- * A snippet's state at a marker is a row too, and its own block (`stamp`).
+ * A slot marker's slot is a row too, and its own block (`stamp`).
  *
  * @param {{ t?: any[] | null }} block
  * @param {{ v: any[] | null, r: number[] | null }} row
@@ -245,14 +245,12 @@ export function changed(block, row, inputs, handed) {
 }
 
 /**
- * One snippet's state at one marker: the scope object its compiled body
+ * One build of a snippet at one marker: the scope object its compiled body
  * receives. `a` is the marker's arguments and `c` the body's static subtrees,
- * and the body adds its handlers as `h0…`, as a row's does. `v`, `r` and `t`
- * belong to `changed`, and `n` is the nodes of the last stamp. `params` and `o`
- * say whose state it is.
+ * and the body adds its handlers as `h0…`, as a row's does. `n` is the nodes
+ * the build made. `params` and `o` say whose build it is.
  *
- * @typedef {{ a: object, c: any[], v: any[] | null, r: number[] | null, t: any[] | null,
- *   n: ViewNode[] | null, params: unknown, o: unknown }} StampState
+ * @typedef {{ a: object, c: any[], n?: ViewNode[], params: unknown, o: unknown }} StampState
  */
 
 /**
@@ -262,17 +260,23 @@ export function changed(block, row, inputs, handed) {
  *
  * A snippet is compiled as a one-row list, with its values listed by `in`. A
  * marker that names a slot (`st`, on the receiving component's row or view)
- * keeps the snippet's state there from one render to the next, as a list
- * block keeps a row's. The body is rendered when a value it shows has changed
- * since its last stamp (`changed`). Otherwise the last stamp's nodes are
- * returned: the same objects, so the patcher leaves them and the components
- * under them alone.
+ * keeps the snippet's last build there (`s`), beside the values that build
+ * showed. The slot is the row `changed` compares, with the current arguments
+ * at `a`, and its own block. The body is rendered again when a value it shows
+ * has changed. Otherwise the last build's nodes are returned: the same
+ * objects, so the patcher leaves them and the components under them alone.
  *
- * A state belongs to one declaration in one place. `params` is one array per
- * `<Snippet>`, so two snippets that take turns at a marker share nothing. `o`
- * is the state of the row that declares the snippet: a handler the body
- * cached reads that row through the state it was made with, so a row with a
- * new state (one with no key) starts the snippet's state again.
+ * One state is one build. A build that is kept is still what the page shows,
+ * so the handlers it cached read the arguments of the current stamp. A build
+ * that is replaced keeps the arguments it had, and the next build has a state
+ * of its own: a child that is being torn down, or that calls back later, acts
+ * on what it showed.
+ *
+ * A build is kept only for the declaration and the owner that made it.
+ * `params` is one array per `<Snippet>`, so two snippets that take turns at a
+ * marker share nothing. `o` is what the body's cached handlers are bound to:
+ * the view that declares the snippet, or the state of the row it is declared
+ * in, which is new on every pass for a row with no key.
  *
  * `in` and `fn` are always the current vnode's: they close over the data of
  * the caller's last render.
@@ -288,23 +292,22 @@ export function stamp(snippet, marker) {
 	const a = marker.args || {};
 	const slot = marker.st;
 	if (!slot || !snippet.in) return snippet.fn({ a, c: [] });
-	/** @type {StampState} */
+	/** @type {StampState | null} */
 	let s = slot.s;
-	if (!s || s.params !== snippet.params || s.o !== snippet.o) {
-		s = slot.s = { a, c: [], v: null, r: null, t: null, n: null, params: snippet.params, o: snippet.o };
-	}
-	// A cached handler reads the arguments when it fires, so they are current
-	// after every stamp, also one that is kept.
-	s.a = a;
-	if (changed(s, s, snippet.in, snippet.p) || s.n === null) {
-		// Cleared first, so a body that throws is rendered again by the next stamp.
-		s.n = null;
+	// Another declaration's build, or another owner's, is not compared with.
+	if (!s || s.params !== snippet.params || s.o !== snippet.o) s = slot.v = slot.r = slot.t = null;
+	slot.a = a;
+	if (changed(slot, slot, snippet.in, snippet.p) || !s?.n) {
+		// In the slot before the body runs, so a body that throws is rendered
+		// again by the next stamp.
+		s = slot.s = { a, c: [], params: snippet.params, o: snippet.o };
 		s.n = snippet.fn(s);
-		// A kept stamp is not patched. Each of its roots answers for the controls
+		// A kept build is not patched. Each of its roots answers for the controls
 		// under it, as a row does (listRows).
 		if (snippet.ctrl) s.n.forEach(collectControls);
-	} else if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
-		proveStamp(snippet, s);
+	} else {
+		s.a = a;
+		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) proveStamp(snippet, s);
 	}
 	return s.n;
 }
@@ -536,7 +539,7 @@ function proveRow(view, id, row, factory) {
  * A stamp's nodes are compared as the children of one vnode.
  *
  * @param {Record<string, any>} snippet the `<Snippet>` vnode's attributes
- * @param {StampState} s a state whose stamp this pass keeps
+ * @param {StampState} s a build this pass keeps
  */
 function proveStamp(snippet, s) {
 	const report = globalThis.__PUZZLE_PROVE_ROWS__;

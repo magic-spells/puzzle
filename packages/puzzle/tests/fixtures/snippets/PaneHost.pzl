@@ -1,0 +1,26 @@
+<puzzle-view>
+  <div>
+    <Pane id={ id }>
+      <Snippet id><p><i @click={ closed(id) }>close</i></p><Closer key={ id } id={ id } wait={ wait } @closed={ closed(id) } /></Snippet>
+    </Pane>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Pane from './Pane.compiled.js';
+import Closer from './Closer.compiled.js';
+
+// A snippet whose child is replaced when the marker's argument changes, beside
+// a cell that never changes. `log` is every id `closed` was called with, and
+// `go()` settles `wait`.
+export default class PaneHost extends PuzzleView {
+  log = [];
+
+  created() {
+    this.setState({ id: 'A', wait: new Promise((resolve) => (this.go = resolve)) });
+  }
+
+  events = { closed: (id) => this.log.push(id) };
+}
+</script>
