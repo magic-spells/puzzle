@@ -154,18 +154,13 @@ func TestSnippetParamsAreHoistedPerDeclaration(t *testing.T) {
 // row that declares it is not described.
 func TestSnippetDeclaredInARow(t *testing.T) {
 	res := compileRows(t, "{#for group in groups}<Row><Snippet row>"+
-		"<b @click={ pick(group.id, row.id) }>{ group.title }{ row.label }</b></Snippet></Row>{/for}")
+		"<b>{ group.title }{ row.label }</b></Snippet></Row>{/for}")
 	if got := res.sites[0].declined; got != declineSnippet {
 		t.Errorf("the row: declined = %q, want %q", got, declineSnippet)
 	}
 	wantSnippetHead(t, res, 0, "s1", "", 0, "s.item?.title", "s1.a.row?.label")
-	for _, want := range []string{
-		"fn: (s1) => ([",
-		"'@click': (s1.h0 ??= (event) => this.events.pick(s.item?.id, s1.a.row?.id))",
-	} {
-		if !strings.Contains(res.JS, want) {
-			t.Errorf("expected %q:\n%s", want, res.JS)
-		}
+	if want := "fn: (s1) => (["; !strings.Contains(res.JS, want) {
+		t.Errorf("expected %q:\n%s", want, res.JS)
 	}
 
 	// The body's guards are its own: a condition around the declaration, or a

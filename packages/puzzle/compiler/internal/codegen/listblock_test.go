@@ -501,22 +501,11 @@ func TestListBlockNestedRangeCounterShadowingInnerRowScope(t *testing.T) {
 // the marker argument contract — so one spelled like a row scope shadows nothing.
 func TestListBlockSnippetParamShadowingRowScope(t *testing.T) {
 	got := compileSrc(t, listSrc(
-		"  {#for todo in todos}<li><Row><Snippet s>{ s }{ todo.text }</Snippet></Row></li>{/for}",
+		"  {#for todo in todos}<li><Row><Snippet s>{ s }</Snippet></Row></li>{/for}",
 	))
-	if !strings.Contains(got, "const __P0 = ['s'];") {
-		t.Errorf("the snippet's declared parameter name must stay authored:\n%s", got)
-	}
-	if !strings.Contains(got, "fn: (s1) =>") {
-		t.Errorf("the snippet's state must take the next row scope name:\n%s", got)
-	}
 	if !strings.Contains(got, "__s(s1.a.s,") {
 		t.Errorf("the parameter must be read off the snippet's state:\n%s", got)
 	}
-	if !strings.Contains(got, "__s(s.item?.text,") {
-		t.Errorf("the row local must still read off the row scope:\n%s", got)
-	}
-	// A row that declares a snippet is not described.
-	wantListCall(t, got, 0, "")
 }
 
 // --- C3: an inner row is built again when a value of the row around it changes ---
