@@ -664,6 +664,10 @@ function stripSlotAttr(vnode) {
  * marker's own children expand as fallback content (D141). Supplied content wins
  * completely. Content is already parent-expanded — spliced in as-is.
  *
+ * A subtree with no marker in it is marked `noSlot` on its first walk, and
+ * every later pass hands it back at once. So a vnode that is reused across
+ * renders (a list row, a cached static subtree) is walked once in its life.
+ *
  * Component vnodes (v1.38, D71): the walk descends into a component's CALL-SITE
  * children — they are authored in THIS template, so this template's markers
  * there must be substituted (`<Card><Children/></Card>` in a layout forwards the
@@ -684,7 +688,7 @@ function stripSlotAttr(vnode) {
  * @returns {ViewNode}
  */
 function expandNode(vnode, parts) {
-	if (vnode.isText || vnode.isSlot) return vnode;
+	if (vnode.noSlot || vnode.isText || vnode.isSlot) return vnode;
 	// Inline-SVG seed (v1.14, D46): string children are verbatim markup, not a
 	// vnode array — no slot marker can live inside them, so return the node as-is.
 	if (typeof vnode.children === 'string') return vnode;
@@ -710,7 +714,10 @@ function expandNode(vnode, parts) {
 		parts.callSite = parentCallSite;
 		if (callSite.forwarded) out = [...(out ?? vnode.children), ...parts.snippetVnodes];
 	}
-	if (!out) return vnode;
+	if (!out) {
+		vnode.noSlot = true;
+		return vnode;
+	}
 
 	const clone = new ViewNode(vnode.tag, vnode.attrs, out);
 	carryLinks(vnode, clone);

@@ -144,6 +144,12 @@ export class ViewNode {
 		// A pre-built child instance the ViewManager adopts (Router-preloaded
 		// views); null means construct a fresh instance on first encounter.
 		this.instance = null;
+		// Slot expansion (viewManager.js, expandNode) sets this once it has walked
+		// the subtree and found no slot marker in it. A later render that reuses
+		// the vnode (a list row, a cached static subtree) is handed it back
+		// without the walk. Nothing adds a marker below a vnode after it is
+		// built, so the fact holds for as long as the vnode lives.
+		this.noSlot = false;
 		// SSG/static takeover preparation may pin a NON-routed instance too. The
 		// ownership flag keeps mount-failure recovery distinct from Router-owned
 		// routed instances, while takeoverFailed carries the same recoverable blank
