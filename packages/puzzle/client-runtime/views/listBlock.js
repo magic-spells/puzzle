@@ -230,8 +230,9 @@ export function listRows(view, owner, id, items, factory, meta) {
 /**
  * Has a value this row shows changed since the row was last built? This is
  * the one compare for a row's values, and the caller builds the row when the
- * answer is yes. It stores what it read either way, so the next pass compares
- * against this one.
+ * answer is yes. It stores what it read whatever the answer, so the next pass
+ * compares against this one. A read that throws is the one exception: the
+ * answer is yes and the stored values are dropped.
  *
  * `inputs` is the row's compiled inputs function. It writes every value the
  * row shows into the array it is given, always at the same positions. The
@@ -259,34 +260,35 @@ export function listRows(view, owner, id, items, factory, meta) {
 export function changed(block, row, inputs, handed) {
 	const prev = row.v;
 	const next = block.t ?? [];
+	let dirty = prev === null;
 	try {
 		inputs(row, next);
-	} catch {
-		// A value could not be read, so the row is built: the build reads under
-		// the template's own guards. The stored values are dropped, so that no
-		// later pass can match them and keep a row that was built in between.
-		row.v = null;
-		return true;
-	}
-	block.t = prev;
-	row.v = next;
-	let dirty = prev === null;
-	// The loop never stops early: each revision and each date's time has to be
-	// stored for the next pass, also once the row is known to have changed.
-	for (let i = 0; i < next.length; i++) {
-		let a = next[i];
-		if (a !== null && typeof a === 'object') {
-			if (i < handed) {
-				const rev = a[RENDER_REV];
-				if (typeof rev === 'number') {
-					const revs = (row.r ??= []);
-					dirty ||= rev !== revs[i];
-					revs[i] = rev;
-				}
-			} else if (a instanceof Date) next[i] = a = a.getTime();
-			else dirty = true;
+		// The loop never stops early: each revision and each date's time has to
+		// be stored for the next pass, also once the row is known to have changed.
+		for (let i = 0; i < next.length; i++) {
+			let a = next[i];
+			if (a !== null && typeof a === 'object') {
+				if (i < handed) {
+					const rev = a[RENDER_REV];
+					if (typeof rev === 'number') {
+						const revs = (row.r ??= []);
+						dirty ||= rev !== revs[i];
+						revs[i] = rev;
+					}
+				} else if (a instanceof Date) next[i] = a = a.getTime();
+				else dirty = true;
+			}
+			dirty ||= !Object.is(a, prev[i]);
 		}
-		dirty ||= !Object.is(a, prev[i]);
+		block.t = prev;
+		row.v = next;
+	} catch {
+		// A value, a revision or a time could not be read, so the row is built:
+		// the build reads under the template's own guards. The stored values are
+		// dropped, so that no later pass can match them and keep a row that was
+		// built in between.
+		row.v = null;
+		dirty = true;
 	}
 	return dirty;
 }
