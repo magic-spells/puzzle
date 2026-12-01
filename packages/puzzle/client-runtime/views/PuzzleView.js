@@ -966,7 +966,11 @@ export class PuzzleView {
 			store.set(memoKey, fn);
 		}
 		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
-			if (target != null) {
+			// Not during a proof build (listBlock.js, proof mode): it builds a reused
+			// row a second time to compare, and a target it binds was not bound by
+			// this render. The memo above is shared on purpose — the compare needs
+			// the very function a real build gets.
+			if (target != null && !this.__proving) {
 				const last = (this.#bindMemberLast ??= new Map());
 				const previous = last.get(memoKey);
 				const pending = this.#bindMemberPending?.get(memoKey);
