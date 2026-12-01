@@ -19,8 +19,8 @@
  * shows, and a row is built again when one of them has changed (`changed`).
  *
  * The import is injected only by a module that actually lowers a loop, exactly
- * the way `displayValue as __s` is — so a loop-free app never pulls this module
- * into its bundle.
+ * the way `displayValue as __s` is. A loop-free app pulls in only `stamp` and
+ * what it calls, and only when it uses snippets.
  *
  * The returned array is spliced exactly where the `.map()` result was, so keyed
  * reconciliation, mixed keyed/unkeyed pairing, leaving rows, FLIP and the shared
@@ -185,7 +185,7 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
  * `inputs` is the row's compiled inputs function. It writes every value the
  * row shows into the array it is given, always at the same positions. The
  * first `handed` of them are values the row only hands on: a component's prop
- * value, the target of a two-way bind.
+ * value, a slot marker's argument, the target of a two-way bind.
  *
  * - A primitive, `null`, `undefined` or a function has changed when it is a
  *   different value (`Object.is`, so `NaN` equals `NaN`).

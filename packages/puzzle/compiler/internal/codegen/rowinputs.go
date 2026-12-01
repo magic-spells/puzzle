@@ -31,9 +31,10 @@ import (
 // call is never run by the check; its operands are listed.
 //
 // There are two kinds of input. A value the row SHOWS is compared by value. A
-// value the row HANDS ON (a component prop, a bind target) is compared the way
-// its receiver compares it, by identity. Handed-on inputs come first. The same
-// expression is listed once, and as shown when it is both.
+// value the row HANDS ON (a component prop, a slot marker's argument, a bind
+// target) is compared the way its receiver compares it, by identity. Handed-on
+// inputs come first. The same expression is listed once, and as shown when it
+// is both.
 //
 // A value under a condition is listed under that condition, so the check reads
 // what the row would read:

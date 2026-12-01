@@ -934,8 +934,8 @@ func (c *compiler) emitVnode(it item, ind int, scope scopeMap) (string, error) {
 // keeping every no-args spelling byte-identical to its pre-D166 output.
 //
 // A marker that hands over arguments also names a slot, `st`, on the row or
-// the view around it: where the snippet that fills it keeps its state from
-// one render to the next. One compiled marker inside a loop that is not a
+// the view around it: where the snippet that fills it keeps its last build
+// from one render to the next. One compiled marker inside a loop that is not a
 // list runs once per pass of the loop, so it has no slot (cachingAllowed).
 func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, error) {
 	if n.Name == "" && len(n.Args) == 0 && len(n.Children) == 0 {
