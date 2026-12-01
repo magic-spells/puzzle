@@ -298,8 +298,7 @@ describe('a cached component vnode across an unmount', () => {
 			}
 		}
 
-		// A takeover/router pin whose instance died before this mount (the shape
-		// preload.js leaves on a cached tree after a branch toggle).
+		// A pin whose instance died before this mount.
 		const dead = new Pinned({});
 		dead.destroy();
 		const vnode = comp(Pinned, { key: 'x' }, []);

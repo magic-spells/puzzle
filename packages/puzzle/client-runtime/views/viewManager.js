@@ -1145,13 +1145,9 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 		walkFrom(owner);
 		return placeholder;
 	}
-	// A pinned instance that is already DESTROYED counts as absent (D170,
-	// identity short-circuit). Vnodes are reusable now: a cached row vnode (or a
-	// takeover-preloaded one, which is where a non-routed `instance` pin comes
-	// from) can be unmounted by a branch toggle — destroying its instance — and
-	// returned by the cache and mounted again later. Adopting the corpse would
-	// mount a view whose #destroyed latch makes mounted(), setState() and every
-	// refresh inert, with no diagnostic.
+	// A pinned instance that is already DESTROYED counts as absent. Adopting the
+	// corpse would mount a view whose #destroyed latch makes mounted(), setState()
+	// and every refresh inert, with no diagnostic.
 	// Construct fresh instead; `preloaded` follows, so the fresh instance runs its
 	// own created()/data() exactly as a first mount does.
 	const pinned = vnode.instance != null && !vnode.instance.isDestroyed ? vnode.instance : null;
@@ -1165,6 +1161,10 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 	const child = pinned ?? new vnode.tag(ctx);
 	child.__parent = owner;
 	vnode.component = child;
+	// A takeover pin is adopted once. A vnode that is mounted again (a list row
+	// keeps it) gets a fresh instance, as it does on a page with no takeover.
+	// Probed inline: esbuild does not fold `if (takeoverPreloaded)`.
+	if ((typeof __PUZZLE_TAKEOVER__ === 'undefined' || __PUZZLE_TAKEOVER__) && vnode.takeoverPreloaded) vnode.instance = null;
 	// A parked routed view (D30 conditional outlet) moves in instead of mounting.
 	if ((typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) && (placed(child), pinned?.element)) {
 		child.__moveTo(parent, ref);
