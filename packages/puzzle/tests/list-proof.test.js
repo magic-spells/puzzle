@@ -11,18 +11,18 @@
 // purpose, so it collects them instead.
 //
 // In order: the switch; the report, on a row the compiler emits; what "equal"
-// means, one test per rule; the two things the patcher rewrites on a cached
-// vnode; and that the second build changes nothing a render without proof mode
-// would see.
+// means, one test per rule; and that the second build changes nothing a render
+// without proof mode would see.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
-import { ViewNode, SLOT_TAG } from '../client-runtime/views/ViewNode.js';
+import { ViewNode, PORTAL_TAG, SLOT_TAG } from '../client-runtime/views/ViewNode.js';
 import { listRows as __l } from '../client-runtime/views/listBlock.js';
-import { displayValue as __s } from '../client-runtime/display.js';
 import { Store } from '../client-runtime/datastore/store.js';
 import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
 import { devperfInstallSink } from '../client-runtime/devperf.js';
 import { mountView, settled } from '../client-runtime/testing/index.js';
+// Compiler output: `npm run build:list-proof`.
+import Inbox from './fixtures/list-proof/Inbox.compiled.js';
 
 const installedBySetup = globalThis.__PUZZLE_PROVE_ROWS__;
 const reports = [];
@@ -76,50 +76,22 @@ class Message extends PuzzleModel {
 	};
 }
 
-// `pzlc --mode view` output for this template, with the imports pointed at the
-// runtime's own files:
-//
-//   <table>
-//     {#for message in messages}
-//       <tr>
-//         <td>{ message.subject }</td>
-//         <td>{ stamp(message.subject) }</td>
-//       </tr>
-//     {/for}
-//   </table>
-class Inbox extends PuzzleView {
-	data() {
-		return { messages: this.ctx.store.findMany('message') };
-	}
-}
-
-const __L0 = { key: ViewNode.keyOf, fields: ['subject'] };
-
-Inbox.prototype.render = function () {
-	const __d = this.getData();
-	const __f = this.ctx.formatters;
-
-	return new ViewNode('puzzle-view', {}, [
-		new ViewNode('table', {}, __l(this, this, 0, __d.messages, (s) =>
-			new ViewNode('tr', { key: s.k }, [
-				new ViewNode('td', {}, [
-					new ViewNode('text', { value: __s(s.item?.subject, 'message.subject') }),
-				]),
-				new ViewNode('td', {}, [
-					new ViewNode('text', { value: __s(__f.get("stamp")(s.item?.subject), 'stamp(message.subject)') }),
-				]),
-			])
-		, __L0)),
-	]);
-};
-
 describe('proof mode: the switch', () => {
 	it('is on in every suite, through tests/setup.js', () => {
 		expect(installedBySetup).toBeTypeOf('function');
 		expect(installedBySetup).not.toBe(collect);
 	});
 
-	it('builds a reused row a second time only while it is on', () => {
+	// The reporter and the check of tests/setup.js together, as every other
+	// suite runs them. Nothing in the test itself fails: it leaves a report
+	// behind, and the check setup runs after every test fails it for that.
+	it.fails('fails the test that reused a row which would build differently', () => {
+		globalThis.__PUZZLE_PROVE_ROWS__ = installedBySetup;
+		const row = (value) => (s) => h('li', { key: s.k }, [text(value)]);
+		prove(row('A'), row('B'));
+	});
+
+	it('builds a reused row a second time only while the switch is a function', () => {
 		let builds = 0;
 		const row = (s) => {
 			builds++;
@@ -129,10 +101,12 @@ describe('proof mode: the switch', () => {
 		prove(row);
 		expect(builds).toBe(2);
 
-		builds = 0;
-		globalThis.__PUZZLE_PROVE_ROWS__ = undefined;
-		prove(row);
-		expect(builds).toBe(1);
+		for (const off of [undefined, true]) {
+			builds = 0;
+			globalThis.__PUZZLE_PROVE_ROWS__ = off;
+			prove(row);
+			expect(builds).toBe(1);
+		}
 	});
 });
 
@@ -193,10 +167,19 @@ describe('proof mode: what equal means', () => {
 		]);
 	});
 
-	it('the same key', () => {
+	it('the very same key', () => {
 		const row = (key) => (s) => h('ul', { key: s.k }, [h('li', { key })]);
 		expect(prove(row('a'), row('a'))).toEqual([]);
+		expect(prove(row(NaN), row(NaN))).toEqual([]);
 		expect(prove(row('a'), row('b'))).toEqual([AT + 'ul>li.key: cached "a", fresh "b"']);
+
+		// The patcher matches a key by identity, so two objects with the same
+		// fields are two keys: a fresh render would replace the element.
+		const key = { id: 1 };
+		expect(prove(row(key), row(key))).toEqual([]);
+		expect(prove(row(key), row({ id: 1 }))).toEqual([
+			AT + 'ul>li.key: cached Object, fresh another Object',
+		]);
 	});
 
 	it('the same attribute values', () => {
@@ -209,7 +192,10 @@ describe('proof mode: what equal means', () => {
 		// attribute and an undefined one are different to the patcher (`'value' in
 		// attrs` decides what a `text` vnode is) and to a component's prop count.
 		expect(prove(row({ hidden: undefined }), row({}))).toEqual([
-			AT + 'li.hidden: cached Undefined, fresh Undefined',
+			AT + 'li.hidden: only the cached build has it',
+		]);
+		expect(prove(row({}), row({ hidden: undefined }))).toEqual([
+			AT + 'li.hidden: only the fresh build has it',
 		]);
 
 		// A text node's value, and the number of children.
@@ -230,12 +216,18 @@ describe('proof mode: what equal means', () => {
 		expect(prove(row({ a: [1, { b: 2 }] }), row({ a: [1, { b: 3 }] }))).toEqual([
 			AT + 'li.value.a.1.b: cached 2, fresh 3',
 		]);
+		// An array's length is part of its contents, holes included.
+		expect(prove(row(Array(1)), row(Array(3)))).toEqual([
+			AT + 'li.value.length: cached 1, fresh 3',
+		]);
 
 		// Two records with the same fields are still two records.
 		const one = new Store({ message: Message }).createRecord('message', { id: 1, subject: 'x' });
 		const two = new Store({ message: Message }).createRecord('message', { id: 1, subject: 'x' });
 		expect(prove(row(one), row(one))).toEqual([]);
-		expect(prove(row(one), row(two))).toEqual([AT + 'li.value: cached Object, fresh Object']);
+		expect(prove(row(one), row(two))).toEqual([
+			AT + 'li.value: cached Object, fresh another Object',
+		]);
 	});
 
 	it('a handler equals a handler', () => {
@@ -264,7 +256,7 @@ describe('proof mode: what equal means', () => {
 		// A different function means the cached row would write to an object the
 		// list no longer holds.
 		expect(prove(row(first), row(second))).toEqual([
-			AT + 'div>input.@input:bind: cached Function, fresh Function',
+			AT + 'div>input.@input:bind: cached Function, fresh another Function',
 		]);
 	});
 
@@ -319,10 +311,61 @@ describe('proof mode: what equal means', () => {
 		expect(reports).toEqual([]);
 	});
 
-	it('a slot marker by its name and its arguments only', () => {
-		const row = (name, item, filled) => (s) => {
-			const marker = h(SLOT_TAG, { name, args: { item }, fallback: () => [text('fallback')] });
-			if (filled) {
+	it('a record prop the mounted child has seen change', async () => {
+		class Subject extends PuzzleView {
+			data({ props }) {
+				return { subject: props.message.subject };
+			}
+
+			render() {
+				return h('b', {}, [text(this.getData().subject)]);
+			}
+		}
+
+		// Rows keyed by an id. Each hands the record it looks up to a child.
+		class Subjects extends PuzzleView {
+			render() {
+				const { store } = this.ctx;
+				return h(
+					'ul',
+					{},
+					__l(
+						this,
+						this,
+						0,
+						[1],
+						(s) => h('li', { key: s.k }, [h(Subject, { message: store.findOne('message', s.item) })]),
+						KEY
+					)
+				);
+			}
+		}
+
+		const store = new Store({ message: Message });
+		const message = store.createRecord('message', { id: 1, subject: 'old' });
+		const view = await mountView(Subjects, { store });
+		handles.push(view);
+		view.instance.setState('tick', 1);
+		await settled();
+		expect(reports).toEqual([]);
+
+		// The record changes in place, so the prop is the same object in both
+		// builds. The id is the same id, so the row is reused, and a reused vnode
+		// is never patched: the child keeps showing the old subject.
+		message.update({ subject: 'new' });
+		view.instance.setState('tick', 2);
+		await settled();
+
+		expect(view.find('b').textContent).toBe('old');
+		expect(reports).toEqual([
+			'[puzzle] row cache proof: Subjects list #0 key 1 at li>Subject: a record prop changed since the child last refreshed',
+		]);
+	});
+
+	it('a slot marker by its name, its arguments and the fallback it showed', () => {
+		const row = (name, item, body, shown) => (s) => {
+			const marker = h(SLOT_TAG, { name, args: { item }, fallback: () => [text(body)] });
+			if (shown) {
 				// What viewManager's `fill` leaves on a marker that showed its fallback.
 				marker.children = marker.attrs.fallback();
 				marker.attrs.fallback = null;
@@ -330,32 +373,28 @@ describe('proof mode: what equal means', () => {
 			return h('li', { key: s.k }, [marker]);
 		};
 
-		expect(prove(row('cell', 1, true), row('cell', 1, false))).toEqual([]);
-		expect(prove(row('cell', 1, true), row('cell', 2, false))).toEqual([
+		expect(prove(row('cell', 1, 'A', true), row('cell', 1, 'A'))).toEqual([]);
+		expect(prove(row('cell', 1, 'A', true), row('cell', 2, 'A'))).toEqual([
 			AT + 'li>slot.args.item: cached 1, fresh 2',
 		]);
-		expect(prove(row('cell', 1, true), row('head', 1, false))).toEqual([
+		expect(prove(row('cell', 1, 'A', true), row('head', 1, 'A'))).toEqual([
 			AT + 'li>slot.name: cached "cell", fresh "head"',
 		]);
-	});
-
-	it('an island by its attributes only', () => {
-		const row = (name, seed) => (s) =>
-			h('div', { key: s.k, island: true, class: name }, [text(seed)]);
-
-		// A patch keeps the mounted children on a rebuilt island, so the cached
-		// row may hold an older seed than a fresh build gives.
-		expect(prove(row('map', 'old'), row('map', 'new'))).toEqual([]);
-		expect(prove(row('map', 'old'), row('chart', 'old'))).toEqual([
-			AT + 'div.class: cached "map", fresh "chart"',
+		expect(prove(row('cell', 1, 'A', true), row('cell', 1, 'B'))).toEqual([
+			AT + 'li>slot>text: cached "A", fresh "B"',
 		]);
-	});
-});
 
-// The two rules above exist because the patcher rewrites a cached vnode. These
-// run the patcher itself, so a change to what it rewrites shows up here.
-describe('proof mode: no report for what the patcher rewrites', () => {
-	it('a marker that showed its fallback', async () => {
+		// A fallback nothing showed is not built to be compared (D141).
+		const body = vi.fn(() => [text('A')]);
+		expect(prove((s) => h('li', { key: s.k }, [h(SLOT_TAG, { fallback: body })]))).toEqual([]);
+		expect(body).not.toHaveBeenCalled();
+	});
+
+	// The same rule on the patcher itself, so a change to what `fill` leaves on
+	// a cached marker shows up here.
+	it('a fallback the patcher built into the cached marker', async () => {
+		let label = 'A';
+
 		class Cells extends PuzzleView {
 			render() {
 				return h(
@@ -371,7 +410,7 @@ describe('proof mode: no report for what the patcher rewrites', () => {
 								h(SLOT_TAG, {
 									name: 'cell',
 									args: { item: s.item },
-									fallback: () => [text('fallback')],
+									fallback: () => [text(label)],
 								}),
 							]),
 						KEY
@@ -386,48 +425,31 @@ describe('proof mode: no report for what the patcher rewrites', () => {
 		handles.push(view);
 		view.instance.setState('tick', 1);
 		await settled();
-
-		expect(view.find('li').textContent).toBe('fallback');
 		expect(reports).toEqual([]);
+
+		// The row is reused, so the page keeps the fallback it built first.
+		label = 'B';
+		view.instance.setState('tick', 2);
+		await settled();
+
+		expect(view.find('li').textContent).toBe('A');
+		expect(reports).toEqual([
+			'[puzzle] row cache proof: Cells list #0 key "k" at li>slot>text: cached "A", fresh "B"',
+		]);
 	});
 
-	it('an island whose row was rebuilt', async () => {
-		class Isles extends PuzzleView {
-			data() {
-				return { messages: this.ctx.store.findMany('message') };
-			}
+	it('the children under a portal', () => {
+		const row = (body) => (s) => h('li', { key: s.k }, [h(PORTAL_TAG, {}, [text(body)])]);
+		expect(prove(row('A'), row('A'))).toEqual([]);
+		expect(prove(row('A'), row('B'))).toEqual([AT + 'li>portal>text: cached "A", fresh "B"']);
+	});
 
-			render() {
-				return h(
-					'div',
-					{},
-					__l(
-						this,
-						this,
-						0,
-						this.getData().messages,
-						(s) => h('p', { key: s.k, island: true }, [text(s.item.subject)]),
-						__L0
-					)
-				);
-			}
-		}
-
-		const store = new Store({ message: Message });
-		const message = store.createRecord('message', { id: 1, subject: 'old' });
-		const view = await mountView(Isles, { store });
-		handles.push(view);
-
-		// The record changes, so the row is rebuilt with a new seed. The patch
-		// keeps the mounted children on it: an island's children are frozen.
-		message.update({ subject: 'new' });
-		await settled();
-		// Now the row is reused. Its island still holds the old seed.
-		view.instance.setState('tick', 1);
-		await settled();
-
-		expect(view.find('p').textContent).toBe('old');
-		expect(reports).toEqual([]);
+	it('the seed of an island, like any other children', () => {
+		// A mounted island keeps the children it was seeded with, but a row that
+		// is mounted again shows the seed of that render, so an old seed in a
+		// reused row is a difference.
+		const row = (seed) => (s) => h('div', { key: s.k, island: true }, [text(seed)]);
+		expect(prove(row('old'), row('new'))).toEqual([AT + 'div>text: cached "old", fresh "new"']);
 	});
 });
 
@@ -478,8 +500,8 @@ describe('proof mode: the second build leaves real state alone', () => {
 	});
 
 	it("stays out of the view's bind diagnostics", async () => {
-		// `pzlc --mode view` output for a plain-object bind beside record rows
-		// that bind the same field:
+		// The shape the compiler emits for a plain-object bind beside record rows
+		// that bind the same field, hand-written so the row can count its builds:
 		//
 		//   <input class="draft" value={ draft.subject } />
 		//   {#for message in messages}

@@ -1658,7 +1658,7 @@ function sameNode(a, b) {
  * @param {PuzzleView} child the instance holding the revision snapshot
  * @returns {boolean}
  */
-function propsEqual(a, b, child) {
+export function propsEqual(a, b, child) {
 	if (!a || !b) return a === b;
 	const same = a === b;
 	const ak = Object.keys(a);

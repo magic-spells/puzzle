@@ -34,7 +34,7 @@
 
 import { RENDER_REV } from '../renderRev.js';
 import { devperfListRows } from '../devperf.js';
-import { isControlTag } from './viewManager.js';
+import { isControlTag, propsEqual } from './viewManager.js';
 
 /** @import { ViewNode } from './ViewNode.js' */
 
@@ -493,9 +493,7 @@ function warnDuplicateListKey(key) {
 // mode checks the claim. While `globalThis.__PUZZLE_PROVE_ROWS__` is a function,
 // every row a pass returns from the cache is also built a second time, on a
 // throwaway row state, and the fresh vnodes are compared with the cached ones.
-// The function receives one line for each row that differs:
-//
-//   [puzzle] row cache proof: Inbox list #0 key 42 at tr>td[1]>text: cached "A", fresh "B"
+// The function receives one line for each row that differs.
 //
 // The row is not repaired: the pass still returns the cached vnode, so a
 // development render shows what a production render shows. Every caller sits
@@ -506,13 +504,9 @@ function warnDuplicateListKey(key) {
 // duplicate-key path builds, so the handlers (`s.h0…`), static subtrees (`s.c`)
 // and nested blocks (`s.__lists`) it fills are its own, and a nested list under
 // it is built whole from fresh blocks. The row's expressions do run again:
-// getters, library functions, and `__bind`.
-//
-// While it runs, the view carries `__proving`. Two things read it, because the
-// second build reaches both and is not part of the render: the list counters
-// in listRows, for the nested passes, and `__bind`'s record of the objects a
-// render bound (PuzzleView.js). The flag is set here and nowhere else, never
-// declared as a field, so production carries nothing for it.
+// getters, library functions, and `__bind`. While it runs the view carries
+// `__proving`, which keeps those nested passes out of the list counters and
+// the binds out of `__bind`'s record (PuzzleView.js).
 
 /**
  * @param {import('./PuzzleView.js').PuzzleView} view
@@ -522,7 +516,7 @@ function warnDuplicateListKey(key) {
  */
 function proveRow(view, id, row, factory) {
 	const report = globalThis.__PUZZLE_PROVE_ROWS__;
-	if (!report) return;
+	if (typeof report !== 'function') return;
 	const path = tagName(row.vnode.tag);
 	let found;
 	view.__proving = true;
@@ -546,21 +540,22 @@ function proveRow(view, id, row, factory) {
  * Where a cached vnode and a freshly built one first differ, as
  * `<path>: cached X, fresh Y`, or '' when they are equal.
  *
- * Equal means the same tag, the same attributes with equal values (the key is
- * one of them), and equal children. A component vnode needs no rule of its
- * own: its attributes are the child's props and its children are the slot
- * content, and the child's own tree is in neither. `el`, `component`,
- * `instance`, `controls` and the other links to the page are never read.
+ * Equal means the same tag, the same key (the very same value, as sameNode
+ * matches it), the same attributes with equal values, and equal children. A
+ * component vnode's attributes are the child's props and its children are the
+ * slot content; the child's own tree is in neither. `el`, `component`,
+ * `instance`, `controls` and the other links to the page are never compared.
  *
- * Two things are skipped, because the patcher rewrites them on the cached
- * vnode and they then differ without a fault:
+ * Two things a vnode alone does not say:
  *
- * - A slot marker's fallback. viewManager's `fill` builds it into `children`
- *   and clears the thunk, so a marker is compared by its name and arguments
- *   only.
- * - An `island` element's children. A patch puts the mounted children back
- *   on a rebuilt island (D44), so an island is compared by its attributes
- *   only.
+ * - A slot marker that showed its fallback holds the built body in `children`
+ *   and no thunk (viewManager's `fill`). The fresh marker is filled the same
+ *   way first, so the two bodies are compared. A fallback nothing showed is
+ *   never built.
+ * - A record prop changes in place, so it is the same value on both sides.
+ *   patch() returns early for a reused vnode and never hands the record on, so
+ *   a record the mounted child has not seen change is a difference
+ *   (propsEqual's revision test).
  *
  * @param {ViewNode} a the cached vnode
  * @param {ViewNode} b the fresh vnode
@@ -569,19 +564,21 @@ function proveRow(view, id, row, factory) {
  */
 function vnodeDiff(a, b, path) {
 	if (a.tag !== b.tag) return miss(path + '.tag', tagName(a.tag), tagName(b.tag));
-	if (a.isSlot) {
-		return (
-			valueDiff(a.attrs.name, b.attrs.name, path + '.name') ||
-			valueDiff(a.attrs.args, b.attrs.args, path + '.args')
-		);
+	if (a.isSlot && a.attrs.fallback === null && b.attrs.fallback) {
+		b.children = b.attrs.fallback();
+		b.attrs.fallback = null;
 	}
-	// A text node's value is reported at the node itself, not at `text.value`.
 	let found =
+		valueDiff(a.key, b.key, path + '.key', true) ||
+		// A text node's value is reported at the node itself, not at `text.value`.
 		(a.isText && valueDiff(a.attrs.value, b.attrs.value, path)) ||
 		valueDiff(a.attrs, b.attrs, path);
+	if (!found && a.component && !propsEqual(b.attrs, b.attrs, a.component)) {
+		found = `${path}: a record prop changed since the child last refreshed`;
+	}
+	if (found) return found;
 	const kids = a.children;
 	const fresh = b.children;
-	if (found || 'island' in a.attrs) return found;
 	// An inline-SVG seed is one string of markup, not a list of vnodes.
 	if (typeof kids === 'string' || typeof fresh === 'string') {
 		return valueDiff(kids, fresh, path + '.children');
@@ -600,26 +597,27 @@ function vnodeDiff(a, b, path) {
  * vnodeDiff's question for two attribute values.
  *
  * - A value equals itself. `NaN` equals `NaN` and `+0` equals `-0`, the
- *   rule sameNode uses for keys.
+ *   rule sameNode uses for keys. For an `exact` value that is the whole rule.
  * - A function equals any function. The throwaway row's handler is a new
  *   closure over the same code, so its identity says nothing. The exception
  *   is a function under an `@event:bind` key: `__bind` hands out one function
  *   per target, so a different function there is a row holding a stale target.
  * - Two arrays, or two plain objects, are equal when they have the same keys
- *   with equal values: slot arguments, an object literal passed as a prop,
- *   and a vnode's own attributes.
+ *   with equal values, and two arrays also the same length: slot arguments,
+ *   an object literal passed as a prop, and a vnode's own attributes.
  * - Anything else that is an object (a record, a form, a Date, any class
  *   instance) equals only itself.
  *
  * @param {any} a the cached value
  * @param {any} b the fresh value
  * @param {string} path
- * @param {boolean} [bind] the value sits under an `@event:bind` key
+ * @param {boolean} [exact] a key, or a function under an `@event:bind` key
  * @returns {string}
  */
-function valueDiff(a, b, path, bind) {
+function valueDiff(a, b, path, exact) {
 	if (a === b || (a !== a && b !== b)) return '';
-	if (!bind && typeof a === 'function' && typeof b === 'function') return '';
+	if (exact) return miss(path, a, b);
+	if (typeof a === 'function' && typeof b === 'function') return '';
 	const proto = a && typeof a === 'object' && Object.getPrototypeOf(a);
 	if (
 		(proto === Object.prototype || proto === Array.prototype) &&
@@ -627,12 +625,16 @@ function valueDiff(a, b, path, bind) {
 		typeof b === 'object' &&
 		Object.getPrototypeOf(b) === proto
 	) {
+		// `for…in` skips the holes at the end of an array.
+		if (proto === Array.prototype && a.length !== b.length) {
+			return miss(path + '.length', a.length, b.length);
+		}
 		for (const k in { ...a, ...b }) {
 			const at = path + '.' + k;
 			const found =
 				(k in a) !== (k in b)
-					? miss(at, a[k], b[k])
-					: valueDiff(a[k], b[k], at, k[0] === '@' && k.split(':').includes('bind'));
+					? `${at}: only the ${k in a ? 'cached' : 'fresh'} build has it`
+					: valueDiff(a[k], b[k], at, k.endsWith(':bind'));
 			if (found) return found;
 		}
 		return '';
@@ -647,7 +649,10 @@ function valueDiff(a, b, path, bind) {
  * @returns {string}
  */
 function miss(path, cached, fresh) {
-	return `${path}: cached ${describe(cached)}, fresh ${describe(fresh)}`;
+	const was = describe(cached);
+	const now = describe(fresh);
+	// Two objects of one type print alike, so say they are two.
+	return `${path}: cached ${was}, fresh ${now === was ? 'another ' : ''}${now}`;
 }
 
 /**
