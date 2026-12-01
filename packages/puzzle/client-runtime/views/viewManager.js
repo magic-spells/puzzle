@@ -1086,6 +1086,19 @@ export function mount(vnode, parent, ref, ctx, owner = null) {
 }
 
 /**
+ * Have the next render of `owner`, and of every view above it, walk its reused
+ * vnodes once (PuzzleView#__walk). A position that failed to mount is remounted
+ * by the next patch that reaches it, and that patch may receive the element
+ * above it as the SAME object (a reused row, slot content) at any level up to
+ * the root: a list row around a wrapper whose slot content holds the child.
+ *
+ * @param {PuzzleView | null} owner
+ */
+function walkFrom(owner) {
+	for (let view = owner; view; view = view.__parent) view.__walk = true;
+}
+
+/**
  * First encounter of a component vnode: instantiate with the owner's ctx and
  * mount it at this position. mount() is async (awaits data()); the child's
  * anchor placeholder holds the slot synchronously, so `vnode.el` is a stable
@@ -1111,6 +1124,12 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 		parent.insertBefore(placeholder, ref ?? null);
 		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)
 			devperfMutation();
+		// The next render mounts a fresh child here, as it does after any failed
+		// mount. This vnode may be the one that render gets again (a reused list
+		// row keeps it), so it must not stay marked, and it may sit below a reused
+		// element, so the owner chain walks once to reach it (walkFrom).
+		vnode.takeoverFailed = false;
+		walkFrom(owner);
 		return placeholder;
 	}
 	// A pinned instance that is already DESTROYED counts as absent (D170,
@@ -1188,13 +1207,7 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 				);
 				child.__showErrorView?.(err, info);
 				vnode.instance = null;
-				// The next patch that remounts this position may receive the element
-				// above it as the SAME object (a cached row, slot content) — at any
-				// level up to the root: a list row around a wrapper whose slot content
-				// holds this child. So the owner's next render, and the next render of
-				// every view above it that mounted it, walks its reused vnodes once
-				// (PuzzleView#__walk).
-				for (let view = owner; view; view = view.__parent) view.__walk = true;
+				walkFrom(owner);
 				// Gated: ungated this would ADD the property outside the constructor in a
 				// non-takeover build — exactly the hidden-class transition the gate above
 				// exists to avoid.
@@ -1236,11 +1249,9 @@ function reuse(vnode, owner) {
 	// holding a bare comment placeholder or an error view (D115/D145) — and a null
 	// one, which is mountComponent's `takeoverFailed` arm parking a comment without
 	// ever constructing a child. Both reach patch()'s
-	// `dead == null || dead.isDestroyed` arm. A destroyed instance recovers there:
-	// a fresh child mounts at its placeholder. A takeover-failed vnode still
-	// carries its flag, so the same object only parks a new placeholder — its row
-	// stays blank until the row is rebuilt with a fresh vnode (its record changes).
-	// A CACHED row vnode is the object that would otherwise strand the destroyed
+	// `dead == null || dead.isDestroyed` arm, where a fresh child mounts at the
+	// placeholder.
+	// A CACHED row vnode is the object that would otherwise strand either
 	// shape: returning true forever means a retry (which works by asking the
 	// parent to re-render) can never mount a fresh child. Element vnodes carry
 	// `component === null` too, hence the tag test — one property read on the hot

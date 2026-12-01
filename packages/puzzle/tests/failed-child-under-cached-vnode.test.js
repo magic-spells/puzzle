@@ -26,6 +26,9 @@ const comp = (Class, attrs = {}, children = []) => new ViewNode(Class, attrs, ch
 
 // The shape `key={item}` compiles to: for a primitive row the key IS the item.
 const KEY = { key: (item) => item };
+// The inputs function of a row that shows nothing which can change: the row is
+// reused on every pass, which is what puts the failed child out of reach.
+const nothing = () => {};
 
 const handles = [];
 const apps = [];
@@ -118,7 +121,7 @@ describe('errorView retry reaches a failed child under a reused element vnode', 
 				comp(
 					Card,
 					{},
-					listRows(view, view, 0, view.getData().ids, (s) => h('li', { key: s.k }, [comp(Widget)]), KEY)
+					listRows(view, view, 0, view.getData().ids, (s) => h('li', { key: s.k }, [comp(Widget)]), KEY, nothing)
 				),
 			])
 		);
@@ -138,7 +141,8 @@ describe('errorView retry reaches a failed child under a reused element vnode', 
 					0,
 					view.getData().ids,
 					(s) => h('li', { key: s.k }, [comp(Card, {}, [comp(Widget)])]),
-					KEY
+					KEY,
+					nothing
 				)
 			)
 		);
@@ -167,7 +171,7 @@ describe('without an errorView, the next parent patch remounts a failed child (D
 				const d = this.getData();
 				return h('div', {}, [
 					h('span', { class: 'n' }, [text(d.n)]),
-					h('ul', {}, listRows(this, this, 0, d.ids, (s) => row(s, Widget), KEY)),
+					h('ul', {}, listRows(this, this, 0, d.ids, (s) => row(s, Widget), KEY, nothing)),
 				]);
 			}
 		}
@@ -208,5 +212,66 @@ describe('without an errorView, the next parent patch remounts a failed child (D
 		const { view, state } = await mountHost((s, Widget) => comp(Widget, { key: s.k }));
 		expect(view.find('ul .ready')?.textContent).toBe('ready');
 		expect(state.attempts).toBe(2);
+	});
+});
+
+// After a prerendered page is taken over, a child whose preparation threw has
+// no instance: ssg/preload.js marks its vnode, and the mount parks a comment
+// there. A reused row hands the next parent render that same vnode, below an
+// element the patch does not look under (plan New-Render-Pipeline §6.11 #8).
+describe('a child whose takeover preload failed recovers on the next parent render', () => {
+	class Widget extends PuzzleView {
+		render() {
+			return h('b', { class: 'ready' }, [text('ready')]);
+		}
+	}
+
+	async function mountHost(row) {
+		class Host extends PuzzleView {
+			render() {
+				return h('div', {}, [
+					h('span', { class: 'n' }, [text(this.getData().n ?? 0)]),
+					h(
+						'ul',
+						{},
+						listRows(
+							this,
+							this,
+							0,
+							['a'],
+							(s) => {
+								const widget = comp(Widget);
+								// What ssg/preload.js leaves on the vnode.
+								widget.takeoverFailed = true;
+								return row(s, widget);
+							},
+							KEY,
+							nothing
+						)
+					),
+				]);
+			}
+		}
+		const view = await mountView(Host);
+		handles.push(view);
+		expect(view.find('.ready')).toBeNull();
+
+		view.instance.setState('n', 1);
+		await flush();
+		expect(view.find('.n').textContent).toBe('1');
+		return view;
+	}
+
+	it('<li><Widget/></li>: under the element of a reused row', async () => {
+		const view = await mountHost((s, widget) => h('li', { key: s.k }, [widget]));
+		expect(view.find('li .ready')?.textContent).toBe('ready');
+	});
+
+	it('<Widget/> as the root of a reused row', async () => {
+		const view = await mountHost((s, widget) => {
+			widget.key = s.k;
+			return widget;
+		});
+		expect(view.find('ul .ready')?.textContent).toBe('ready');
 	});
 });
