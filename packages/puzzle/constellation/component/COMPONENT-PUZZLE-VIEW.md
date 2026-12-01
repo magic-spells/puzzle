@@ -159,7 +159,7 @@ All are reserved by [[DOC-SPEC-ANATOMY]] §4 and never spelled in templates.
 
 - `__h`, `__ref`, `__bind`: emitter handler, ref and bind caches.
 - `__c`: a declared field (one hidden class per view) the compiler allocates
-  slots in. It holds static-subtree caches, and the slot (`st`) of each slot
+  slots in. It holds static-subtree caches, and the cell (`st`) of each slot
   marker outside a list that hands over arguments, where the snippet that
   fills it keeps its last build ([[DECISION-D166-SNIPPETS]]). An island's
   children are cached only when the seed is static.
@@ -184,5 +184,5 @@ All are reserved by [[DOC-SPEC-ANATOMY]] §4 and never spelled in templates.
   `shared`) serve the DevTools
   bridge ([[FILE-DEVTOOLS]]); profiler state lives in [[FILE-DEVPERF]] WeakMaps
   behind inline `__PUZZLE_DEV__` probes. The dev static-site counter also counts
-  a view-level marker slot on first render. Dev builds register mounted views
+  a view-level marker cell on first render. Dev builds register mounted views
   with [[COMPONENT-DEVSTATE]].

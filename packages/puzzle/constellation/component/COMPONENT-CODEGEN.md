@@ -171,7 +171,7 @@ call sits behind the snippet gate ([[FILE-LIST-BLOCK]]).
   args never reach it.
 - Markers emit `ViewNode(SLOT_TAG)` with `name`, per-render `args` and a lazy
   `fallback: () => […]` thunk ([[DECISION-D141-MARKER-FALLBACK-BODIES]]) that a filled marker
-  never runs. A marker with `args` also names its slot, `st: (s.c[n] ??= {})` on the row
+  never runs. A marker with `args` also names its cell, `st: (s.c[n] ??= {})` on the row
   around it or `st: (this.__c[n] ??= {})` on the view, from the static-cache counter and
   only where `cachingAllowed()` holds; the snippet that fills it keeps its last build there.
   The arguments are compiled as component props (`attrKVs(…, true)`), so the row around the
