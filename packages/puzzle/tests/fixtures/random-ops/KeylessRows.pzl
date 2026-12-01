@@ -1,0 +1,24 @@
+<puzzle-view>
+  <div>
+    {#for row in rows}
+      <div key={ row.none }>
+        <Lister items={ row.cells }>
+          <Snippet item><i @click={ pick(row, item) }>{ item.text }</i></Snippet>
+        </Lister>
+      </div>
+    {/for}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Lister from './Lister.compiled.js';
+import { record } from './log.js';
+
+// A snippet declared in a row that has no key, so the row gets a new state on
+// every pass while the child below it stays by position. The body's handler
+// reads the row.
+export default class KeylessRows extends PuzzleView {
+  events = { pick: record('pick') };
+}
+</script>

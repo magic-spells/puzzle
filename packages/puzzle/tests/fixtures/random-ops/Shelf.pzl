@@ -1,0 +1,23 @@
+<puzzle-view>
+  <div>
+    {#if open}
+      <ul>
+        {#for item in items}
+          <li><Children item={ item }>{ item.id }</Children></li>
+        {/for}
+      </ul>
+    {/if}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// A list of slot markers under an {#if}: while it is closed no marker is
+// stamped, and the rows keep their state.
+export default class Shelf extends PuzzleView {
+  data({ props }) {
+    return { items: props.items, open: props.open };
+  }
+}
+</script>

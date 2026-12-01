@@ -1,0 +1,20 @@
+<puzzle-view>
+  <ul>
+    {#for item in items}
+      <li><Children item={ item }>{ item.label }</Children></li>
+    {/for}
+  </ul>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// Lister with an out animation: its removal waits for the animation.
+export default class Fader extends PuzzleView {
+  animations = { out: { from: { opacity: 1 }, to: { opacity: 0 }, duration: 150 } };
+
+  data({ props }) {
+    return { items: props.items };
+  }
+}
+</script>

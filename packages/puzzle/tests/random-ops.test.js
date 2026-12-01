@@ -10,8 +10,8 @@
 //
 // Replay a failure with the seed it prints:
 //   PUZZLE_RANDOM_OPS_SEED=<seed> npx vitest run tests/random-ops.test.js -t <Fixture>
-import { describe, it, expect, vi } from 'vitest';
-import { mountView, settled } from '../client-runtime/testing/index.js';
+import { afterAll, describe, it, expect, vi } from 'vitest';
+import { installFakeAnimate, mountView, settled } from '../client-runtime/testing/index.js';
 import { Store } from '../client-runtime/datastore/store.js';
 import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
 import { fired } from './fixtures/random-ops/log.js';
@@ -33,9 +33,18 @@ import MarkRows from './fixtures/random-ops/MarkRows.compiled.js';
 import RangeRows from './fixtures/random-ops/RangeRows.compiled.js';
 import TurnRows from './fixtures/random-ops/TurnRows.compiled.js';
 import ToggleRows from './fixtures/random-ops/ToggleRows.compiled.js';
+import ControlRows from './fixtures/random-ops/ControlRows.compiled.js';
+import KeylessRows from './fixtures/random-ops/KeylessRows.compiled.js';
+import DeclinedRows from './fixtures/random-ops/DeclinedRows.compiled.js';
+import ShelfRows from './fixtures/random-ops/ShelfRows.compiled.js';
+import LeaveRows from './fixtures/random-ops/LeaveRows.compiled.js';
 
 const SEED = Number(process.env.PUZZLE_RANDOM_OPS_SEED) || 20261130;
 const OPS = 150;
+
+// Out animations run until `animate.finishAll()`. Only LeaveRows has one.
+const animate = installFakeAnimate();
+afterAll(() => animate.uninstall());
 
 class Item extends PuzzleModel {
 	static schema = {
@@ -99,6 +108,13 @@ const bindRow = (r) => ({ text: r.word(), done: r.bool(), size: r.pick(['s', 'm'
 const kindRow = (r) => ({ label: r.word(), kind: r.pick(['a', 'b']) });
 const checkRow = (r) => ({ label: r.word(), done: r.bool() });
 const snippetRow = (r) => ({ label: r.word(), n: r.int(3) });
+const cellRow = (r) => ({ cells: cells(r) });
+const cellEdit = (row, r) =>
+	r.pick([
+		() => row.cells.reverse(),
+		() => (r.pick(row.cells).text = r.word()),
+		() => row.cells.push(...cells(r)),
+	])();
 const recs = (r, { store }) => r.pick(store.findMany('item'))?.id ?? null;
 
 // A child given no slot content does not refresh when handed the same plain
@@ -289,6 +305,43 @@ const fixtures = {
 		state: { show: (r) => r.bool(), selected: recs },
 		controls: true,
 	},
+	// bound controls below a root of a snippet body
+	ControlRows: {
+		View: ControlRows,
+		row: (r) => ({ text: r.word(), done: r.bool() }),
+		edit: one((r) => ({ text: r.word(), done: r.bool() })),
+		controls: true,
+	},
+	// a snippet declared in a row with no key, whose handler reads the row
+	KeylessRows: {
+		View: KeylessRows,
+		row: cellRow,
+		edit: cellEdit,
+	},
+	// the same in a body the compiler does not describe
+	DeclinedRows: {
+		View: DeclinedRows,
+		row: cellRow,
+		edit: cellEdit,
+		state: { suffix: (r) => r.word() },
+	},
+	// a child given a plain object and a handler, under markers that sit out
+	// the renders while the shelf is closed
+	ShelfRows: {
+		View: ShelfRows,
+		row: (r) => ({ meta: label(r) }),
+		edit: (row, r) => (row.meta.label = r.word()),
+		inPlace: false,
+		state: { open: (r) => r.bool() },
+	},
+	// the component that stamps the snippet leaves with an animation
+	LeaveRows: {
+		View: LeaveRows,
+		row: label,
+		edit: one(label),
+		inPlace: false,
+		more: [leaveOp],
+	},
 };
 
 let uid = 0;
@@ -425,6 +478,35 @@ const controlOp = async (ctx) => {
 	expect(el.value, `${where}the text typed into control ${at} was lost`).toBe(text);
 	return `type ${JSON.stringify(text)} into control ${at}`;
 };
+
+// Start a leave of the component that stamps the snippet: hide it and show it
+// again, or replace it under another key. Other operations run while the old
+// one is still on the page. The leave ends before the pages are compared.
+async function leaveOp(ctx) {
+	const { r, live } = ctx;
+	const others = ctx.ops.filter((op) => op !== leaveOp);
+	const did = [];
+	const during = async () => {
+		await settled();
+		for (let n = r.int(3); n > 0; n--) {
+			did.push((await r.pick(others)(ctx)) ?? 'nothing');
+			await settled();
+		}
+	};
+	if (r.bool()) {
+		live.instance.setState({ show: false });
+		did.push('hide');
+		await during();
+		live.instance.setState({ show: true });
+		did.push('show');
+	} else {
+		live.instance.setState({ turn: live.instance.getState().turn + 1 });
+		did.push('replace');
+	}
+	await during();
+	animate.finishAll();
+	return `${did.join(', ')}, end the leave`;
+}
 
 function opsFor(spec) {
 	return [
