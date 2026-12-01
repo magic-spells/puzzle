@@ -204,15 +204,25 @@ function carryLinks(from, to) {
 	}
 }
 
-/** @param {ViewNode} vnode */
-function keepOutgoing(vnode) {
+/**
+ * A copy of `vnode` that holds every link it has now: its DOM, its component
+ * instance, and what a portal, live HTML or a `<Component>` range keeps.
+ * @param {ViewNode} vnode
+ * @returns {ViewNode}
+ */
+function linked(vnode) {
 	const copy = new ViewNode(vnode.tag, vnode.attrs, vnode.children);
 	carryLinks(vnode, copy);
 	if (vnode.tag === HTML_TAG) copy.nodes = vnode.nodes;
 	else if (vnode.tag === PORTAL_TAG) copy.portal = vnode.portal;
 	else if ((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) &&
 		vnode.tag === COMPONENT_SLOT_TAG) copy.slotEnd = vnode.slotEnd;
-	(outgoing ??= new Map()).set(vnode, copy);
+	return copy;
+}
+
+/** @param {ViewNode} vnode */
+function keepOutgoing(vnode) {
+	(outgoing ??= new Map()).set(vnode, linked(vnode));
 }
 
 // An old position is consumed once, so its snapshot is handed out once.
@@ -1699,6 +1709,36 @@ export function propsEqual(a, b, child) {
 	return true;
 }
 
+/**
+ * Give the tree behind a component vnode its own vnodes, as that component
+ * starts a deferred leave (unmount).
+ *
+ * The tree stays until the leave ends, and it can hold vnodes its caller made:
+ * slot content. A caller that keeps vnodes from one render to the next (a list
+ * row, a cached static subtree) hands the same objects to the next mount, which
+ * overwrites their links while the leaving tree still holds them. The teardown
+ * at the end of the leave would then release what the NEW mount made: destroy
+ * its components, null its refs, drop its `outside` listeners and its portals,
+ * and leave the old ones live and detached.
+ *
+ * So every vnode below the leaving view's root becomes a copy that holds the
+ * links of this moment, down through the components inside it, and the
+ * teardown reads the copies. A view's root is never shared: only the view that
+ * rendered it mounts it.
+ *
+ * @param {ViewNode} vnode a component vnode, or a copy inside the leaving tree
+ * @returns {ViewNode} `vnode`
+ */
+function ownTree(vnode) {
+	// A component vnode stands for the tree its instance rendered.
+	let root = vnode;
+	while (root?.component) root = root.component._vnodeTree();
+	if (root && typeof root.children !== 'string') {
+		root.children = root.children.map((child) => ownTree(linked(child)));
+	}
+	return vnode;
+}
+
 // A selection swap also destroys descendants whose rendered root is another
 // component. Carry synchronous teardown through their own ViewManager.clear().
 let immediateUnmount = false;
@@ -1795,6 +1835,7 @@ function unmount(vnode, immediate = false) {
 		// rule for the router's leave paths, which never come through here.
 		if (!((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) && immediateUnmount) &&
 			child.__isMounted && (child.animations?.out || child.__hasHideHooks)) {
+			ownTree(vnode);
 			child.destroyAnimated();
 		} else {
 			child.destroy();

@@ -760,9 +760,10 @@ export class PuzzleView {
 
 	/**
 	 * This instance's current vnode tree, or null before the first render.
-	 * INTERNAL dev reader for devstate/devtools (D100): the DevTools bridge walks
-	 * it to discover child component instances (`vnode.component`) and so builds
-	 * the live component forest without reaching into Router privates.
+	 * INTERNAL reader. The DevTools bridge (D100) walks it to discover child
+	 * component instances (`vnode.component`) and so builds the live component
+	 * forest without reaching into Router privates. viewManager's ownTree walks
+	 * it when a component starts a deferred leave.
 	 */
 	_vnodeTree() {
 		return this.#vm?.currentTree ?? null;
