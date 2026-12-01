@@ -580,10 +580,6 @@ type compiler struct {
 	// viewCacheSites is the per-file `this.__c[n]` counter for view-level static
 	// subtree caches. render() and renderSkeleton() share it, like `__h`.
 	viewCacheSites int
-	// rootOrder/rootIndex are the file-level `__roots` array: the parent data
-	// roots some loop body reads, in first-read order.
-	rootOrder []string
-	rootIndex map[string]int
 	// analyzing > 0 during a look-ahead pass (conditional arity, {#for} body
 	// root extraction). Those passes resolve expressions in a scope that is not
 	// the one they will be emitted in and throw the text away, so their facts
@@ -1666,15 +1662,10 @@ func (c *compiler) attrKV(tag string, a parser.Attr, scope scopeMap, isComponent
 	case *parser.MixedAttr:
 		return jsKey(at.Name) + ": " + c.urlAttr(tag, at.Name, c.emitMixed(at.Parts, scope), at.Parts, isComponent), nil
 	case *parser.EventAttr:
-		facts := c.factSink()
-		ev, err := c.compileEvent(at, scope, facts)
+		ev, err := c.compileEvent(at, scope)
 		if err != nil {
 			return "", c.cgErr(at.Pos, err.Error())
 		}
-		// A row handler's arguments are part of the loop body: the roots they
-		// read must dirty the row, because a fresh closure over `__d` is exactly
-		// what keeps them correct (D170 emission contract).
-		c.absorb(facts, scope)
 		val, cacheable := ev.js, ev.cacheable
 		// A data-independent handler is the same function object on every render, so
 		// wrap it in the per-instance cache (v1.29, D62 / SPEC §31). Done BEFORE the

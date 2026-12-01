@@ -166,9 +166,6 @@ func (c *compiler) componentSelectorValue(attr *parser.DynamicAttr, scope scopeM
 	if len(c.loops) > 0 && c.analyzing == 0 {
 		for name := range used {
 			if _, local := scope[name]; !local && c.mutableModuleBindings[name] {
-				for _, site := range c.loops {
-					site.volatile = true
-				}
 				c.decline(declineSelector)
 				break
 			}

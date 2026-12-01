@@ -209,7 +209,7 @@ func (c *compiler) staticElementAttrs(el *parser.Element, scope scopeMap) bool {
 			// Includes `ref`, `key`, `island` and `flip`: framework-owned, but
 			// per-instance stable, so they survive caching (D170, static subtree caches).
 		case *parser.EventAttr:
-			ev, err := c.compileEvent(at, scope, nil)
+			ev, err := c.compileEvent(at, scope)
 			if err != nil || !ev.cacheable && c.rowStable(ev, scope) == nil {
 				return false
 			}
