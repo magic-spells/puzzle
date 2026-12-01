@@ -1,0 +1,13 @@
+<puzzle-view>
+  <article><h3>{ item.label }</h3><Children/></article>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+export default class RowCard extends PuzzleView {
+  data({ props }) {
+    return { item: props.item };
+  }
+}
+</script>

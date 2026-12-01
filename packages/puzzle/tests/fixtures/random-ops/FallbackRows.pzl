@@ -1,0 +1,15 @@
+<puzzle-view>
+  <ul>
+    {#for row in rows}
+      <li><Slot name="row" row={ row }><span>{ row.label }/{ suffix }</span></Slot></li>
+    {/for}
+  </ul>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// Mounted with nothing filling the marker, so every row shows its fallback,
+// which reads view state.
+export default class FallbackRows extends PuzzleView {}
+</script>

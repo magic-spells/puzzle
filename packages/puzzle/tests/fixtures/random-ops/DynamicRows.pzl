@@ -1,0 +1,40 @@
+<puzzle-view>
+  <div>
+    <ul>
+      {#for row in rows}
+        <li>
+          <Component is={ kinds[row.kind] } item={ row } @pick={ pick(row.id) } />
+          <Component is={ current } item={ row } @pick={ pick(row.id) } />
+        </li>
+      {/for}
+    </ul>
+    <ol>
+      {#for row in recs}
+        <li><Component is={ current } item={ row } @pick={ pick(row) } /></li>
+      {/for}
+    </ol>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import KindA from './KindA.compiled.js';
+import KindB from './KindB.compiled.js';
+import { record } from './log.js';
+
+const kinds = { a: KindA, b: KindB };
+let current = KindA;
+export const swapCurrent = () => {
+  current = current === KindA ? KindB : KindA;
+};
+
+// <Component is> picked by a row field from a constant map, and by a mutable
+// module binding the test reassigns before a refresh().
+export default class DynamicRows extends PuzzleView {
+  data() {
+    return { recs: this.ctx.store.findMany('item').toSorted((a, b) => a.rank - b.rank) };
+  }
+
+  events = { pick: record('pick') };
+}
+</script>

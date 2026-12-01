@@ -1,0 +1,21 @@
+<puzzle-view>
+  <ul>
+    {#for row in rows}
+      <li @click={ pick(row.id, showDone) }>
+        <span>{ items.filter(x => x.done === showDone).length }</span>
+        <span>{ row.parts.map(p => p * scale).join('-') }</span>
+      </li>
+    {/for}
+  </ul>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import { record } from './log.js';
+
+// Arrows that read view data inside a row, and a handler that reads view data
+// (showDone), which the compiler cannot cache on the row.
+export default class ArrowRows extends PuzzleView {
+  events = { pick: record('pick') };
+}
+</script>

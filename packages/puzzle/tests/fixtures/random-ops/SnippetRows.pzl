@@ -1,0 +1,26 @@
+<puzzle-view>
+  <div>
+    <Lister items={ rows }>
+      <Snippet item><button @click={ pick(item.id, suffix) }>{ item.label }:{ suffix }</button></Snippet>
+    </Lister>
+    {#for row in rows}
+      <div>
+        <Lister items={ row.parts }>
+          <Snippet item><i @click={ pick(row.id, item.id) }>{ row.label }/{ item.label }/{ suffix }</i></Snippet>
+        </Lister>
+      </div>
+    {/for}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Lister from './Lister.compiled.js';
+import { record } from './log.js';
+
+// Snippets: one stamped per row by a child list, and one declared inside a row
+// of this view, closing over the outer row and view state.
+export default class SnippetRows extends PuzzleView {
+  events = { pick: record('pick') };
+}
+</script>

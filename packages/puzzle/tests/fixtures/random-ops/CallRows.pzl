@@ -1,0 +1,21 @@
+<puzzle-view>
+  <ul>
+    {#for row in rows}
+      <li>
+        <span>{ money(row.price) }</span>
+        <span>{ row.name.toUpperCase() }</span>
+        <span>{ row.tags.join(', ') }</span>
+        <span>{ round(row.score, 1) }</span>
+        <span>{ t('items', { count: row.count }) }</span>
+      </li>
+    {/for}
+  </ul>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// Calls in a row: an app function, a method, an array field, a built-in, and
+// t() with an object literal around a row field.
+export default class CallRows extends PuzzleView {}
+</script>

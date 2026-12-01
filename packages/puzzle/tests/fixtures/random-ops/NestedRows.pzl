@@ -1,0 +1,34 @@
+<puzzle-view>
+  <div>
+    <table>
+      {#for row in rows}
+        <tr>
+          <th>{ row.label }</th>
+          {#for cell in row.cells}
+            <td class={ cell.text === highlight ? 'hl' : null } @click={ pick(row.id, cell.id) }>{ cell.text }:{ row.id }</td>
+          {/for}
+        </tr>
+      {/for}
+    </table>
+    <ul>
+      {#for row in recs}
+        <li>{#for tag in row.tags}<i key={ tag }>{ tag }{ highlight }</i>{/for}</li>
+      {/for}
+    </ul>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import { record } from './log.js';
+
+// Rows inside rows: inner cells read the outer row's variable and view state,
+// and a record row loops over one of its own array fields.
+export default class NestedRows extends PuzzleView {
+  data() {
+    return { recs: this.ctx.store.findMany('item').toSorted((a, b) => a.rank - b.rank) };
+  }
+
+  events = { pick: record('pick') };
+}
+</script>

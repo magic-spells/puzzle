@@ -1,0 +1,15 @@
+<puzzle-view>
+  <p @click={ fire }>{ item.label }</p>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+export default class RowItem extends PuzzleView {
+  data({ props }) {
+    return { item: props.item };
+  }
+
+  events = { fire: () => this.props.pick() };
+}
+</script>
