@@ -241,7 +241,7 @@ take the enclosing row as owner and name scopes `s1`, `s2`, ….
 ## Static subtrees and handler caching (`staticcache.go`)
 
 Maximal static subtrees of ≥3 vnodes emit `(this.__c[n] ??= new ViewNode(…))`, or `s.c[n]`
-on a row's or a snippet stamp's state. An `@event` counts as static when the handler emitter
+on a row's or a snippet build's state. An `@event` counts as static when the handler emitter
 caches it, on the instance or on the state, so a cell holding a row-cached handler is cached
 with its row. A STATIC `island` children array is cached at any size
 ([[DECISION-D44-DOM-ISLANDS]] never patches it); a dynamic seed is not, since D44 re-seeds on
