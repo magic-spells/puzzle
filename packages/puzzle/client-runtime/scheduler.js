@@ -3,13 +3,12 @@
 // without rAF) takes a timer directly; a visible one also arms a 220ms fallback
 // in case the tab hides before the frame. Whichever fires first runs `run`; the
 // other does nothing.
+// EXPERIMENT (exp/no-frame-wait): in a browser, run at the end of the current
+// task on a microtask (as Vue and Svelte do) instead of waiting for rAF.
 /** @param {() => void} run */
 export function frame(run) {
-	let done = 0;
-	const go = () => done++ || (clearTimeout(timer), run());
-	const visible = !(typeof document !== 'undefined' && document.hidden) && typeof requestAnimationFrame === 'function';
-	const timer = setTimeout(go, visible ? 220 : 0);
-	if (visible) requestAnimationFrame(go);
+	if (typeof requestAnimationFrame === 'function') queueMicrotask(run);
+	else setTimeout(run, 0);
 }
 
 // Jobs still waiting for their frame, and the tick() callers waiting for none.
