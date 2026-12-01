@@ -17,8 +17,8 @@ connections:
   - DECISION-D180-COMPONENT-SLOT
   - DECISION-D197-SHARE
   - DECISION-D199-UPGRADE-PASS
-verified_at: '2026-12-01T15:58:34.486Z'
-verified_sha: d942b9f94cbacbf4440c2b765b3e10d93ae29d63
+verified_at: '2026-12-01T21:32:13.475Z'
+verified_sha: 7fc9bdd75e2a425f40d7694c741c8a9d43f2625f
 ---
 
 # Render-function codegen
@@ -156,8 +156,10 @@ runtime mirrors them in `STANDARD_FORMATTERS` + `PUZZLEKIT_FORMATTERS` ([[COMPON
 **The import line is built per file from what it uses** — the tree-shaking contract:
 `ViewNode` always; then, only when emitted and in this order, `SLOT_TAG`, `SNIPPET_TAG`,
 `PORTAL_TAG`, `displayValue as __s`, `listRows as __l`, `loopItems as __e`,
-`loopRange as __r`, `urlValue as __u`, `dynamicComponent as __dc`. So `views/listBlock.js`
-must never be imported from inside `client-runtime/` ([[FILE-LIST-BLOCK]]).
+`loopRange as __r`, `urlValue as __u`, `dynamicComponent as __dc`. So inside
+`client-runtime/`, apart from the package root's re-export of `listRows`, `loopItems` and
+`loopRange`, only `viewManager.js` imports `views/listBlock.js`, and only `stamp`, whose one
+call sits behind the snippet gate ([[FILE-LIST-BLOCK]]).
 
 - **Display coercion**: interpolations route through the runtime's `displayValue` as `__s(…)`
   ([[DECISION-D127-DISPLAY-COERCION-OWNER]]); text nodes give structural injection safety.
@@ -169,11 +171,17 @@ must never be imported from inside `client-runtime/` ([[FILE-LIST-BLOCK]]).
   args never reach it.
 - Markers emit `ViewNode(SLOT_TAG)` with `name`, per-render `args` and a lazy
   `fallback: () => […]` thunk ([[DECISION-D141-MARKER-FALLBACK-BODIES]]) that a filled marker
-  never runs. `<Snippet>` emits `SNIPPET_TAG` with `fits`, `params: __P<n>` (the parameter
-  names, hoisted to module scope), `p`/`in` when described, and `fn: (s) => […]`, whose
-  body reads each parameter as `s.a.<name>` and keeps caller scope
-  ([[DECISION-D166-SNIPPETS]]). `<Portal>` emits one `PORTAL_TAG`; a Portal as a
-  component's ROOT is an error.
+  never runs. A marker with `args` also names its slot, `st: (s.c[n] ??= {})` on the row
+  around it or `st: (this.__c[n] ??= {})` on the view, from the static-cache counter and
+  only where `cachingAllowed()` holds; the snippet that fills it keeps its last build there.
+  The arguments are compiled as component props (`attrKVs(…, true)`), so the row around the
+  marker hands them on. `<Snippet>` emits `SNIPPET_TAG` with `fits`, `params: __P<n>` (the
+  parameter names, hoisted to module scope), `o`/`p`/`ctrl`/`in` when described, and
+  `fn: (s) => […]`, whose body reads each parameter as `s.a.<name>` and keeps caller scope
+  ([[DECISION-D166-SNIPPETS]]). `o` is the owner the body's cached handlers are bound to:
+  the state of the row the snippet is declared in (`rowScope()`), else `this`. `ctrl` is
+  `forBodyHasControl(body)`, as for a list meta. `<Portal>` emits one `PORTAL_TAG`; a Portal
+  as a component's ROOT is an error.
 - **`<Component>`** (`component.go`, [[FILE-CODEGEN-COMPONENT]]): emits `__dc(…)`; children are
   normal default-slot content; other attrs (including `name` and `from`) are data-scoped
   props/events plus source-ordered `SpreadAttr` emission. Non-component literal `is`, an
@@ -215,11 +223,14 @@ take the enclosing row as owner and name scopes `s1`, `s2`, ….
   variable, or picks its handler with `? :`), holds slot fallback content that reads view
   data, passes an arrow to an app function, calls a clock function, selects a `<Component>`
   from a mutable module binding, or holds an island whose content is not fixed. The
-  `decline*` constants hold the reasons; the first one stands.
+  `decline*` constants hold the reasons; the first one stands. A row that only holds a slot
+  marker is described: the marker's arguments are handed-on inputs.
 - **A `<Snippet>` is a site too**, on the same `c.loops` stack: its body is compiled like a
-  one-row list, with handlers and static subtrees cached on the stamp's state and an `in`
-  function beside `fn` (`emitSnippet`). The runtime does not read `in`. A snippet inside a
-  non-lowered loop is declined (`declineLoopVariable`).
+  one-row list, with handlers and static subtrees cached on its state and an `in` function
+  beside `fn` (`emitSnippet`). The runtime's `stamp()` runs `in` to decide whether the
+  marker keeps its last build ([[DECISION-D166-SNIPPETS]]). The same decline reasons apply
+  to the body; a snippet inside a non-lowered loop is declined too
+  (`declineLoopVariable`). A declined snippet emits no `o`, `p`, `ctrl` or `in`.
 - **Not lowered, nor anything nested inside:** range bodies, `.map` fallbacks and loops in a
   snippet body — tracked as `mapDepth`. A non-lowered body is emitted once and evaluated per
   iteration, so a block or cache slot inside it would be shared by every iteration.
@@ -230,7 +241,7 @@ take the enclosing row as owner and name scopes `s1`, `s2`, ….
 ## Static subtrees and handler caching (`staticcache.go`)
 
 Maximal static subtrees of ≥3 vnodes emit `(this.__c[n] ??= new ViewNode(…))`, or `s.c[n]`
-on a row's or a snippet stamp's state. An `@event` counts as static when the handler emitter
+on a row's or a snippet build's state. An `@event` counts as static when the handler emitter
 caches it, on the instance or on the state, so a cell holding a row-cached handler is cached
 with its row. A STATIC `island` children array is cached at any size
 ([[DECISION-D44-DOM-ISLANDS]] never patches it); a dynamic seed is not, since D44 re-seeds on

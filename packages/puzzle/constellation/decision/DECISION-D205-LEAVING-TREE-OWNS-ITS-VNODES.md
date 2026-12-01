@@ -12,8 +12,8 @@ connections:
   - COMPONENT-PUZZLE-VIEW
   - FILE-VIEW-MANAGER
   - TEST-TRANSITIONS-MORPH
-verified_at: '2026-12-01T15:22:01.729Z'
-verified_sha: fa965b930fec8d04260b6838e50ebeac63246959
+verified_at: '2026-12-01T18:54:58.283Z'
+verified_sha: 313b6ebf8f44618be97dea37ec6347a7f27886fb
 ---
 
 # D205 — A leaving tree owns its vnodes
@@ -27,8 +27,9 @@ instance did not build: slot content its caller passed in.
 
 A caller that keeps vnodes from one render to the next hands the **same vnode
 objects** to the next mount while the leaving tree still holds them. Kept
-vnodes are list rows and static subtree caches
-([[DECISION-D170-INCREMENTAL-VDOM-LISTS]]), so a static
+vnodes are list rows, static subtree caches
+([[DECISION-D170-INCREMENTAL-VDOM-LISTS]]) and the snippet builds a slot marker
+keeps ([[DECISION-D166-SNIPPETS]]), so a static
 `<p ref="x">static <b>text</b></p>` passed as slot content is enough, with no
 list at all. `mount()` overwrites their links (`component`, `el`). Without
 copies, the teardown at the end of the leave reads those links from the shared
@@ -38,6 +39,11 @@ instances alive and detached. Ordinary templates reach it:
 `<Panel key={ tab }>{#for …}<Item/>{/for}</Panel>` where `Panel` has
 `animations.out` and `tab` changes, or `{#if open}<Modal>…` closed and opened
 again before the out animation ends.
+
+A component that stamps a snippet and leaves needs nothing extra for its own
+kept builds: they live on its own slots, and the component that replaces it
+is a new instance with new slots. A wrapper inside it that leaves while
+holding kept nodes is the case above, and the copies cover it.
 
 ## Decision
 
@@ -105,5 +111,6 @@ also uses.
 - Tests: `tests/leaving-tree.test.js` with the compiled fixtures in
   `tests/fixtures/leaving-tree/` (keyed swap and `{#if}` reopen with record and
   plain rows, hide hooks, nested leaves, interrupted and restored leaves,
-  portals and islands in rows, a static ref, a prerendered page, a shrinking
-  unkeyed list).
+  portals and islands in rows, a static ref, a prerendered page over a host's
+  rows and over the nodes a slot marker keeps for its snippet, a shrinking
+  unkeyed list), and the `LeaveRows` fixture of `tests/random-ops.test.js`.

@@ -14,8 +14,8 @@ connections:
   - DECISION-D180-COMPONENT-SLOT
   - DECISION-D204-ROW-PROOF
   - DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES
-verified_at: '2026-12-01T15:37:07.446Z'
-verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
+verified_at: '2026-12-01T18:54:58.283Z'
+verified_sha: 313b6ebf8f44618be97dea37ec6347a7f27886fb
 notes:
   - kind: state
     text: >-
@@ -125,22 +125,26 @@ the views can read it without importing each other.
 ## Identity short-circuit ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]])
 
 When old and new vnode are the same object, `patch()` asks `reuse(vnode, owner)`
-and skips the subtree when it returns true. That is what makes reused rows and
-static subtrees free. `reuse()` is the one place that holds every duty a
-skipped vnode still has, each with its reason in the code:
+and skips the subtree when it returns true. That is what makes reused rows,
+kept snippet builds and static subtrees free. `reuse()` is the one place that
+holds every duty a skipped vnode still has, each with its reason in the code:
 
 - a live component's `el` is refreshed from the instance (a child may replace
   its root), and `placed()` marks a routed pin as placed;
 - controlled values are re-asserted (`reassertControls(vnode, owner)`, from the
-  row's `controls` list);
+  row's or the kept build's `controls` list);
 - it returns false for a component with no live instance (the recovery arm
   mounts a fresh child), for a live component marked `__walk`, and for any
   element while the pass is `walking`.
 
 **Walking.** A failed child can sit below a reused element. `walkFrom(owner)`
-sets the one-shot `__walk` flag on the owner and every view above it; the
-mount-failure arm, the errorView retry and the takeover-failed arm all call it.
-For that render the patcher walks reused elements instead of skipping them.
+sets the one-shot `__walk` flag on the owner and every view above it.
+`PuzzleView.__showErrorView` calls it for the view above any view that fails,
+on its first mount or on an update; the takeover-failed arm calls it for the
+owner, and the errorView retry marks the owner it refreshes. For that render
+the patcher walks reused elements instead of skipping them, so a child that
+failed under a reused row or a kept snippet build is mounted again when no
+errorView holds its place.
 
 **Nothing moved.** `patchKeyedChildren` first checks for the common render:
 same length, every child the same object as before or a rebuilt vnode with the
@@ -228,6 +232,12 @@ children form a bucket keyed by `fits`. Semantics: [[DOC-SPEC-TEMPLATE]] §24/§
   dropping them would shift every later unkeyed sibling. The compiled fallback is
   the lazy `attrs.fallback` thunk, stored in the marker's `children` so a reused
   marker keeps its vnodes.
+- **A marker with a snippet calls `stamp(snippet.attrs, marker.attrs)`**
+  (`listBlock.js`, [[DECISION-D166-SNIPPETS]]), behind
+  `__PUZZLE_HAS_SNIPPETS__`, and splices what it returns with `fill`. A kept
+  build returns the same vnodes, so each of its roots costs one `reuse()`. The
+  element around the marker is still a new clone on every expansion, so it
+  costs one shallow patch.
 - **Routed pins survive a missing outlet.** Each outermost pass records routed
   pins found in `slotChildren`; unmount, subtree release and owner `clear()` park
   a recorded pin off-document instead of destroying it, and the next mount adopts

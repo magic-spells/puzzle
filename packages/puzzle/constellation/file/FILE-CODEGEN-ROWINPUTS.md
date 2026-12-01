@@ -12,22 +12,25 @@ connections:
   - DECISION-D204-ROW-PROOF
   - FILE-CODEGEN-LISTBLOCK
   - TEST-COMPILER-CODEGEN
-verified_at: '2026-12-01T15:37:07.446Z'
-verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
+  - DECISION-D166-SNIPPETS
+verified_at: '2026-12-01T18:54:58.283Z'
+verified_sha: 313b6ebf8f44618be97dea37ec6347a7f27886fb
 ---
 
 # rowinputs.go
 
 Writes the inputs function of every lowered list row, the last argument of the
 `__l` call ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]] items 2 to 4), and the
-`in` of a `<Snippet>` body. The file header states the rule and shows the
-emitted forms; read it before changing the lister.
+`in` of a `<Snippet>` body, which the marker that stamps it runs to decide
+whether to keep its last build ([[DECISION-D166-SNIPPETS]]). The file header
+states the rule and shows the emitted forms; read it before changing the
+lister.
 
 - **Complete by construction.** The list is recorded at the three places a
   row's render code is written: `valueInto` (every value position, through
   `absorb`), `attrKV`'s handler verdict, and `autoBindKV` (the bind target,
   handed on). Any new way for a value to reach a row's render function must
-  list it too, or a reused row goes stale. Proof mode
+  list it too, or a reused row or a kept snippet build goes stale. Proof mode
   ([[DECISION-D204-ROW-PROOF]]) is what catches a missed one.
 - **The lister writes JavaScript exactly as the row does.** It wraps a
   `lowerer` with the row's scope map and touches no compiler state, so the
@@ -44,14 +47,21 @@ emitted forms; read it before changing the lister.
   unguarded, and the runtime counts a throwing read as changed.
 - **Handed on vs shown.** `addInput` lists each text once; a value that is
   both is listed as shown, and handed-on values come first in `inputsJS`.
-  Only a whole prop value or bind target is handed on; any part of one is
-  shown.
+  Only a whole prop value, a whole slot marker argument (`emitSlot` compiles
+  the arguments as component props, `attrKVs(…, true)`) or a bind target is
+  handed on; any part of one is shown. A marker argument is handed on because
+  the snippet's own `in` compares what its body shows of it, so a row that
+  only passes its item to a marker is kept while the item is the same object.
 - **Declines.** `decline` keeps the first reason. `c.decline` marks only the
   innermost site; a nested list declines its outer row through
-  `declineNestedList` before entering. The reasons are the `decline*`
-  constants; `TestRowInputsDeclined` and `snippet_test.go` cover each one.
+  `declineNestedList` before entering, and `emitSnippet` declines the row
+  around it (`declineSnippet`) before entering its own site. The reasons are
+  the `decline*` constants; `TestRowInputsDeclined` and `snippet_test.go`
+  cover each one.
 - A row that shows nothing that can change gets `() => {}`, not a missing
-  argument: missing means "not described".
+  argument: missing means "not described". A snippet that is not described
+  has no `in`, so every marker stamps it on a new state.
 
 Tests: `rowinputs_test.go` (the plan's listing table, guards, kinds, declines,
-emitted function text), `snippet_test.go` (the snippet's `in`).
+emitted function text, marker arguments handed on), `snippet_test.go` (the
+snippet's `in`, `o`, `ctrl`, and the marker's `st`).
