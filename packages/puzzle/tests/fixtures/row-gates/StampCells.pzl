@@ -1,0 +1,25 @@
+<puzzle-view>
+  <div>
+    <h1>{ title }</h1>
+    <CellList items={ rows }>
+      <Snippet fits="row" item><Cell row={ item } @pick={ pick(item.id) }><b class={ item.id === selected ? 'on' : null }>{ item.label }</b></Cell></Snippet>
+    </CellList>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import CellList from './CellList.compiled.js';
+import Cell from './Cell.compiled.js';
+
+// Each row is a snippet that a child list stamps: a row component handed the
+// item and a handler, with the selection in its content. The selection is this
+// view's state.
+export default class StampCells extends PuzzleView {
+  created() {
+    this.setState({ selected: null, title: 'Rows' });
+  }
+
+  events = { pick: (id) => this.setState({ selected: id }) };
+}
+</script>

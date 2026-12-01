@@ -33,6 +33,7 @@ LazyHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
         params: __P0,
+        o: this,
         in: (s, v) => (v[0] = s.a.index, v[1] = s.a.item?.name),
         fn: (s) => ([
             new ViewNode('span', { class: 'lazy-row' }, [
@@ -43,6 +44,7 @@ LazyHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'note',
         params: __P1,
+        o: this,
         in: (s, v) => (v[0] = s.a.item?.name),
         fn: (s) => ([
             new ViewNode('b', { class: 'lazy-note-filled' }, [

@@ -44,7 +44,7 @@ MarkRows.prototype.render = function () {
             '@change:bind': this.__bind(s.item ?? 0, 'done', 'c'),
           }, []),
         ]),
-        new ViewNode(SLOT_TAG, { name: 'note', args: { label: s.item?.label }, fallback: () => [
+        new ViewNode(SLOT_TAG, { name: 'note', args: { label: s.item?.label }, st: (s.c[0] ??= {}), fallback: () => [
           new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) }),
         ] }),
       ])
@@ -58,7 +58,7 @@ MarkRows.prototype.render = function () {
             '@change:bind': this.__bind(s.item ?? 0, 'done', 'c'),
           }, []),
         ]),
-        new ViewNode(SLOT_TAG, { name: 'tag', args: { label: s.item?.label }, fallback: () => [
+        new ViewNode(SLOT_TAG, { name: 'tag', args: { label: s.item?.label }, st: (s.c[0] ??= {}), fallback: () => [
           new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) }),
         ] }),
       ])

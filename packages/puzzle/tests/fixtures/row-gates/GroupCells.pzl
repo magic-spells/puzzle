@@ -1,0 +1,28 @@
+<puzzle-view>
+  <div>
+    <h1>{ title }</h1>
+    {#for group in groups}
+      <section>
+        <CellList items={ group.rows }>
+          <Snippet fits="row" item><Cell row={ item } @pick={ pick(group.id, item.id) }><b>{ group.name }: { item.label }</b></Cell></Snippet>
+        </CellList>
+      </section>
+    {/for}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import CellList from './CellList.compiled.js';
+import Cell from './Cell.compiled.js';
+
+// StampCells with the snippet declared in a row: each group has a list of its
+// own, and the row's content and handler read the group.
+export default class GroupCells extends PuzzleView {
+  created() {
+    this.setState({ title: 'Groups' });
+  }
+
+  events = { pick: () => {} };
+}
+</script>

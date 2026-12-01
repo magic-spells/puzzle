@@ -18,7 +18,7 @@ export default class Checker extends PuzzleView {
 
 import { ViewNode, SLOT_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, ctrl: true };
+const __L0 = { key: ViewNode.keyOf, ctrl: true, p: 1 };
 
 Checker.prototype.render = function () {
   const __d = this.getData();
@@ -32,9 +32,9 @@ Checker.prototype.render = function () {
           '@change:bind': this.__bind(s.item ?? 0, 'done', 'c'),
         }, []),
       ]),
-      new ViewNode(SLOT_TAG, { args: { item: s.item }, fallback: () => [
+      new ViewNode(SLOT_TAG, { args: { item: s.item }, st: (s.c[0] ??= {}), fallback: () => [
         new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) }),
       ] }),
     ])
-  , __L0, (s, v) => (v[0] = s.item?.done, v[1] = s.item, v[2] = s.item?.label)));
+  , __L0, (s, v) => (v[0] = s.item, v[1] = s.item?.done, v[2] = s.item?.label)));
 };

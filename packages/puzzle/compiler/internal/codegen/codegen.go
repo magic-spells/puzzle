@@ -932,6 +932,11 @@ func (c *compiler) emitVnode(it item, ind int, scope scopeMap) (string, error) {
 
 // emitSlot extends the existing marker shapes with a fresh args object while
 // keeping every no-args spelling byte-identical to its pre-D166 output.
+//
+// A marker that hands over arguments also names a slot, `st`, on the row or
+// the view around it: where the snippet that fills it keeps its last build
+// from one render to the next. One compiled marker inside a loop that is not a
+// list runs once per pass of the loop, so it has no slot (cachingAllowed).
 func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, error) {
 	if n.Name == "" && len(n.Args) == 0 && len(n.Children) == 0 {
 		return "new ViewNode(SLOT_TAG)", nil
@@ -942,11 +947,16 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 		attrs = append(attrs, "name: "+jsString(n.Name))
 	}
 	if len(n.Args) > 0 {
-		kvs, err := c.attrKVs("", n.Args, scope, false)
+		// The arguments are handed on, as a component's props are: the stamp
+		// compares what its body shows of them (rowinputs.go).
+		kvs, err := c.attrKVs("", n.Args, scope, true)
 		if err != nil {
 			return "", err
 		}
 		attrs = append(attrs, "args: "+attrObject(kvs, 0, true))
+		if c.cachingAllowed() {
+			attrs = append(attrs, "st: "+c.nextCacheSlot()+"{})")
+		}
 	}
 	if len(n.Children) > 0 {
 		// The fallback body (D141) is emitted as a thunk, never as the marker's
@@ -983,6 +993,7 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 //	new ViewNode(SNIPPET_TAG, {
 //	  fits: 'row',
 //	  params: __P0,
+//	  o: this,
 //	  p: 1,
 //	  in: (s, v) => (v[0] = s.a.row, v[1] = __d.mode),
 //	  fn: (s) => ([ … ]),
@@ -991,8 +1002,20 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 // The marker's arguments are at `s.a`, so a parameter `row` is `s.a.row` in
 // the body, where it shadows outer bindings. The body caches its handlers and
 // static subtrees on the state, as a row's does. `p` counts the inputs the
-// body hands on. A body that is not described has neither `p` nor `in`.
+// body hands on, and `ctrl` says it holds a controlled form value, as a list
+// meta does.
+//
+// `o` is the snippet's owner: the state of the row it is declared in, or the
+// view. The handlers the body caches are bound to it, so what a marker keeps
+// of the snippet is kept for that owner only.
+//
+// A body that is not described has none of `o`, `p`, `ctrl` and `in`, and is
+// stamped on a new state every time.
 func (c *compiler) emitSnippet(n *parser.Snippet, ind int, scope scopeMap) (string, error) {
+	owner := "this"
+	if row := c.rowScope(); row != nil {
+		owner = row.scope
+	}
 	c.decline(declineSnippet)
 	// The state takes the next row scope name. An authored binding around the
 	// snippet that is spelled the same way keeps its name, and the state takes
@@ -1027,8 +1050,12 @@ func (c *compiler) emitSnippet(n *parser.Snippet, ind int, scope scopeMap) (stri
 		sp(ind+2) + "fits: " + jsString(n.Fits) + ",\n" +
 		sp(ind+2) + "params: __P" + strconv.Itoa(site.id) + ",\n"
 	if site.declined == "" {
+		out += sp(ind+2) + "o: " + owner + ",\n"
 		if len(site.handed) > 0 {
 			out += sp(ind+2) + "p: " + strconv.Itoa(len(site.handed)) + ",\n"
+		}
+		if forBodyHasControl(n.Body) {
+			out += sp(ind+2) + "ctrl: true,\n"
 		}
 		out += sp(ind+2) + "in: " + site.inputsJS() + ",\n"
 	}

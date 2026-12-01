@@ -37,6 +37,7 @@ TurnRows.prototype.render = function () {
           new ViewNode(SNIPPET_TAG, {
             fits: '',
             params: __P0,
+            o: this,
             in: (s, v) => (v[0] = s.a.item?.label),
             fn: (s) => ([
                 new ViewNode('b', { '@click': (s.h0 ??= (event) => this.events.pickA(s.a.item)) }, [
@@ -49,6 +50,7 @@ TurnRows.prototype.render = function () {
           new ViewNode(SNIPPET_TAG, {
             fits: '',
             params: __P1,
+            o: this,
             in: (s, v) => (v[0] = s.a.item?.label),
             fn: (s) => ([
                 new ViewNode('b', { '@click': (s.h0 ??= (event) => this.events.pickB(s.a.item)) }, [

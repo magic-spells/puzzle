@@ -23,7 +23,7 @@ FallbackRows.prototype.render = function () {
 
   return new ViewNode('ul', {}, __l(this, this, 0, __d.rows, (s) =>
     new ViewNode('li', { key: s.k }, [
-      new ViewNode(SLOT_TAG, { name: 'row', args: { label: s.item?.label }, fallback: () => [
+      new ViewNode(SLOT_TAG, { name: 'row', args: { label: s.item?.label }, st: (s.c[0] ??= {}), fallback: () => [
         new ViewNode('span', {}, [
           new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) + '/' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
         ]),

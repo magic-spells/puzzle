@@ -56,6 +56,7 @@ SnippetsHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'heading',
         params: __P0,
+        o: this,
         in: (s, v) => (v[0] = s.a.group?.title, v[1] = __d.suffix),
         fn: (s) => ([
             new ViewNode('text', { value: __s(s.a.group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) + ' / ' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
@@ -64,6 +65,7 @@ SnippetsHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
         params: __P1,
+        o: this,
         in: (s, v) => (v[0] = s.a.group?.title, v[1] = s.a.user?.name, v[2] = __d.suffix),
         fn: (s) => ([
             new ViewNode('button', {
@@ -77,6 +79,7 @@ SnippetsHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: '',
         params: __P2,
+        o: this,
         in: (s, v) => (v[0] = s.a.group?.title, v[1] = __d.suffix),
         fn: (s) => ([
             new ViewNode('text', { value: 'default:' + __s(s.a.group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) + ':' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),

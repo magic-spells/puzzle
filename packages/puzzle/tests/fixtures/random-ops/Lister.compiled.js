@@ -17,14 +17,14 @@ export default class Lister extends PuzzleView {
 
 import { ViewNode, SLOT_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf };
+const __L0 = { key: ViewNode.keyOf, p: 1 };
 
 Lister.prototype.render = function () {
   const __d = this.getData();
 
   return new ViewNode('ul', {}, __l(this, this, 0, __d.items, (s) =>
     new ViewNode('li', { key: s.k }, [
-      new ViewNode(SLOT_TAG, { args: { item: s.item }, fallback: () => [
+      new ViewNode(SLOT_TAG, { args: { item: s.item }, st: (s.c[0] ??= {}), fallback: () => [
         new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) }),
       ] }),
     ])

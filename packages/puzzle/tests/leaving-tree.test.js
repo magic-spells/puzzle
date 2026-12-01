@@ -27,6 +27,7 @@ import Tabs from './fixtures/leaving-tree/Tabs.compiled.js';
 import HookTabs from './fixtures/leaving-tree/HookTabs.compiled.js';
 import FrameTabs from './fixtures/leaving-tree/FrameTabs.compiled.js';
 import StoreTabs from './fixtures/leaving-tree/StoreTabs.compiled.js';
+import StampTabs from './fixtures/leaving-tree/StampTabs.compiled.js';
 import Reopen from './fixtures/leaving-tree/Reopen.compiled.js';
 import Nest from './fixtures/leaving-tree/Nest.compiled.js';
 import Extras from './fixtures/leaving-tree/Extras.compiled.js';
@@ -250,14 +251,19 @@ describe('a keyed wrapper that leaves, and the wrapper that replaces it', () => 
 	});
 
 	// A hybrid page: the router takes over a prerendered container, and every
-	// component on the page is built before the first mount.
-	it('holds for the first swap on a prerendered page', async () => {
+	// component on the page is built before the first mount. A slot marker
+	// keeps the nodes its snippet was stamped with then, so the new wrapper
+	// gets the same vnodes from it as it gets from a host's rows.
+	it.each([
+		['the rows of the host', StoreTabs],
+		['the nodes a slot marker keeps for its snippet', StampTabs],
+	])('holds for the first swap on a prerendered page, over %s', async (_name, Host) => {
 		const target = document.body.appendChild(document.createElement('div'));
 		target.setAttribute('data-puzzle-ssg', '');
 		app = new PuzzleApp({
 			target,
 			models,
-			routes: [{ path: '/', view: StoreTabs }],
+			routes: [{ path: '/', view: Host }],
 			routerMode: memoryRouter(),
 			beforeMount: ({ store }) => seed(store),
 		});

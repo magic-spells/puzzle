@@ -1,0 +1,9 @@
+<puzzle-view>
+  <div class="leaf"><Slot name="cell" value="x" /></div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+export default class RelayLeaf extends PuzzleView {}
+</script>

@@ -54,6 +54,7 @@ SnippetRows.prototype.render = function () {
           new ViewNode(SNIPPET_TAG, {
             fits: '',
             params: __P1,
+            o: s,
             in: (s1, v) => (v[0] = s.item?.label, v[1] = s1.a.n, v[2] = __d.suffix),
             fn: (s1) => ([
                 new ViewNode('i', { '@click': (s1.h0 ??= (event) => this.events.pick(s.item, s1.a.n)) }, [

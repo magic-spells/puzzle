@@ -19,8 +19,8 @@
  * shows, and a row is built again when one of them has changed (`changed`).
  *
  * The import is injected only by a module that actually lowers a loop, exactly
- * the way `displayValue as __s` is — so a loop-free app never pulls this module
- * into its bundle.
+ * the way `displayValue as __s` is. A loop-free app pulls in only `stamp` and
+ * what it calls, and only when it uses snippets.
  *
  * The returned array is spliced exactly where the `.map()` result was, so keyed
  * reconciliation, mixed keyed/unkeyed pairing, leaving rows, FLIP and the shared
@@ -37,9 +37,8 @@
 
 import { RENDER_REV } from '../renderRev.js';
 import { devperfListRows } from '../devperf.js';
+import { ViewNode, SNIPPET_TAG } from './ViewNode.js';
 import { isControlTag, propsEqual } from './viewManager.js';
-
-/** @import { ViewNode } from './ViewNode.js' */
 
 /**
  * One row's persistent state — the scope object the compiled row factory
@@ -149,10 +148,7 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
 			// it (viewManager's reassertControls): the contract patchAttrs and
 			// syncControl carry for every other subtree (§3.2). Collected once
 			// per build, walked once per pass: O(controls).
-			if (ctrl) {
-				const controls = collectControls(row.vnode);
-				if (controls) row.vnode.controls = controls;
-			}
+			if (ctrl) collectControls(row.vnode);
 		} else {
 			cached++;
 			// Proof mode (the last section of this file): when it is switched on,
@@ -189,7 +185,7 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
  * `inputs` is the row's compiled inputs function. It writes every value the
  * row shows into the array it is given, always at the same positions. The
  * first `handed` of them are values the row only hands on: a component's prop
- * value, the target of a two-way bind.
+ * value, a slot marker's argument, the target of a two-way bind.
  *
  * - A primitive, `null`, `undefined` or a function has changed when it is a
  *   different value (`Object.is`, so `NaN` equals `NaN`).
@@ -203,9 +199,11 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
  * The arrays are recycled. A row's old array becomes the next row's scratch
  * (`block.t`), so a pass over rows that already exist allocates nothing.
  *
- * @param {ListBlock} block
- * @param {ListRow} row
- * @param {(row: ListRow, out: any[]) => unknown} inputs
+ * A slot marker's slot is a row too, and its own block (`stamp`).
+ *
+ * @param {{ t?: any[] | null }} block
+ * @param {{ v: any[] | null, r: number[] | null }} row
+ * @param {(row: any, out: any[]) => unknown} inputs
  * @param {number} [handed] how many of the values, from the first, are handed on
  *   (none when it is missing)
  * @returns {boolean}
@@ -244,6 +242,74 @@ export function changed(block, row, inputs, handed) {
 		dirty = true;
 	}
 	return dirty;
+}
+
+/**
+ * One build of a snippet at one marker: the scope object its compiled body
+ * receives. `a` is the marker's arguments and `c` the body's static subtrees,
+ * and the body adds its handlers as `h0…`, as a row's does. `n` is the nodes
+ * the build made. `params` and `o` say whose build it is.
+ *
+ * @typedef {{ a: object, c: any[], n?: ViewNode[], params: unknown, o: unknown }} StampState
+ */
+
+/**
+ * Stamp a snippet at a marker: the nodes its body renders for the marker's
+ * arguments. Slot expansion calls it for every marker a snippet fills, in the
+ * browser and in both prerender modes.
+ *
+ * A snippet is compiled as a one-row list, with its values listed by `in`. A
+ * marker that names a slot (`st`, on the receiving component's row or view)
+ * keeps the snippet's last build there (`s`), beside the values that build
+ * showed. The slot is the row `changed` compares, with the current arguments
+ * at `a`, and its own block. The body is rendered again when a value it shows
+ * has changed. Otherwise the last build's nodes are returned: the same
+ * objects, so the patcher leaves them and the components under them alone.
+ *
+ * One state is one build. A build that is kept is still what the page shows,
+ * so the handlers it cached read the arguments of the current stamp. A build
+ * that is replaced keeps the arguments it had, and the next build has a state
+ * of its own: a child that is being torn down, or that calls back later, acts
+ * on what it showed.
+ *
+ * A build is kept only for the declaration and the owner that made it.
+ * `params` is one array per `<Snippet>`, so two snippets that take turns at a
+ * marker share nothing. `o` is what the body's cached handlers are bound to:
+ * the view that declares the snippet, or the state of the row it is declared
+ * in, which is new on every pass for a row with no key.
+ *
+ * `in` and `fn` are always the current vnode's: they close over the data of
+ * the caller's last render.
+ *
+ * A marker with no slot, and a snippet with no `in` (a body the compiler does
+ * not describe, a vnode written by hand), are stamped on a new state.
+ *
+ * @param {Record<string, any>} snippet the `<Snippet>` vnode's attributes
+ * @param {Record<string, any>} marker the marker's attributes
+ * @returns {ViewNode[]}
+ */
+export function stamp(snippet, marker) {
+	const a = marker.args || {};
+	const slot = marker.st;
+	if (!slot || !snippet.in) return snippet.fn({ a, c: [] });
+	/** @type {StampState | null} */
+	let s = slot.s;
+	// Another declaration's build, or another owner's, is not compared with.
+	if (!s || s.params !== snippet.params || s.o !== snippet.o) s = slot.v = slot.r = slot.t = null;
+	slot.a = a;
+	if (changed(slot, slot, snippet.in, snippet.p) || !s?.n) {
+		// In the slot before the body runs, so a body that throws is rendered
+		// again by the next stamp.
+		s = slot.s = { a, c: [], params: snippet.params, o: snippet.o };
+		s.n = snippet.fn(s);
+		// A kept build is not patched. Each of its roots answers for the controls
+		// under it, as a row does (listRows).
+		if (snippet.ctrl) s.n.forEach(collectControls);
+	} else {
+		s.a = a;
+		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) proveStamp(snippet, s);
+	}
+	return s.n;
 }
 
 /** @type {unknown[]} */
@@ -366,9 +432,9 @@ function newRow(k, item, i, gen) {
 }
 
 /**
- * Collect the controlled form vnodes inside a freshly built row (§3.2).
- * Returns null when there are none, so the common row stores nothing and
- * `reassertControls` finds no list on it.
+ * Give a freshly built row, or one root of a freshly built stamp, the list of
+ * the controlled form vnodes inside it (§3.2). There is no list when there
+ * are none, so `reassertControls` finds nothing on the common row.
  *
  * A COMPONENT vnode is walked through, never checked itself: its children are the
  * parent's slot content, which the child places by reference, and a cached row
@@ -387,14 +453,13 @@ function newRow(k, item, i, gen) {
  * before that ever happens. The portaled vnodes keep usable `el` links (they live
  * in the outlet), so re-asserting from here is the same work patchAttrs would do.
  *
- * @param {ViewNode} vnode
- * @returns {ViewNode[] | null}
+ * @param {ViewNode & { controls?: ViewNode[] }} vnode
  */
 function collectControls(vnode) {
 	/** @type {ViewNode[]} */
 	const out = [];
 	collectInto(vnode, out);
-	return out.length > 0 ? out : null;
+	if (out.length > 0) vnode.controls = out;
 }
 
 /**
@@ -433,7 +498,8 @@ function warnDuplicateListKey(key) {
 // mode checks the claim. While `globalThis.__PUZZLE_PROVE_ROWS__` is a function,
 // every row a pass returns from the cache is also built a second time, on a
 // throwaway row state, and the fresh vnodes are compared with the cached ones.
-// The function receives one line for each row that differs.
+// The function receives one line for each row that differs. A snippet's stamp
+// that is kept is the same claim, checked the same way.
 //
 // The row is not repaired: the pass still returns the cached vnode, so a
 // development render shows what a production render shows. Every caller sits
@@ -446,7 +512,9 @@ function warnDuplicateListKey(key) {
 // it is built whole from fresh blocks. The row's expressions do run again:
 // getters, library functions, and `__bind`. While it runs the view carries
 // `__proving`, which keeps those nested passes out of the list counters and
-// the binds out of `__bind`'s record (PuzzleView.js).
+// the binds out of `__bind`'s record (PuzzleView.js). A snippet's body belongs
+// to another view, which is not known where it is stamped, so a bind in a
+// stamp's second build is recorded as a build's is.
 
 /**
  * @param {import('./PuzzleView.js').PuzzleView} view
@@ -457,22 +525,49 @@ function warnDuplicateListKey(key) {
 function proveRow(view, id, row, factory) {
 	const report = globalThis.__PUZZLE_PROVE_ROWS__;
 	if (typeof report !== 'function') return;
-	const path = tagName(row.vnode.tag);
-	let found;
 	view.__proving = true;
-	try {
-		found = vnodeDiff(row.vnode, factory(newRow(row.k, row.item, row.i, row.gen)), path);
-	} catch (error) {
-		// A throw must not leave this function: it would abort a render that
-		// succeeds with proof mode off.
-		found = `${path}: the fresh build threw ${error}`;
-	} finally {
-		view.__proving = false;
-	}
+	const found = rebuilt(row.vnode, () => factory(newRow(row.k, row.item, row.i, row.gen)));
+	view.__proving = false;
 	if (found) {
 		report(
 			`[puzzle] row cache proof: ${view.constructor.name} list #${id} key ${describe(row.k)} at ${found}`
 		);
+	}
+}
+
+/**
+ * A stamp's nodes are compared as the children of one vnode.
+ *
+ * @param {Record<string, any>} snippet the `<Snippet>` vnode's attributes
+ * @param {StampState} s a build this pass keeps
+ */
+function proveStamp(snippet, s) {
+	const report = globalThis.__PUZZLE_PROVE_ROWS__;
+	if (typeof report !== 'function') return;
+	const found = rebuilt(
+		new ViewNode(SNIPPET_TAG, {}, s.n),
+		() => new ViewNode(SNIPPET_TAG, {}, snippet.fn({ a: s.a, c: [] }))
+	);
+	if (found) {
+		report(`[puzzle] row cache proof: snippet "${snippet.fits}" (${snippet.params}) at ${found}`);
+	}
+}
+
+/**
+ * Where a kept vnode and a second build of it first differ, or ''. A throw
+ * does not leave this function: it would abort a render that succeeds with
+ * proof mode off.
+ *
+ * @param {ViewNode} kept
+ * @param {() => ViewNode} build
+ * @returns {string}
+ */
+function rebuilt(kept, build) {
+	const path = tagName(kept.tag);
+	try {
+		return vnodeDiff(kept, build(), path);
+	} catch (error) {
+		return `${path}: the fresh build threw ${error}`;
 	}
 }
 
@@ -491,7 +586,8 @@ function proveRow(view, id, row, factory) {
  * - A slot marker that showed its fallback holds the built body in `children`
  *   and no thunk (viewManager's `fill`). The fresh marker is filled the same
  *   way first, so the two bodies are compared. A fallback nothing showed is
- *   never built.
+ *   never built. A marker's slot (`st`) is where its stamps are kept, not
+ *   something it shows, so the fresh marker is given the cached one's.
  * - A record prop changes in place, so it is the same value on both sides.
  *   patch() returns early for a reused vnode and never hands the record on, so
  *   a record the mounted child has not seen change is a difference
@@ -504,9 +600,12 @@ function proveRow(view, id, row, factory) {
  */
 function vnodeDiff(a, b, path) {
 	if (a.tag !== b.tag) return miss(path + '.tag', tagName(a.tag), tagName(b.tag));
-	if (a.isSlot && a.attrs.fallback === null && b.attrs.fallback) {
-		b.children = b.attrs.fallback();
-		b.attrs.fallback = null;
+	if (a.isSlot) {
+		if (a.attrs.st) b.attrs.st = a.attrs.st;
+		if (a.attrs.fallback === null && b.attrs.fallback) {
+			b.children = b.attrs.fallback();
+			b.attrs.fallback = null;
+		}
 	}
 	let found =
 		valueDiff(a.key, b.key, path + '.key', true) ||

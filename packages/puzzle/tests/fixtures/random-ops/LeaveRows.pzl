@@ -1,0 +1,26 @@
+<puzzle-view>
+  <div>
+    {#if show}
+      <Fader key={ turn } items={ rows }>
+        <Snippet item><RowItem item={ item } @pick={ pick(item) } /></Snippet>
+      </Fader>
+    {/if}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Fader from './Fader.compiled.js';
+import RowItem from './RowItem.compiled.js';
+import { record } from './log.js';
+
+// The component that stamps the snippet leaves with an animation: hidden and
+// shown again, or replaced by a new one under another key.
+export default class LeaveRows extends PuzzleView {
+  created() {
+    this.setState({ show: true, turn: 0 });
+  }
+
+  events = { pick: record('pick') };
+}
+</script>

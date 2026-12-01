@@ -1,0 +1,13 @@
+<puzzle-view>
+  <div class="pane"><Children id={ id } /></div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+export default class Pane extends PuzzleView {
+  data({ props }) {
+    return { id: props.id };
+  }
+}
+</script>

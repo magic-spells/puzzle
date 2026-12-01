@@ -196,6 +196,7 @@ RecordRows.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
         params: __P0,
+        o: this,
         in: (s, v) => (v[0] = s.a.item?.label, v[1] = __d.suffix),
         fn: (s) => ([
             new ViewNode('button', {
