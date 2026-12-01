@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// What a CACHED row must still behave like (D170 Consequences — the
+// What a REUSED row must still behave like (D170 Consequences — the
 // browser-identity checks).
 //
 // A reorder that returns every row from the list block's cache is the sharpest
@@ -131,7 +131,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-describe('a reorder over cached rows', () => {
+describe('a reorder over reused rows', () => {
 	it('keeps focus and typed text through a cached pass that does not reorder', async () => {
 		const view = await mountAttached(seed());
 		const loose = view.find('[data-id="b"] .loose');

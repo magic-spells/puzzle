@@ -11,7 +11,7 @@
 // A call with no inputs function builds every row on every pass. These tests
 // drive the block directly (the algorithm) and through a mounted view (the
 // consequences the patcher sees), because the whole value of the feature is an
-// object identity: a cached row is only free because `patch()` short-circuits
+// object identity: a reused row is only free because `patch()` short-circuits
 // on it. tests/list-changed.test.js covers the compare of one value.
 //
 // The oracle everywhere is the FACTORY: it records the key of every row it is
@@ -546,7 +546,7 @@ describe('list block — row lifetime', () => {
 	});
 });
 
-describe('list block — controlled values in a cached row', () => {
+describe('list block — controlled values in a reused row', () => {
 	it('collects controls when meta.ctrl and re-asserts a drifted value', async () => {
 		const store = new Store({ todo: Todo });
 		const todo = store.createRecord('todo', { id: 'a', text: 'typed' });

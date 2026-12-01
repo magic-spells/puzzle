@@ -101,7 +101,7 @@ describe('lazy marker fallbacks (D141)', () => {
 		expect(objectWarnings(warn)).toEqual([]);
 	});
 
-	it('builds an unfilled fallback once per marker and reuses it for a clean cached row', async () => {
+	it('builds an unfilled fallback once per marker, and not again for a reused row', async () => {
 		// Proof mode would build the fallback of a reused row again, and be counted.
 		vi.stubGlobal('__PUZZLE_PROVE_ROWS__', undefined);
 		const { formatters, probe, probeName } = probeFormatters();
@@ -118,7 +118,7 @@ describe('lazy marker fallbacks (D141)', () => {
 		const firstName = el.querySelector('.lazy-name');
 
 		// setState re-renders without re-running data(). No row of either loop
-		// shows a value that changed, so the block hands back the same cached row
+		// shows a value that changed, so the block hands back the same row
 		// vnodes, and each marker's fallback — built once, on first use — keeps its
 		// vnode identity, so there is no rebuild and no DOM churn. (Until the rows
 		// were compared by the values they show, the `rows` loop, whose items are

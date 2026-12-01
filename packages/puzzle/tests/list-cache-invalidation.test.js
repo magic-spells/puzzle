@@ -10,7 +10,7 @@
 // that shows the same values as before.
 //
 // The last block pins an errorView retry reaching a failed child that is
-// sitting under a cached row: the owner's refresh would otherwise short-circuit
+// sitting under a reused row: the owner's refresh would otherwise short-circuit
 // at the row root and never revisit the destroyed child below it (the retry's
 // one-shot walk — tests/failed-child-under-cached-vnode.test.js covers the
 // slot-content and no-errorView shapes).
