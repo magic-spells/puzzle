@@ -107,27 +107,18 @@ func (c *compiler) absorb(f *exprFacts, scope scopeMap) {
 	}
 }
 
-// siteOwning returns the site whose state `name` currently reads (a row's item
-// or counter, a snippet's parameter), or nil when the binding is something
-// else (a range variable, `event`).
-func siteOwning(loops []*loopSite, scope scopeMap, name string) *loopSite {
-	if i := siteIndexOwning(loops, scope, name); i >= 0 {
-		return loops[i]
-	}
-	return nil
-}
-
-// siteIndexOwning is siteOwning by index, so a caller can tell an enclosing
-// site's local from the innermost one's. -1 when nothing owns the name.
-func siteIndexOwning(loops []*loopSite, scope scopeMap, name string) int {
+// owned reports whether `name` currently reads a site's state (a row's item or
+// counter, a snippet's parameter) and not some other binding (a range
+// variable, `event`).
+func owned(loops []*loopSite, scope scopeMap, name string) bool {
 	js := scope[name]
-	for i := len(loops) - 1; i >= 0; i-- {
-		switch s := loops[i].scope; js {
+	for _, site := range loops {
+		switch s := site.scope; js {
 		case s + ".item", s + ".i", s + ".a." + name:
-			return i
+			return true
 		}
 	}
-	return -1
+	return false
 }
 
 // bareBinding binds an AUTHORED name that stays BARE in the emitted JS and
@@ -177,7 +168,7 @@ func (c *compiler) enter(site *loopSite) (leave func()) {
 // rowStable returns the row scope a handler is cached on, or nil when it must
 // stay a fresh closure. A handler is the same function for the life of the
 // innermost row when every binding its arguments captured belongs to a site
-// (siteOwning): it reads them off the live states when it fires. A range-loop
+// (owned): it reads them off the live states when it fires. A range-loop
 // variable is bound again on each pass of its loop, so a closure over one
 // stays fresh even when a row scope is available. The handler
 // emitter and the static-subtree classifier both ask here, so a cell holding
@@ -187,7 +178,7 @@ func (c *compiler) rowStable(ev eventValue, scope scopeMap) *loopSite {
 		return nil
 	}
 	for _, name := range ev.refs {
-		if siteOwning(c.loops, scope, name) == nil {
+		if !owned(c.loops, scope, name) {
 			return nil
 		}
 	}

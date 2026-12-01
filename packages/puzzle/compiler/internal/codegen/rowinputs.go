@@ -163,7 +163,7 @@ func (ls *lister) liftable(n expr.Node) (ok, reads bool) {
 			ok = false
 		case *expr.Identifier:
 			kind, _ := ls.resolve(n.Name)
-			if kind == refData || kind == refBinding && siteIndexOwning(ls.loops, ls.scope, n.Name) >= 0 {
+			if kind == refData || kind == refBinding && owned(ls.loops, ls.scope, n.Name) {
 				reads = true
 			} else {
 				ok = false
