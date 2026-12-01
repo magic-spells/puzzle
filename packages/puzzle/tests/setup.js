@@ -31,8 +31,8 @@ if (typeof jsdom !== 'undefined') {
 //
 // A suite that counts how often a row's render function or a library function
 // runs switches it off, because the second build would be counted too:
-// `globalThis.__PUZZLE_PROVE_ROWS__ = undefined;` at the top of the file.
-/** @type {string[]} */
+// `globalThis.__PUZZLE_PROVE_ROWS__ = undefined;` at the top of the file, or
+// `vi.stubGlobal('__PUZZLE_PROVE_ROWS__', undefined)` in the one test.
 const rowProofs = [];
 globalThis.__PUZZLE_PROVE_ROWS__ = (report) => rowProofs.push(report);
 const failOnRowProof = () => {
