@@ -10,7 +10,7 @@
 //
 // The fixtures are compiled templates (tests/fixtures/leaving-tree, `npm run
 // build:leaving-tree`). `ref=` is a compile error inside a `{#for}`, so the ref
-// case keeps a hand-built vnode instead.
+// case is content the compiler keeps on the view (a static subtree), not a row.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeAnimate, mountView, settled } from '../client-runtime/testing/index.js';
 import { Store } from '../client-runtime/datastore/store.js';
@@ -29,6 +29,7 @@ import FrameTabs from './fixtures/leaving-tree/FrameTabs.compiled.js';
 import Reopen from './fixtures/leaving-tree/Reopen.compiled.js';
 import Nest from './fixtures/leaving-tree/Nest.compiled.js';
 import Extras from './fixtures/leaving-tree/Extras.compiled.js';
+import Still from './fixtures/leaving-tree/Still.compiled.js';
 
 class Todo extends PuzzleModel {
 	static schema = { id: Puzzle.string().primary(), name: Puzzle.string() };
@@ -89,7 +90,7 @@ function keeping(Wrapper) {
 	return class Kept extends PuzzleView {
 		created() {
 			this.setState({ tab: 'one' });
-			this.kept = [h('li', { class: 'kept', ref: this.__ref('row') })];
+			this.kept = [h('li', { class: 'kept' })];
 		}
 		render() {
 			return h('div', {}, [h(Wrapper, { key: this.getData().tab }, this.kept)]);
@@ -143,15 +144,15 @@ describe('a keyed wrapper that leaves, and the wrapper that replaces it', () => 
 	});
 
 	it('keeps a ref on the element the new wrapper mounted', async () => {
-		await mountHost(keeping(Panel));
-		const before = view.instance.refs.row;
+		await mountHost(Still);
+		const before = view.instance.refs.still;
 		await set('tab', 'two');
-		const after = view.instance.refs.row;
+		const after = view.instance.refs.still;
 		expect(after).not.toBe(before);
 
 		await finish();
 		expect(before.isConnected).toBe(false);
-		expect(view.instance.refs.row).toBe(after);
+		expect(view.instance.refs.still).toBe(after);
 		expect(after.isConnected).toBe(true);
 	});
 

@@ -1,0 +1,20 @@
+<puzzle-view>
+  <div class="tabs">
+    <Panel key={ tab }>
+      <p class="still" ref="still"><b>one</b><i>two</i></p>
+    </Panel>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Panel from './Panel.compiled.js';
+
+// A keyed wrapper over content with no data in it. The compiler keeps such a
+// subtree on the view, so each wrapper gets the same vnodes, `ref` included.
+export default class Still extends PuzzleView {
+  created() {
+    this.setState({ tab: 'one' });
+  }
+}
+</script>
