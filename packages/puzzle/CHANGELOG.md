@@ -234,38 +234,38 @@ the same version.
 
 - **Rows of plain objects are reused.** A row is compared by the values it
   shows, not by the object behind it, so a list rebuilt from copies with the
-  same values draws nothing, and a field changed in place on a plain object
-  *is* drawn on the next render. Rows of plain objects used to be drawn on
-  every render.
+  same values draws nothing, unless a row hands its item to a component or a
+  bound control: a copy is a different object, so that row is drawn. A field
+  changed in place on a plain object *is* drawn on the next render when the
+  row shows it. Rows of plain objects used to be drawn on every render.
 - **Rows that show a relation, a getter or a deep path are reused too.**
   `{ post.author.name }`, or a getter such as `{ todo.label }`, is compared as
-  the value it shows, so the row is drawn when that value changes and left
-  alone when it does not.
+  the value it shows, so the row is drawn on the next render of the list's
+  view when that value changed, and left alone when it did not.
 - **A field assigned straight onto a record shows on the next render.**
   `todo.title = 'x'` still notifies nobody, so nothing asks for a render, but
   the next render of the list's view draws that row. Change records through
   `update()` so the view renders on its own.
-- **A component in a row renders again only when it needs to:** when one of
-  its props changed, when its row was drawn again, or when its own data
-  changed. A field the child reads off a plain object that was changed in
-  place, and that the row does not show itself, does not reach the child until
-  the object is replaced. In a row of plain objects, a child with slot content
-  used to render on every render of the list's view.
+- **A component in a row of plain objects renders less often.** Such rows
+  used to be drawn on every render of the list's view, so a child given slot
+  content, or a prop that is new on every build (an object or array literal,
+  the result of a function call, `NaN`), rendered every time. It now renders
+  only when its row is drawn again. A child given the same plain object still
+  does not see a field changed in place on it: pass a new object, or pass the
+  field itself as a prop.
 - **Functions called in a row are taken as pure.** A reused row does not call
   them again, so an app function that reads the clock, a module variable or the
   store shows a stale value. Compute such a value in `data()` and pass it in.
   `timeago` is known to read the clock: a row that calls it is drawn every time.
 - **Some rows are still drawn on every render.** A row that holds another
   `{#for}` (its inner rows are reused), declares a `<Snippet>`, holds a handler
-  that reads view data or calls a function, holds slot fallback content that
-  reads view data, passes an arrow to an app function, calls `timeago`, or
-  selects a `<Component>` from a module `let` is drawn every time. For a row of
-  store records this is new: a component in such a row refreshes on every
-  render of the list's view, runs its `data()` and `afterUpdate()`, and a value
-  typed into a control it owns goes back to the model value.
+  that reads view data, calls a function or picks its handler with `? :`,
+  holds slot fallback content that reads view data, passes an arrow to an app
+  function, calls `timeago`, selects a `<Component>` from a module `let`, or
+  holds an `island` whose content is not fixed is drawn every time.
 - **An unchanged row costs almost nothing to patch.** The patcher hands a
-  reused row back without walking it, and skips the move pass when no keyed row
-  moved.
+  reused row back without walking it, and skips the move pass when no row
+  moved, was added or was removed.
 - **Development: the `list-rows` event has no `conservative` field**, and the
   dev counters no longer count conservative list sites.
 

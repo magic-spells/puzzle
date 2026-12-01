@@ -16,8 +16,8 @@ connections:
   - COMPONENT-PUZZLE-MODEL
   - FLOW-REACTIVITY
   - DOC-VIEW-LIFECYCLE
-verified_at: '2026-12-01T15:22:01.729Z'
-verified_sha: fa965b930fec8d04260b6838e50ebeac63246959
+verified_at: '2026-12-01T15:54:01.444Z'
+verified_sha: f252b7f429f13da1a4f18caef7229d21752c10ee
 ---
 
 # D170 — Persistent list blocks and an incremental virtual DOM
@@ -94,30 +94,39 @@ should cost almost nothing.
    is recorded where the row's render code is written: a value position
    (`valueInto`), a handler (the caching verdict in `attrKV`) and a bind
    target (`autoBindKV`). A value cannot reach the render function without
-   being listed.
+   passing the lister. Module bindings the lister cannot read (imports and
+   constants in a `<Component is>` selector) are taken as fixed.
 4. **Rows the compiler does not describe** get no inputs function and are
    built on every pass. The reasons (`decline*` in `rowinputs.go`): the row
    holds another list (when an outer row is reused its inner list does not
-   run); it declares a `<Snippet>`; it holds a handler that is not cached, slot
-   fallback content that reads view data, or an arrow passed to an app
+   run); it declares a `<Snippet>`; it holds a handler that is not cached (one
+   that reads view data, calls a function, or picks its handler with `? :`),
+   slot fallback content that reads view data, or an arrow passed to an app
    function (each runs later with the view data of the render that built
    it); it calls a clock function (`timeago`); it selects a `<Component>` from
    a reassignable module binding; it holds an island whose seed is not fixed
-   (a remount needs a fresh seed). The rows of an inner list are described
-   like any other, so in a rows-by-columns table every outer row is rebuilt
-   and only the cells whose values changed are.
+   (a remount needs a fresh seed). A snippet declared inside a loop that is
+   not a list is not described either (`declineLoopVariable`). The rows of an
+   inner list are described like any other, so in a rows-by-columns table
+   every outer row is rebuilt and only the cells whose values changed are.
+   Limit: a declined row of store records is built on every render of its
+   view, where the record revision alone would have kept it. A child in it
+   runs `data()` again only when that build hands it a new prop value (a
+   handler closure that reads view data is new every build); with equal props
+   it renders again only if it takes slot content.
 5. **`patch()` short-circuits when old and new are the same object.**
    `reuse()` holds every duty of an identical vnode: a live component's `el`
    is refreshed from the instance (a child can replace its root) and a routed
    pin is marked placed; controlled form values are re-asserted
    (`reassertControls`); and it declines, sending the vnode down the ordinary
    path, for a component with no live instance or one marked `__walk`, and for
-   any element while an error-view walk is on. `patchKeyedChildren` first
-   tries **nothing moved**: same length, each new child the same object as the
-   old one at its index or a rebuilt vnode with the same key and tag and no
-   `el`, and no `flip` row. Then it patches index by index, back to front,
-   and an identical child costs one `reuse()` call. Any move, insert, removal
-   or `flip` row takes the full keyed path. Slot expansion marks a vnode
+   any element while a `__walk` render is on (after a failed mount, a failed
+   takeover, or an errorView retry). `patchKeyedChildren` first tries
+   **nothing moved**: same length, each new child the same object as the old
+   one at its index or a rebuilt vnode with the same key and tag and no `el`,
+   and no `flip` row. Then it patches index by index, back to front, and an
+   identical child costs one `reuse()` call. Any move, insert, removal or
+   `flip` row takes the full keyed path. Slot expansion marks a vnode
    `noSlot` the first time it finds no marker below it, so a reused row or
    static subtree is not walked again.
 6. **Controlled values in a row.** The block collects the row's controlled
@@ -159,10 +168,14 @@ should cost almost nothing.
     notification by [[DECISION-D161-AUTO-FETCHING-FINDS]]'s early return.
 
 **A child component in a row renders again** when one of its props changed
-(`propsEqual`), when its row was rebuilt (a value the row shows changed, slot
-content included), or when its own state or store data changed. A plain object
-changed in place and handed to such a child is not seen by the child unless the
-row also shows the changed field, which is `propsEqual`'s own limit.
+(`propsEqual` in `patchComponent`, which re-runs its `data()`), when its own
+state or store data changed, or, if it takes slot content, when its row was
+rebuilt (`applyParentUpdate` re-renders it with the new slot content, without
+`data()`). A child with no slot content and equal props is not rendered when
+its row is rebuilt. So a field the child reads off a plain object that was
+changed in place does not reach the child until the object is replaced, even
+when the row shows that field too. Pass a new object, or pass the field
+itself as a prop.
 
 **Functions are taken as pure.** A reused row does not call its functions
 again, and the check never runs them. An app function that reads the clock, a
@@ -232,16 +245,16 @@ not for `listBlock.js`.
 ## Alternatives rejected
 
 - **Reuse a row while its item and the view state it reads are unchanged.**
-  The rule this replaced: a record row was reused while its identity and
-  revision held, a plain-object row was always rebuilt, and a per-render root
-  dirty mask over the view-state keys the body read (`Class.__roots`, capped
-  at 31) rebuilt every row of a site when one of them changed. Relations,
-  getters and deep paths made a site "conservative" and never cached. It lost
+  The rejected rule: a record row is reused while its identity and revision
+  hold, a plain-object row is always rebuilt, and a per-render root dirty
+  mask over the view-state keys the body reads (`Class.__roots`, capped at
+  31) rebuilds every row of a site when one of them changes. Relations,
+  getters and deep paths make a site "conservative" and never cached. It lost
   on measurement: selecting one row of 1,000 plain rows rebuilt and diffed all
   1,000 (9.3 ms against Vue's 2.1 at 4x CPU slowdown), and 57% of that went to
-  comparing the 998 rows that did not change. The mask was also a per-render
-  difference, so a site that skipped a render needed a "missed a render"
-  guard and a render counter on every view. Comparing each shown value needs
+  comparing the 998 rows that did not change. The mask is also a per-render
+  difference, so a site that skips a render needs a "missed a render" guard
+  and a render counter on every view. Comparing each shown value needs
   neither.
 - **Row blocks: a row with no virtual DOM, cloned from a template.** Of 228
   real list bodies the long data lists are a single row component or hold a

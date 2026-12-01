@@ -12,8 +12,8 @@ connections:
   - DECISION-D186-DYNAMIC-URL-SAFETY
   - DECISION-D144-PORTAL
   - DECISION-D204-ROW-PROOF
-verified_at: '2026-12-01T15:37:07.446Z'
-verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
+verified_at: '2026-12-01T15:54:01.444Z'
+verified_sha: f252b7f429f13da1a4f18caef7229d21752c10ee
 ---
 
 The contract for templates: the `@event` handler convention and modifiers, the template grammar, DOM islands, inline SVG, composition markers and `<Portal>`, list keying and row caching, cached handlers, accessibility warnings, raw blocks, snippets, component families, translations and `<Component>`. The expression grammar's tables (literals, method table, globals, operators) are normative here by reference: [[DOC-LANGUAGE-CORE]] "Expressions" ([[DECISION-D176-EXPRESSION-LANGUAGE]]). [[DOC-SPEC]] has the section index.
@@ -214,17 +214,28 @@ Three tags, one role each (D134): **`<Children>`** is the default marker (call-s
 - **Null keys warn** once, naming the item shape, and the list degrades to positional diffing; duplicate keys warn separately. Range loops key by the generated number, unique within the loop only.
 - **One key space per element (D58).** Keyed children of one element share one key space, so two sibling `{#for}` loops whose rows share a tag and a key (two range loops of `<span>`, item loops with overlapping ids) collide. The DOM stays right — each old child is claimed by at most one new row, and a repeat mounts fresh — but rows sharing a key can trade elements, component state and focus, or be unmounted and mounted again (exit animation, `destroyed()`/`mounted()`, local state lost). Give one loop its own keys (`{#for 1...count, n}<span key={ 'off' + n }>`) or wrap each loop in its own element.
 
-**The row rule (D170).** An item-form `{#for}` keeps one row per key while the list shows that key. On a render of its view, **a row is drawn again only when a value it shows has changed**. Every other row is left exactly as it is, DOM, components and all. The compiler lists, for each `{#for}`, every value a row shows and every value it hands on, and the runtime compares them with the last render:
+**The row rule (D170).** An item-form `{#for}` keeps one row per key while the list shows that key. On a render of its view, **a row is drawn again only when a value it shows or hands on has changed**. Every other row is left exactly as it is, DOM, components and all. The compiler lists, for each `{#for}`, every value a row shows and every value it hands on, and the runtime compares them with the last render:
 
 - **A value the row shows** (text, an attribute, a condition, an argument to a function): a string, number or boolean by value; a date by its time; any other object or array, a store record included, counts as changed every time. So `{ todo.title }` is compared as a string, and changing `title` in place on a plain object *is* seen on the next render.
-- **A value the row hands on** whole, as a component prop (`<TodoItem todo={ todo }>`) or as the object behind a two-way bound control: the same object counts as unchanged, unless it is a store record whose revision moved (`createRecord`, `update()`, `removeRecord`, adapter upserts, save reconciliation).
+- **A value the row hands on** whole, as a component prop (`<TodoItem todo={ todo }>`) or as the object behind a two-way bound control: the same object counts as unchanged, unless it is a store record whose revision moved (`createRecord`, `update()`, `removeRecord`, adapter upserts, save reconciliation). A copy is a different object, so a row that hands on an item replaced by an equal copy is drawn again.
 - **The counter** only when the row reads it. Handler arguments are not compared: they are read when the handler fires.
 
-**A child component in a row** renders again when one of its props changed, when its row was drawn again, or when its own data changed (its store reads, a record prop's revision). In a row that is not drawn again it is left alone, even when its parent renders. So a field the child reads off a plain object that was changed in place does not show in the child until the object is replaced: hand the child a new object, or keep the data in the store.
+**A child component in a row** renders again when one of its props changed (and its `data()` runs again; a record prop counts as changed when its revision moved), when its own state or store data changed, or, if it takes slot content, when its row was drawn again. A child with no slot content and unchanged props is not rendered when its row is drawn again. So a field the child reads off a plain object that was changed in place does not reach the child until the object is replaced, even when the row shows that field too. Pass the child a new object, or pass the field itself as a prop.
 
 **Functions are taken as pure.** A function called in a row is not run by the check: its arguments are. A function that reads something other than its arguments (the clock, a module variable, the store) shows a stale value in a row that is not drawn again. Compute such a value in `data()` and pass it in. `timeago` reads the clock, and the compiler knows it: a row that calls it is drawn on every render.
 
-**Rows drawn on every render.** The compiler does not describe a row, and it is drawn every time its view renders, when the row holds another `{#for}` (its inner rows still follow the rule), declares a `<Snippet>`, holds a handler that reads view data or calls a function, holds slot fallback content that reads view data, passes an arrow to an app function, calls `timeago`, selects a `<Component>` from a module `let`/`var`, or holds an `island` whose content is not fixed. These rows are correct, just not faster.
+**Rows drawn on every render.** The compiler does not describe a row, and it is drawn every time its view renders, when the row:
+
+- holds another `{#for}` (its inner rows still follow the rule);
+- declares a `<Snippet>`;
+- holds a handler that reads view data, calls a function, or picks its handler with `? :` (`@click={ row.done ? undo(row) : finish(row) }`);
+- holds slot fallback content that reads view data;
+- passes an arrow to an app function;
+- calls `timeago`;
+- selects a `<Component>` from a module `let`/`var`;
+- holds an `island` whose content is not fixed.
+
+These rows are correct, just not faster.
 
 Contract rules:
 
@@ -393,7 +404,7 @@ const cards = { task: TaskCard, backtest: BacktestCard };
 
 - **Selection:** the required `is={ expression }` evaluates to an imported compiled Puzzle component constructor. `null` or `undefined` renders nothing, including none of this tag's children. Any other non-component value is an error. Children forward as ordinary default-slot content.
 - **Selector scope:** only `is` may read module-scope imports and simple declared bindings from `<script>` directly (`is={ TaskCard }`, `is={ cards[key] }`). The script scan recognizes simple declarations, including later `const`/`let`/`var` declarators; destructured bindings need a simple module alias or exposure through `data()`. Loop/snippet/arrow bindings take precedence, then module bindings, then `data()`/prop fields. Every other prop, spread operand and child expression uses normal template scope. `is` still obeys §6's closed grammar.
-- **Row caching:** imports and `const` selector bindings keep normal cached-row behavior (§28); mutating a const map's entries in place is not observed by a cached row. A selector read of a module `let`/`var` binding makes enclosing cached loop sites volatile, so each parent render re-evaluates the selection.
+- **Row caching:** imports and `const` selector bindings are taken as fixed, so a list row keeps normal reuse (§28), and mutating a const map's entries in place is not seen by a reused row. A selector that reads a module `let`/`var` binding makes its row drawn on every render, so each parent render evaluates the selection again.
 - **Props and events:** every other attribute behaves as on a normal component invocation: reactive props, callback props (`@close={ close }`) and ordered `{...props}` spreads. A loop row's key wins over any key in a spread. `name` and `from` are ordinary forwarded props. A stable constructor reuses its instance and patches props. Component `bind:` is the reserved-namespace error (§6).
 - **Swaps:** changing the selected constructor tears down the outgoing instance and its descendants completely (subscriptions, listeners, refs, local state) before mounting the incoming one in the same position with current props. Only a constructor change uses immediate teardown and bypasses hide hooks and leave transitions; removing the tag itself runs the child's normal hide/leave path. Nested `<Component>` tags follow the same rule.
 - **Ranges:** the selection lives in a stable start/end-comment range with no wrapper element. A component whose template root is `<Component>` occupies the whole range, recursively through nested component roots; keyed moves, conditional replacements and error recovery keep its position and boundaries.

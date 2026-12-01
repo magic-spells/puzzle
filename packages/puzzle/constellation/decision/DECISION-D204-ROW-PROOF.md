@@ -10,8 +10,8 @@ connections:
   - TEST-DOM-PATCHING
   - DOC-TESTING
   - DECISION-D89-FEATURE-USAGE-TREESHAKE
-verified_at: '2026-12-01T15:22:01.729Z'
-verified_sha: fa965b930fec8d04260b6838e50ebeac63246959
+verified_at: '2026-12-01T15:54:01.444Z'
+verified_sha: f252b7f429f13da1a4f18caef7229d21752c10ee
 ---
 
 # D204 — Proving a reused list row
@@ -29,8 +29,9 @@ needs a tool that answers "is this list complete?" on every test run.
 **Proof mode.** A reused row is a claim: building it again would give the same
 vnodes. While `globalThis.__PUZZLE_PROVE_ROWS__` is a function, `listRows`
 builds every row it returns from the cache a second time and compares the two
-(`proveRow` and `vnodeDiff` in `client-runtime/views/listBlock.js`). Each
-difference is one call to that function with one line:
+(`proveRow` and `vnodeDiff` in `client-runtime/views/listBlock.js`). Each row
+that differs is one call to that function, with one line naming the first
+difference:
 
 ```
 [puzzle] row cache proof: Inbox list #0 key 42 at tr>td[1]>text: cached "A", fresh "B"
@@ -76,9 +77,11 @@ equal or a changed object, write view state, re-run `data()`, swap, insert,
 remove, update a record. After every operation the live DOM, every form
 control's value and the arguments every handler receives must match a **fresh
 mount of the same state**. The fresh mount is the oracle, so no switch to turn
-caching off is needed. `PUZZLE_RANDOM_OPS_SEED` replays a failure. Breadth of
-template shapes lives in the compiler's own table tests
-(`compiler/internal/codegen/rowinputs_test.go`).
+caching off is needed. A fixture whose rows hand the item to a child component
+sets `inPlace: false` and skips the in-place change, because a child handed the
+same object does not render again ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]]).
+`PUZZLE_RANDOM_OPS_SEED` replays a failure. Breadth of template shapes lives in
+the compiler's own table tests (`compiler/internal/codegen/rowinputs_test.go`).
 
 ## Alternatives rejected
 
