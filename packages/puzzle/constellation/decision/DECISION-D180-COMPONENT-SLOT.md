@@ -26,8 +26,8 @@ connections:
   - FILE-CODEGEN-COMPONENT
   - DECISION-D173-CORE-SEMANTICS
   - FILE-CODEGEN-LOWER
-verified_at: '2026-11-29T20:34:23.789Z'
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+verified_at: '2026-12-01T15:22:01.729Z'
+verified_sha: fa965b930fec8d04260b6838e50ebeac63246959
 ---
 
 # D180 — bounded runtime component selection
@@ -46,7 +46,7 @@ Apps render one of several known card types from runtime data. An explicit `{#ca
 
 Only `is` may read `<script>` module-scope imports and simple declared bindings directly. The opaque-script scan includes later `const`/`let`/`var` declarators, ASI-terminated uninitialized ones included, but not destructuring patterns; expose those through `data()` or a simple module alias. Lookup order: loop/snippet/arrow bindings, then module bindings, then same-named data fields. All other props, spread operands and children keep normal data scope; the expression grammar and its call restrictions stay closed.
 
-Imports and `const` selectors keep normal row caching, so mutating a const map's entries in place is not observed by a cached row. A selector that reads a mutable `let`/`var` binding marks enclosing cached loop sites volatile, so a parent render re-evaluates the selection.
+Imports and `const` selectors keep normal row caching, so mutating a const map's entries in place is not seen by a reused row. A selector that reads a mutable `let`/`var` binding makes its list row not described ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]] item 4), so every parent render evaluates the selection again.
 
 ### Compile errors and reserved names
 
