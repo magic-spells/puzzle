@@ -980,14 +980,6 @@ func (l *lowerer) handler(n expr.Node, src string, bareAsReference bool) (eventV
 		}
 		forms[i] = form{name, args, call}
 	}
-	// Facts in evaluation order of the old emitter: both branches' arguments,
-	// then the condition, which is a render-time read.
-	for _, f := range forms {
-		if f.name != nil {
-			l.handlerArgs(f.args)
-		}
-	}
-	l.note(cond.Test)
 	// The condition is evaluated during render and may toggle function ↔
 	// null, so the conditional value is never cached — by the instance cache
 	// or by a row scope. It is a value position, guarded like any other.
@@ -1009,9 +1001,8 @@ func (l *lowerer) handler(n expr.Node, src string, bareAsReference bool) (eventV
 
 // handlerArgs records what a handler call's arguments read into a scratch set
 // and returns it. Arguments are read when the event fires, against the live
-// row scope, so only their data roots reach l.facts: a closure over the
-// render's `__d` must be rebuilt (D170). Their binding reads decide the D62
-// caching verdict instead.
+// row scope, so nothing they read reaches l.facts. What they read decides
+// the D62 caching verdict instead.
 func (l *lowerer) handlerArgs(args []expr.Node) *exprFacts {
 	saved, savedEvent := l.facts, l.event
 	scratch := &exprFacts{}
@@ -1021,11 +1012,6 @@ func (l *lowerer) handlerArgs(args []expr.Node) *exprFacts {
 		l.note(a)
 	}
 	l.facts, l.event = saved, savedEvent
-	if saved != nil {
-		for _, r := range scratch.roots {
-			saved.addRoot(r)
-		}
-	}
 	return scratch
 }
 
@@ -1049,12 +1035,10 @@ func (l *lowerer) writeHandler(name *expr.Identifier, args []expr.Node, call boo
 }
 
 // compileEvent compiles an @event attribute's value and reports its caching
-// verdicts. facts, when non-nil, collects what the value reads during render
-// (the row's `roots` mask includes handler-argument roots — D170 emission
-// contract).
-func (c *compiler) compileEvent(at *parser.EventAttr, scope scopeMap, facts *exprFacts) (eventValue, error) {
+// verdicts.
+func (c *compiler) compileEvent(at *parser.EventAttr, scope scopeMap) (eventValue, error) {
 	w := &textWriter{}
-	l := c.renderLowerer(w, scope, facts)
+	l := c.renderLowerer(w, scope, nil)
 	ev, err := l.handler(at.ExprAST, at.Expr, false)
 	if err != nil {
 		return eventValue{}, err
