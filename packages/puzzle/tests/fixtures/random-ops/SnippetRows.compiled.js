@@ -29,7 +29,7 @@ export default class SnippetRows extends PuzzleView {
 
 import { ViewNode, SNIPPET_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, roots: 1, fields: ['label', 'n'] };
+const __L0 = { key: ViewNode.keyOf };
 
 SnippetRows.prototype.render = function () {
   const __d = this.getData();
@@ -63,4 +63,3 @@ SnippetRows.prototype.render = function () {
     , __L0),
   ]);
 };
-SnippetRows.__roots = ['suffix'];

@@ -211,8 +211,8 @@ func TestObjectLiteralFunctionArgumentsCompile(t *testing.T) {
 	if strings.Contains(got, "__d.count:") || strings.Contains(got, "__d.height") {
 		t.Errorf("an object literal key was scoped:\n%s", got)
 	}
-	// A whole row item handed to a function is opaque: the site is `deep`.
-	wantAll(t, got, "deep: true")
+	// A whole row item handed to a function is shown whole: the row lists it.
+	wantListCall(t, got, 0, "(s, v) => (v[0] = s.item, v[1] = s.item?.id)")
 	nodeCheck(t, got)
 }
 

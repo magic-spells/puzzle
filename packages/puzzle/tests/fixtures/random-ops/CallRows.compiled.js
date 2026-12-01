@@ -28,8 +28,8 @@ export default class CallRows extends PuzzleView {}
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, fields: ['count', 'price', 'score'], deep: true };
-const __L1 = { key: ViewNode.keyOf, deep: true };
+const __L0 = { key: ViewNode.keyOf };
+const __L1 = { key: ViewNode.keyOf };
 
 CallRows.prototype.render = function () {
   const __d = this.getData();
@@ -51,11 +51,11 @@ CallRows.prototype.render = function () {
           new ViewNode('text', { value: __s(__f.get("t")('items', { count: s.item?.count }), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 't(\'items\', { count: row.count })' : 0) }),
         ]),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item?.price, v[1] = s.item?.name, v[2] = s.item?.score, v[3] = s.item?.count))),
     new ViewNode('ol', {}, __l(this, this, 1, __d.rows, (s) =>
       new ViewNode('li', { key: s.k }, [
         new ViewNode('text', { value: __s(s.item?.tags?.join(', '), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.tags.join(\', \')' : 0) }),
       ])
-    , __L1)),
+    , __L1, (s, v) => (v[0] = s.item?.tags))),
   ]);
 };

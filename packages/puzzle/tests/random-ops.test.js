@@ -29,6 +29,7 @@ import FallbackRows from './fixtures/random-ops/FallbackRows.compiled.js';
 import DynamicRows, { swapCurrent } from './fixtures/random-ops/DynamicRows.compiled.js';
 import CheckRows from './fixtures/random-ops/CheckRows.compiled.js';
 import CheckRecords from './fixtures/random-ops/CheckRecords.compiled.js';
+import MarkRows from './fixtures/random-ops/MarkRows.compiled.js';
 import RangeRows from './fixtures/random-ops/RangeRows.compiled.js';
 import TurnRows from './fixtures/random-ops/TurnRows.compiled.js';
 import ToggleRows from './fixtures/random-ops/ToggleRows.compiled.js';
@@ -257,7 +258,15 @@ const fixtures = {
 		View: CheckRecords,
 		records: true,
 		controls: true,
-		skip: 'fails today at seed 20261130, operation 26: a slot clone drops the cached row control list; a later PR fixes it',
+	},
+	// a marker whose argument is a plain value, so the row beside the control is
+	// reused: the patcher only ever gets a clone of it
+	MarkRows: {
+		View: MarkRows,
+		row: checkRow,
+		edit: one(checkRow),
+		records: true,
+		controls: true,
 	},
 	// a range loop inside a row, and a slot marker inside a range loop
 	RangeRows: {
@@ -539,6 +548,6 @@ async function run(name, spec, seed) {
 
 describe('random operations match a fresh mount', () => {
 	for (const [name, spec] of Object.entries(fixtures)) {
-		(spec.skip ? it.skip : it)(name, () => run(name, spec, SEED));
+		it(name, () => run(name, spec, SEED));
 	}
 });

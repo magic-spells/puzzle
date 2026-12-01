@@ -35,8 +35,8 @@ export default class RecordRows extends PuzzleView {
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, ctrl: true, roots: 1, fields: ['done', 'id', 'label', 'rank'] };
-const __L1 = { key: ViewNode.keyOf, fields: ['due', 'dueLabel'] };
+const __L0 = { key: ViewNode.keyOf, ctrl: true, p: 1 };
+const __L1 = { key: ViewNode.keyOf };
 
 RecordRows.prototype.render = function () {
   const __d = this.getData();
@@ -60,7 +60,7 @@ RecordRows.prototype.render = function () {
           new ViewNode('text', { value: __s(s.item?.rank, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.rank' : 0) }),
         ]),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item, v[1] = s.item?.id === __d.selected ? 'on' : 'off', v[2] = s.item?.done, v[3] = s.item?.label, v[4] = s.item?.rank))),
     new ViewNode('ol', {}, __l(this, this, 1, __d.rows, (s) =>
       new ViewNode('li', { key: s.k }, [
         s.item?.due
@@ -69,7 +69,6 @@ RecordRows.prototype.render = function () {
             ])
           : new ViewNode('#'),
       ])
-    , __L1)),
+    , __L1, (s, v) => (v[0] = s.item?.due, v[1] = (s.item?.due) && s.item?.dueLabel))),
   ]);
 };
-RecordRows.__roots = ['selected'];

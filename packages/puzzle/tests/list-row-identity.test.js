@@ -42,9 +42,9 @@ const IDS = ['a', 'b', 'c'];
 
 /**
  * A keyed list whose DISPLAY ORDER is view state, so a reorder writes to no
- * record: every row's reference and revision are untouched and the list block
- * must hand back the very vnodes it built. `flip` is on the row root so the
- * third test can watch the move.
+ * record: nothing a row shows has changed and the list block must hand back
+ * the very vnodes it built. `flip` is on the row root so the third test can
+ * watch the move.
  */
 class Rows extends PuzzleView {
 	created() {
@@ -78,7 +78,8 @@ class Rows extends PuzzleView {
 						// identity short-circuit re-asserts it from the row's control list.
 						new ViewNode('input', { class: 'bound', type: 'text', value: s.item.text }, []),
 					]),
-				META
+				META,
+				(s, v) => ((v[0] = s.item.id), (v[1] = s.item.text))
 			)
 		);
 	}

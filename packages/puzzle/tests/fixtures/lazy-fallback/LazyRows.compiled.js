@@ -26,9 +26,9 @@ import { PuzzleView } from '@magic-spells/puzzle';
 // fallback prints the whole item. `note` counts its fallback evaluations
 // through the `probe` formatter the tests register.
 //
-// Those rows wrap each item in a fresh plain object, so the list block rebuilds
-// them on every render. `names` loops over primitives instead — a clean row is
-// handed back cached — and `probeName` counts that marker's fallback builds.
+// Those rows wrap each item in a plain object, and `names` loops over
+// primitives. A row of either loop is handed back cached while the values it
+// shows are the same, and `probeName` counts the `name` marker's fallback builds.
 export default class LazyRows extends PuzzleView {
   data({ props }) {
     const items = Array.isArray(props.items) ? props.items : [];
@@ -41,8 +41,8 @@ export default class LazyRows extends PuzzleView {
 
 import { ViewNode, SLOT_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: (row) => row?.key, fields: ['index', 'item'] };
-const __L1 = { key: (name) => name, deep: true };
+const __L0 = { key: (row) => row?.key };
+const __L1 = { key: (name) => name };
 
 LazyRows.prototype.render = function () {
   const __d = this.getData();
@@ -60,7 +60,7 @@ LazyRows.prototype.render = function () {
           ]),
         ] }),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item?.item, v[1] = s.item?.index))),
     new ViewNode('ol', { class: 'lazy-names' }, __l(this, this, 1, __d.names, (s) =>
       new ViewNode('li', { key: s.k }, [
         new ViewNode(SLOT_TAG, { name: 'name', args: { value: s.item }, fallback: () => [
@@ -69,6 +69,6 @@ LazyRows.prototype.render = function () {
           ]),
         ] }),
       ])
-    , __L1)),
+    , __L1, (s, v) => (v[0] = s.item))),
   ]);
 };

@@ -23,7 +23,7 @@ export default class Inbox extends PuzzleView {
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, fields: ['subject'] };
+const __L0 = { key: ViewNode.keyOf };
 
 Inbox.prototype.render = function () {
   const __d = this.getData();
@@ -39,6 +39,6 @@ Inbox.prototype.render = function () {
           new ViewNode('text', { value: __s(__f.get("stamp")(s.item?.subject), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'stamp(message.subject)' : 0) }),
         ]),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item?.subject))),
   ]);
 };

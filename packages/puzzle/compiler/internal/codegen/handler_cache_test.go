@@ -201,8 +201,9 @@ func TestRowHandlerComponentCallbackProp(t *testing.T) {
 }
 
 // An argument reading render data keeps the fresh closure: `__d` is a per-render
-// snapshot, so caching the closure would freeze it. The roots it reads go into
-// the site's mask instead, which is what rebuilds the row.
+// snapshot, so caching the closure would freeze it. A reused row would keep the
+// closure of the render that built it, so the row is not described and is
+// built on every update.
 func TestRowHandlerDataArgStaysFresh(t *testing.T) {
 	got := compileSrc(t, viewSrc(
 		"  {#for item in items}<button @click={ pick(item, count) }>x</button>{/for}",
@@ -214,9 +215,7 @@ func TestRowHandlerDataArgStaysFresh(t *testing.T) {
 	if strings.Contains(got, "s.h0") {
 		t.Errorf("a data-capturing row handler must not be row-cached:\n%s", got)
 	}
-	if !strings.Contains(got, "roots: 1") {
-		t.Errorf("the handler's root read must dirty the row:\n%s", got)
-	}
+	wantListCall(t, got, 0, "")
 }
 
 // A handler-valued conditional toggles function ↔ null during render, so it is

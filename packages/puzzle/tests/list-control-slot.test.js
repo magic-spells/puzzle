@@ -48,9 +48,10 @@ function setup(factory) {
 	document.body.appendChild(container);
 	const vm = new ViewManager(container, {});
 	const view = new PuzzleView({});
-	view.__dirty = 0;
 	const meta = { key: (item) => item, ctrl: true };
-	const render = () => vm.render(h('ul', {}, listRows(view, view, 0, ['a'], factory, meta)));
+	// No row here shows a value that can change, so its inputs function lists
+	// nothing and the second pass reuses the row.
+	const render = () => vm.render(h('ul', {}, listRows(view, view, 0, ['a'], factory, meta, () => {})));
 	return { container, render };
 }
 

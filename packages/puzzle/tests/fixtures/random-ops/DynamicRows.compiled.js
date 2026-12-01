@@ -42,9 +42,9 @@ export default class DynamicRows extends PuzzleView {
 
 import { ViewNode, listRows as __l, dynamicComponent as __dc } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, fields: ['kind'] };
-const __L1 = { key: ViewNode.keyOf, volatile: true };
-const __L2 = { key: ViewNode.keyOf, volatile: true };
+const __L0 = { key: ViewNode.keyOf, p: 1 };
+const __L1 = { key: ViewNode.keyOf };
+const __L2 = { key: ViewNode.keyOf };
 
 DynamicRows.prototype.render = function () {
   const __d = this.getData();
@@ -57,7 +57,7 @@ DynamicRows.prototype.render = function () {
           pick: (s.h0 ??= (event) => this.events.pick(s.item)),
         }, []),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item, v[1] = s.item?.kind))),
     new ViewNode('ol', {}, __l(this, this, 1, __d.rows, (s) =>
       new ViewNode('li', { key: s.k }, [
         __dc(current, {

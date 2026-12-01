@@ -1,0 +1,27 @@
+<puzzle-view>
+  <div>
+    <h1>{ title }</h1>
+    <ul>
+      {#for row in rows}
+        <Cell row={ row } on={ row.id === selected } />
+      {/for}
+    </ul>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Cell from './Cell.compiled.js';
+
+// Each row hands its item to a row component, and the selection as a prop.
+// Plain objects in `plain`, or the store's records.
+export default class PropCells extends PuzzleView {
+  created() {
+    this.setState({ selected: null, title: 'Rows' });
+  }
+
+  data() {
+    return { rows: this.getState().plain ?? this.ctx.store.findMany('row') };
+  }
+}
+</script>
