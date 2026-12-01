@@ -152,8 +152,9 @@ should cost almost nothing.
 8. **Records carry a render revision**: the store notification sequence of
    the last mutation, under the `RENDER_REV` Symbol from
    `client-runtime/renderRev.js` (an import-free module shared by `store.js`
-   and `views/`, which may not import each other). It is defined
-   non-enumerable at `_instantiate` and written in `Store._notify`. A child
+   and `views/`, which may not import each other). A record holds it in a
+   private field ([[DECISION-D206-RECORD-HIDDEN-STATE]]); it is set to 0 at
+   `_instantiate` and written in `Store._notify`. A child
    with a record prop compares against a **snapshot** (`__propRevs`, written as
    each refresh begins, before `data()` runs), never the old prop object, which
    after an in-place change is the same advanced record.

@@ -47,7 +47,9 @@ The data layer with no server in the picture. Run with
 - **Models** (`model`, `model-computed-getter`, `model-payload-safety`,
   `model-reserved-and-prototype-names`, `model-calendar-date-roundtrip`): field builders,
   computed getters, a payload key shadowing a getter, reserved record fields and
-  `Object.prototype` names, the payload-safety matrix, and date-only fields round-tripping
+  `Object.prototype` names, the payload-safety matrix, hidden state that no listing, copy
+  or comparison can see and no payload can write
+  ([[DECISION-D206-RECORD-HIDDEN-STATE]]), and date-only fields round-tripping
   byte-identically under any process time zone.
 - **Validation** at every entry point: `Model.validate()` per rule without throwing,
   collection/short-circuit/skip semantics, `record.validate()`, `createRecord()`
