@@ -772,7 +772,10 @@ function expandChildList(kids, parts) {
 					if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 						warnSnippetShape(snippet, k.attrs.args || {}, markerName, parts.component);
 					}
-					const stampedNodes = snippet.attrs.fn(k.attrs.args || {});
+					// A snippet is compiled as a one-row list, and this is its state:
+					// the marker's arguments at `a`, and `c` for what the body caches.
+					// Each stamp has a new one, so two stamps share nothing.
+					const stampedNodes = snippet.attrs.fn({ a: k.attrs.args || {}, c: [] });
 					if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 						warnSnippetOutputMarker(stampedNodes, markerName, parts.component);
 					}

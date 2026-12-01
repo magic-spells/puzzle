@@ -114,7 +114,7 @@ new PuzzleView().renderTick({ timeout: 1 });
 const generatedSnippetNode = new ViewNode(SNIPPET_TAG, {
 	fits: 'row',
 	params: ['item'],
-	fn: ({ item }: { item: unknown }) => [item],
+	fn: (s: { a: { item: unknown } }) => [s.a.item],
 });
 const snippetTag: string = SNIPPET_TAG;
 const isGeneratedSnippet: boolean = generatedSnippetNode.isSnippet;
