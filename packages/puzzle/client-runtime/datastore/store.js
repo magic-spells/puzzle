@@ -391,23 +391,10 @@ export class Store {
 
 		const record = /** @type {StoreRecord} */ (new Model(withDefaults));
 		record._store = this;
-		Object.defineProperty(record, '_type', {
-			value: type,
-			enumerable: false,
-			configurable: true,
-		});
-		// Render revision (D170). Defined HERE, beside `_type`, so every
-		// record leaves this method with the same hidden class — a lazily added
-		// property on first mutation would fragment it across the collection. 0 means
-		// "never mutated since instantiation"; `_notify` writes the notification
-		// sequence from then on. Non-enumerable and Symbol-keyed, so toJSON(),
-		// payload merges and the schema-name assertions never see it.
-		Object.defineProperty(record, RENDER_REV, {
-			value: 0,
-			writable: true,
-			enumerable: false,
-			configurable: true,
-		});
+		record._type = type;
+		// Render revision (D170): 0 means "never mutated since instantiation";
+		// `_notify` writes the notification sequence from then on.
+		record[RENDER_REV] = 0;
 
 		map.set(recordKey(record[pk]), record);
 		return record;

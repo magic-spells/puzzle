@@ -10,16 +10,6 @@
 import type { Store } from '../../client-runtime/datastore/store.js';
 
 declare module '../../client-runtime/model.js' {
-	interface PuzzleModel {
-		/** Owning store; non-enumerable, set by Store.createRecord / cleared on remove. */
-		_store: Store | null;
-		/** The model type name the owning store registered the record under. */
-		_type: string;
-		/** Server round-trip provenance (D50); non-enumerable. */
-		_synced: boolean;
-		/** Removed-instance flag (D50); non-enumerable. */
-		_deleted: boolean;
-	}
 	// The author's subclass declares these statics.
 	namespace PuzzleModel {
 		let schema: Record<string, any> | undefined;
