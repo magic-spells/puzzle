@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 //
-// The row behaviour every render change must keep (plan New-Render-Pipeline
-// §9.3, items 1 to 3). Written against today's rules and required to keep
-// passing through the row-inputs work. The views are real compiler output
-// (tests/fixtures/rows, `npm run build:rows`): PlainRows holds plain objects
-// in view state, RecordRows shows store records, and every case runs on both.
+// The row behaviour every render change must keep. The views are real
+// compiler output (tests/fixtures/rows, `npm run build:rows`): PlainRows holds
+// plain objects in view state, RecordRows shows store records, and every case
+// runs on both.
 //
 // Only what a user or an app can observe is asserted — the DOM, control values
 // and the arguments a handler receives — never how many rows were rebuilt.
@@ -75,9 +74,8 @@ const TWINS = [
 			return { store, functions: { stamp } };
 		},
 		seed: seedStore,
-		// a record changes through update(); a direct field assignment is not
-		// observed today and is observed after the change (plan §6.11 #3), so it
-		// is not pinned
+		// a record changes through update(); a direct field assignment is
+		// pinned in list-gates.test.js
 		change: (view, id, patch) => view.store.findOne('row', id).update(patch),
 		replaceAll: (view) => {
 			for (const record of [...view.store.findMany('row')]) record.destroy();
@@ -112,7 +110,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	};
 
 	it('moves the selection held in view state', async () => {
-		// §9.3 item 1: select through view state (§6.1, §6.2: `row.id === selected` is one boolean).
+		// `row.id === selected` is one boolean input (D170 item 3).
 		const view = await mount();
 		const rows = () => view.findAll('.select li');
 		expect(rows().filter((li) => li.className === 'on')).toEqual([]);
@@ -126,7 +124,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	});
 
 	it('shows a changed field in every site that shows it', async () => {
-		// §9.3 item 1: an in-place change plus refresh() (§6.11 #1: values are compared, not objects).
+		// An in-place change plus refresh(): values are compared, not objects (D170 item 2).
 		const view = await mount();
 		await settle(() => twin.change(view, 'r2', { label: 'Bee', qty: 7 }));
 
@@ -141,7 +139,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	});
 
 	it('writes a bound input to the item that replaced an equal one', async () => {
-		// §9.3 item 1: an item replaced by an equal object, then typing into its bound input (§6.4, e-compat E1 #8).
+		// An item replaced by an equal object, then typing into its bound input: a bind target is handed on (D170 item 2).
 		const view = await mount();
 		const before = twin.current(view, 'r2');
 		await settle(() => twin.replaceAll(view));
@@ -157,7 +155,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	});
 
 	it('hands a handler the view data of the latest data() run', async () => {
-		// §9.3 item 1: a handler that reads view data, fired after data() re-runs (§6.4: it closes over that render's data).
+		// A handler that reads view data closes over that render's data, so its row is not described (D170 item 4).
 		const view = await mount();
 		await view.click(view.findAll('.tag button')[0]);
 		await settle(() => view.instance.setState({ mode: 'b' }));
@@ -172,7 +170,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	});
 
 	it('never evaluates a getter its {#if} does not reach', async () => {
-		// §9.3 item 1: {#if} over a getter that throws (§6.6: a value is listed under its condition).
+		// {#if} over a getter that throws: a value is listed under its condition (D170 item 3).
 		const error = vi.spyOn(console, 'error');
 		const view = await mount();
 		expect(texts(view.element, '.owner li')).toEqual(['ANN', 'none', 'CAL']);
@@ -186,7 +184,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	});
 
 	it('picks the {#case} branch for the current value', async () => {
-		// §9.3 item 1: {#case} (§6.6: a value in an arm is listed under it; only the active arm is read).
+		// A value in a {#case} arm is listed under it, so only the active arm is read (D170 item 3).
 		// r2 has no owner, so reading the {:else} arm's getter for it would throw.
 		const view = await mount();
 		expect(texts(view.element, '.kind li')).toEqual(['Alpha:Ada', 'Beta', 'Other:CAL']);
@@ -201,7 +199,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	});
 
 	it('updates a nested loop that reads the outer row and view state', async () => {
-		// §9.3 item 1: a nested loop reading the outer variable and view state (§6.5).
+		// A row that holds a list is not described; the rows of the inner list are (D170 item 4).
 		const view = await mount();
 		const cells = () => view.findAll('.grid tr').map((tr) => texts(tr, 'td'));
 		const sorted = () => view.findAll('.grid tr').map((tr) => [...tr.children].map((td) => td.className));
@@ -220,7 +218,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	});
 
 	it('stamps snippet arguments in a wrapper row', async () => {
-		// §9.3 item 1: snippet arguments in a wrapper row (§8.2: slot arguments are handed on).
+		// A marker's arguments are handed on (D170 item 2).
 		const view = await mount();
 		expect(texts(view.element, '.snip')).toEqual(['Ada/v1', 'Bea/v1', 'Cy/v1']);
 
@@ -243,7 +241,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	});
 
 	it('keeps the loop counter current through a reorder', async () => {
-		// §9.3 item 1: the counter through a reorder (§6.2: the counter is an ordinary input).
+		// The counter is an ordinary input (D170 item 3).
 		const view = await mount();
 		expect(texts(view.element, '.order li')).toEqual(['0:Ada', '1:Bea', '2:Cy']);
 
@@ -259,7 +257,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	});
 
 	it('re-renders `t` and a number function on a locale switch', async () => {
-		// §9.3 item 2: a locale switch with `t` and a number function (§6.7: a switch builds fresh views).
+		// A locale switch builds fresh views, so `t` and a number function run again.
 		const restore = formatLocale;
 		const app = await createTestApp({
 			routes: [{ path: '/', view: twin.View }],
@@ -287,7 +285,7 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 
 describe('row contract — purity of app functions in a reused record row', () => {
 	it('does not re-run an impure app function on an unrelated parent render', async () => {
-		// §9.3 item 3, first half: an app function is taken at its word (§6.7, SPEC template §6).
+		// An app function is taken as pure (D170, "Functions are taken as pure"; SPEC template §6).
 		// Proof mode asks the function again to check each reused row, which is
 		// what this test must not see, so it is off here. With it on, these rows
 		// are the fault tests/list-proof.test.js plants.

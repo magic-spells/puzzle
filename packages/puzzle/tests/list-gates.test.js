@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
-// How much work a list does for one change (plan New-Render-Pipeline §9.4),
-// and what an app author can notice of the rule behind it (§6.11).
+// How much work a list does for one change (D170, "Work gates"), and what an
+// app author can notice of the rule behind it (D170, "Consequences").
 //
 // A row is built again when a value it shows has changed since it was last
 // built, and at no other time. The views are compiler output
@@ -231,9 +231,10 @@ describe('work gates: 1,000 rows', () => {
 	});
 });
 
-// A row that is a snippet, stamped by a child list (plan §8.2). A slot marker
-// stamps its snippet again when a value the body shows has changed, and at no
-// other time, so the row component under it renders only then.
+// A row that is a snippet, stamped by a child list (D170, "A list drawn
+// through a snippet"). A slot marker stamps its snippet again when a value the
+// body shows has changed, and at no other time, so the row component under it
+// renders only then.
 describe('work gates: rows that are snippets', () => {
 	describe.each([
 		['a list of 1,000 rows', StampCells, 0],
@@ -313,7 +314,6 @@ describe('work gates: rows that are snippets', () => {
 });
 
 describe('what an app author can notice', () => {
-	// Plan §6.11 #1.
 	it('a plain row is reused, and still shows a field that was changed in place', async () => {
 		const rows = plainRows();
 		const view = await mount(SelectRows, { state: { plain: rows } });
@@ -334,8 +334,8 @@ describe('what an app author can notice', () => {
 		expect(row.textContent).toBe('in place');
 	});
 
-	// Plan §6.11 #3. Under the old rule the record's revision had not moved, so
-	// the row kept the old text until the record changed through update().
+	// A row compares the values it shows, so a record needs no update() for
+	// its row to show a changed field.
 	it('shows a field assigned straight onto a record on the next parent render', async () => {
 		const store = recordStore();
 		const view = await mount(SelectRows, { store });
@@ -348,8 +348,8 @@ describe('what an app author can notice', () => {
 		expect(view.findAll('li')[3].textContent).toBe('assigned');
 	});
 
-	// Plan §6.11 #4 and §6.3. Under the old rule a plain row was built on every
-	// parent render, and a child with content rendered again each time.
+	// A child with content renders again when its row is built, and at no
+	// other time (D170, "A child component in a row renders again").
 	it('renders a child in a plain row again only when its row is built', async () => {
 		const rows = plainRows();
 		const view = await mount(SlotCells, { state: { plain: rows } });
@@ -377,8 +377,8 @@ describe('what an app author can notice', () => {
 		expect(cell()).toBe('zero/changedzero');
 	});
 
-	// The bind target (plan §6.4). A row hands its item to the bind, so an item
-	// that was replaced is a changed value even when it shows the same text.
+	// The bind target (D170 item 2). A row hands its item to the bind, so an
+	// item that was replaced is a changed value even when it shows the same text.
 	it('writes a bound input to the item that replaced an equal one', async () => {
 		const rows = plainRows(3);
 		const view = await mount(BoundRows, { state: { rows } });
