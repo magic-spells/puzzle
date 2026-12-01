@@ -71,7 +71,7 @@ import { PuzzleView } from '@magic-spells/puzzle';
 import RowList from './RowList.compiled.js';
 
 // The store twin of PlainRows.pzl: the same cases over `row` records, plus the
-// `stamp` site, where the test registers an impure app function (plan 9.3).
+// `stamp` site, where the test registers an impure app function.
 // The display order is view state, so a reorder writes to no record.
 export default class RecordRows extends PuzzleView {
 	created() {

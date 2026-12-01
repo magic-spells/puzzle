@@ -1,0 +1,20 @@
+<puzzle-view>
+  <div>
+    {#for note in notes}
+      <p>{ note }</p>
+    {/for}
+    <Children row={ row } />
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// A list of strings has no keys, so the marker after it stands at another
+// index when the list changes length.
+export default class NoteList extends PuzzleView {
+  data({ props }) {
+    return { notes: props.notes, row: props.row };
+  }
+}
+</script>

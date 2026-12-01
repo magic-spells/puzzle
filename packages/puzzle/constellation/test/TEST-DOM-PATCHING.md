@@ -52,8 +52,9 @@ calls switches it off (`globalThis.__PUZZLE_PROVE_ROWS__ = undefined`, or
 - **Keyed lists** (`keyed-reconciliation`, `keyed-move-el`, `list-*`, `static-cache*`,
   D58/D170): reconciliation on `(tag, key)` pairs, auto-keys including custom primary
   keys, the null-key warning, persistent row blocks, static-subtree caching, and control
-  values replayed into cached rows (including a component's slot content and a row
-  cloned by slot expansion).
+  values replayed into reused rows (including a component's slot content, a row cloned
+  by slot expansion, and a `<select>` that is itself a row with its options drawn
+  through a marker: `PickRows` in `list-gates`).
 - **The row rule** (D170): `list-changed` pins `changed()` value by value (primitives,
   dates, records, handed-on values, a throwing read); `list-rows-contract` runs compiled
   fixtures (`tests/fixtures/rows/`) through the rule; `list-gates` holds the work gates
@@ -66,7 +67,8 @@ calls switches it off (`globalThis.__PUZZLE_PROVE_ROWS__ = undefined`, or
   unrelated render count the row components that render: 2, 1, 0 or 2 (the piece hands
   each row its index), and 0. A snippet declared in a keyed row (`GroupCells`) and a row
   that only holds a slot marker (`StampCells`) render or build nothing on an unrelated
-  render.
+  render. A kept snippet keeps its component and the text typed into its input when a
+  list with no keys before its marker changes length (`NoteCells`).
 - **Random operations** (`random-ops`, D204): fixed fixtures in
   `tests/fixtures/random-ops/` take a seeded run of operations, and after each one the
   live page must equal a fresh mount of the same state: the DOM, every form control's

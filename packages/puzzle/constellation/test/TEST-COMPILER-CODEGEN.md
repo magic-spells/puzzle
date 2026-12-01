@@ -58,8 +58,8 @@ reach them).
   `snippet_test.go` (D166: the compiled snippet form with its `o`, `p` and `in`, the
   hoisted `__P<n>`, a snippet declared in a row or in a non-lowered loop, the state name,
   `ctrl` on a described body that holds a control (`TestSnippetWithAControl`), and the
-  marker slot `st` on a row, on the view, absent with no arguments and absent inside a
-  non-lowered loop (`TestMarkerSlot`)); `listblock_test.go` and
+  marker cell `st` on a row, on the view, absent with no arguments and absent inside a
+  non-lowered loop (`TestMarkerCell`)); `listblock_test.go` and
   `static_cache_test.go` (D170); `markup_test.go`/`markup_call_test.go`
   (`raw`/`newline_to_br` placement); `presets_test.go` (literal date presets and zones);
   `url_test.go` (D186 dynamic URL bindings); `component_test.go` and

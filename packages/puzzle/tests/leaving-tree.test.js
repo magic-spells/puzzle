@@ -18,6 +18,8 @@ import { memoryRouter } from '../client-runtime/router/modes.js';
 import { Store } from '../client-runtime/datastore/store.js';
 import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
 import { teardownPortals } from '../client-runtime/views/portal.js';
+import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
+import { ViewNode } from '../client-runtime/views/ViewNode.js';
 import { made, heard, hold } from './fixtures/leaving-tree/log.js';
 import Item from './fixtures/leaving-tree/Item.compiled.js';
 import Panel from './fixtures/leaving-tree/Panel.compiled.js';
@@ -363,5 +365,39 @@ describe('a wrapper with no key, after a list with no keys', () => {
 		await finish();
 		expect(first.every((item) => item.isDestroyed)).toBe(true);
 		expectOneLiveSet();
+	});
+});
+
+// In development mount() reads a view's `events` before it makes the view's
+// manager. A getter that throws there leaves the child on its vnode with no
+// manager, and the wrapper around it must still leave.
+describe('a wrapper that leaves around a child with no manager', () => {
+	it('runs its hide hook and gives way to the next wrapper', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const hidden = vi.fn();
+		class Broken extends PuzzleView {
+			get events() {
+				throw new Error('no events');
+			}
+		}
+		class Hooked extends PuzzleView {
+			viewWillHide() {
+				hidden();
+			}
+			render() {
+				return new ViewNode('section', {}, [new ViewNode(Broken, {}, [])]);
+			}
+		}
+		class Host extends PuzzleView {
+			render() {
+				return new ViewNode('div', {}, [new ViewNode(Hooked, { key: this.getData().tab ?? 'one' }, [])]);
+			}
+		}
+
+		view = await mountView(Host);
+		await set('tab', 'two');
+
+		expect(hidden).toHaveBeenCalledTimes(1);
+		expect(view.container.querySelectorAll('section')).toHaveLength(1);
 	});
 });

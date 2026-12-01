@@ -11,11 +11,11 @@
 // A call with no inputs function builds every row on every pass. These tests
 // drive the block directly (the algorithm) and through a mounted view (the
 // consequences the patcher sees), because the whole value of the feature is an
-// object identity: a cached row is only free because `patch()` short-circuits
+// object identity: a reused row is only free because `patch()` short-circuits
 // on it. tests/list-changed.test.js covers the compare of one value.
 //
 // The oracle everywhere is the FACTORY: it records the key of every row it is
-// asked to build, so "cached" means "the factory did not run and the same vnode
+// asked to build, so "reused" means "the factory did not run and the same vnode
 // object came back".
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
@@ -86,7 +86,7 @@ function recorder(built) {
 	};
 }
 
-describe('list block — the row cache', () => {
+describe('list block — reused rows', () => {
 	it('returns the SAME vnode object for a clean record row', () => {
 		const store = new Store({ todo: Todo });
 		const a = store.createRecord('todo', { id: 'a', text: 'A' });
@@ -298,7 +298,7 @@ describe('list block — dev counters', () => {
 });
 
 describe('list block — keys', () => {
-	it('builds a null-keyed row uncached, warning through ViewNode.keyOf only', () => {
+	it('builds a null-keyed row on every pass, warning through ViewNode.keyOf only', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const view = host();
 		const built = [];
@@ -315,7 +315,7 @@ describe('list block — keys', () => {
 		expect(String(warn.mock.calls[0][0])).toContain('no usable key');
 	});
 
-	it('builds the DUPLICATE of a key uncached and warns once', () => {
+	it('builds the DUPLICATE of a key on every pass and warns once', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const store = new Store({ todo: Todo });
 		const a = store.createRecord('todo', { id: 'a' });
@@ -325,7 +325,7 @@ describe('list block — keys', () => {
 		const first = listRows(view, view, 0, [a, a], recorder(built), KEY, nothing);
 		const second = listRows(view, view, 0, [a, a], recorder(built), KEY, nothing);
 
-		// The first occurrence owns the row state; the second can never be cached
+		// The first occurrence owns the row state; the second can never be reused
 		// (one state cannot describe two positions), so it is rebuilt every pass.
 		expect(built).toEqual(['a', 'a', 'a']);
 		expect(second[0]).toBe(first[0]);
@@ -546,7 +546,7 @@ describe('list block — row lifetime', () => {
 	});
 });
 
-describe('list block — controlled values in a cached row', () => {
+describe('list block — controlled values in a reused row', () => {
 	it('collects controls when meta.ctrl and re-asserts a drifted value', async () => {
 		const store = new Store({ todo: Todo });
 		const todo = store.createRecord('todo', { id: 'a', text: 'typed' });
@@ -584,7 +584,7 @@ describe('list block — controlled values in a cached row', () => {
 
 		// The user typed without committing (a change-committed field, an IME
 		// composition): the live DOM now disagrees with state. A clean pass returns
-		// the cached vnode, so the ONLY thing that can correct this is the control
+		// the same vnode, so the ONLY thing that can correct this is the control
 		// list patch() re-asserts on the identity short-circuit.
 		input.value = 'drifted';
 		view.instance.setState('tick', 1);

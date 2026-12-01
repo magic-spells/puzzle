@@ -94,10 +94,11 @@ should cost almost nothing.
    cannot be evaluated by the check, so the value under it is listed
    unguarded. The same text is listed once, as shown if it is both. The list
    is recorded where the row's render code is written: a value position
-   (`valueInto`), a handler (the caching verdict in `attrKV`) and a bind
-   target (`autoBindKV`). A value cannot reach the render function without
-   passing the lister. Module bindings the lister cannot read (imports and
-   constants in a `<Component is>` selector) are taken as fixed.
+   (`valueInto`) and a bind target (`autoBindKV`). A handler adds nothing to
+   the list: it is cached and reads its arguments when it fires, or the row
+   is not described (item 4). A value cannot reach the render function
+   without passing the lister. Module bindings the lister cannot read
+   (imports and constants in a `<Component is>` selector) are taken as fixed.
 4. **Rows the compiler does not describe** get no inputs function and are
    built on every pass. The reasons (`decline*` in `rowinputs.go`): the row
    holds another list (when an outer row is reused its inner list does not
@@ -132,15 +133,17 @@ should cost almost nothing.
    `flip` row takes the full keyed path. Slot expansion marks a vnode
    `noSlot` the first time it finds no marker below it, so a reused row or
    static subtree is not walked again.
-6. **Controlled values in a row.** The block collects the row's controlled
-   form vnodes into `controls` when it builds the row
+6. **Controlled values in a row.** The block collects the controlled form
+   vnodes below the row's root into `controls` when it builds the row
    ([[DECISION-D147-IMPLICIT-TWO-WAY-BINDING]]). `collectControls` stops at an
    `island`'s children and walks through `<Portal>` children and a
-   component's slot content. A slot-expansion clone carries the list
-   (`carryLinks`), and the element patch and the component patch both end
-   with `reassertControls`, because a row holding a slot marker reaches the
-   patcher only as a clone, never as the same object. A kept snippet build
-   collects its controls the same way.
+   component's slot content. `reassertControls` puts a vnode's own value back
+   and then the values in its list: every vnode answers for itself, so a row
+   that is itself a control is not in its own list. A slot-expansion clone
+   carries the list (`carryLinks`), and the element patch and the component
+   patch both end with `reassertControls`, because a row holding a slot
+   marker reaches the patcher only as a clone, never as the same object. A
+   kept snippet build collects its controls the same way.
 7. **Static subtrees are built once** per instance (`this.__c[n]`) or per row
    or snippet state (`s.c[n]`): a maximal fully static subtree of 3 or more
    vnodes, or a fully static `island`'s children at any size. A handler the
@@ -215,10 +218,10 @@ authored binding with that spelling that stays bare in a lowered body becomes
 **Patcher invariants the caches need** (`viewManager.js`):
 
 - A vnode present in both old and new unkeyed lists pairs with itself (a
-  cached vnode can shift index behind a variable-length unkeyed run).
+  reused vnode can shift index behind a variable-length unkeyed run).
   `patchChildren` sees a reused vnode (`el != null`) away from its positional
   partner and hands the list to `patchKeyedChildren`.
-- A cached vnode inside a fresh, shifted parent is reached by the incoming
+- A reused vnode inside a fresh, shifted parent is reached by the incoming
   tree first; `keepOutgoing`/`outgoingOf` snapshot its links (`el`,
   component, instance, html nodes, portal range) so the old position releases
   or patches the copy it describes. The map lives for one outermost render.
@@ -236,7 +239,7 @@ authored binding with that spelling that stays bare in a lowered body becomes
   takeover-failed mark is cleared where the placeholder is parked, because a
   kept row hands the same vnode back.
 - `mountComponent` ignores a destroyed pinned instance, a takeover pin is
-  adopted once, and `unmount` nulls `component`/`instance`, so a cached vnode
+  adopted once, and `unmount` nulls `component`/`instance`, so a reused vnode
   can unmount and mount again.
 
 ## Work gates

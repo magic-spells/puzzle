@@ -1,6 +1,6 @@
 // The prerendered body markup of every page the static, hybrid and
-// locale-prefix builds write, pinned byte for byte (plan New-Render-Pipeline
-// §9.3 item 4, §6.11: "Not changed: prerendered HTML bytes"). The builds are
+// locale-prefix builds write, pinned byte for byte: the row rule makes "no
+// change to hybrid or static output" (D170). The builds are
 // pretest's: build:static-docs, build:i18n (its last build is --hybrid) and
 // build:locale-prefix. Content-hashed file names change with any runtime edit,
 // so they are normalised first; everything else must match.
@@ -24,7 +24,7 @@ const body = (html) => /<body[^>]*>[\s\S]*<\/body>/.exec(html)[0].replace(/-[A-Z
 
 describe('prerendered body markup', () => {
 	it.each(BUILDS)('%s', (dist) => {
-		// §9.3 item 4: the bytes of every prerendered page, with hashed names normalised.
+		// The bytes of every prerendered page, with hashed names normalised.
 		const pages = fs
 			.readdirSync(path.join(ROOT, dist), { recursive: true })
 			.filter((name) => name.endsWith('.html'))

@@ -119,8 +119,9 @@ const recs = (r, { store }) => r.pick(store.findMany('item'))?.id ?? null;
 
 // A child given no slot content does not refresh when handed the same plain
 // object, so an in-place change to it is not shown: the documented limit of
-// propsEqual (plan 6.3), not a fault to find here. Fixtures whose rows hand the
-// item to a child set `inPlace: false`.
+// propsEqual (D170, "A child component in a row renders again"), not a fault
+// to find here. Fixtures whose rows hand the item to a child set
+// `inPlace: false`.
 const fixtures = {
 	// `{ row.label }`, `row.id === selected`, the counter, cached handlers
 	PlainRows: {

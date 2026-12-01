@@ -4,16 +4,16 @@
 // receives as the very same object (D170's identity short-circuit).
 //
 // Two things hand a patch the same element object on both sides: a list block's
-// cached row, and slot content a wrapper splices back in by reference. patch()
-// returns at such an element without looking underneath, so a child whose mount
-// failed below it was never revisited — an errorView retry blanked its position
+// reused row, and slot content a wrapper splices back in by reference. patch()
+// returns at such an element without looking underneath, so a child that failed
+// below it would never be revisited: an errorView retry would blank its position
 // (DOC-SPEC-VIEW: "a retry never blanks its position"), and without an errorView
-// the next parent patch never mounted a fresh instance (D115). 0.7.0 built every
-// vnode fresh, so both recovered there.
+// the next parent patch would never mount a fresh instance (D115).
 //
-// The failure handler and the retry both mark the view whose patch owns the
-// position; that one render walks element vnodes instead of short-circuiting,
-// reaching the destroyed child and remounting it.
+// The failure marks the view whose patch owns the position and every view above
+// it; the retry marks that owner only (viewManager's walkFrom). A marked view's
+// next render walks element vnodes instead of short-circuiting, reaching the
+// destroyed child and remounting it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, mountView, settled } from '../client-runtime/testing/index.js';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
@@ -115,7 +115,7 @@ describe('errorView retry reaches a failed child under a reused element vnode', 
 		expect(state.attempts).toBe(2);
 	});
 
-	it('<Card>{#for}<li><Widget/></li>{/for}</Card>: a cached row that is slot content', async () => {
+	it('<Card>{#for}<li><Widget/></li>{/for}</Card>: a reused row that is slot content', async () => {
 		const { app, state } = await retryThrough((view, Widget) =>
 			h('puzzle-view', {}, [
 				comp(
@@ -130,7 +130,7 @@ describe('errorView retry reaches a failed child under a reused element vnode', 
 		expect(state.attempts).toBe(2);
 	});
 
-	it('{#for}<li><Card><Widget/></Card></li>{/for}: a wrapper inside a cached row', async () => {
+	it('{#for}<li><Card><Widget/></Card></li>{/for}: a wrapper inside a reused row', async () => {
 		const { app, state } = await retryThrough((view, Widget) =>
 			h(
 				'puzzle-view',
@@ -189,7 +189,7 @@ describe('without an errorView, the next parent patch remounts a failed child (D
 		return { view, state };
 	}
 
-	it('<li><Widget/></li>: a component nested under a cached row', async () => {
+	it('<li><Widget/></li>: a component nested under a reused row', async () => {
 		const { view, state } = await mountHost((s, Widget) => h('li', { key: s.k }, [comp(Widget)]));
 		expect(view.find('li .ready')?.textContent).toBe('ready');
 		expect(state.attempts).toBe(2);
@@ -200,7 +200,7 @@ describe('without an errorView, the next parent patch remounts a failed child (D
 	// marks every view up the ownership chain, the host's walk goes through the
 	// row, and a live component that is itself marked is re-rendered through its
 	// ordinary parent-update path, so Card's own walk reaches Widget.
-	it('<li><Card><Widget/></Card></li>: a failed slot child of a wrapper in a cached row', async () => {
+	it('<li><Card><Widget/></Card></li>: a failed slot child of a wrapper in a reused row', async () => {
 		const { view, state } = await mountHost((s, Widget) =>
 			h('li', { key: s.k }, [comp(Card, {}, [comp(Widget)])])
 		);
@@ -304,7 +304,7 @@ describe('without an errorView, the next parent patch remounts a child that fail
 // After a prerendered page is taken over, a child whose preparation threw has
 // no instance: ssg/preload.js marks its vnode, and the mount parks a comment
 // there. A reused row hands the next parent render that same vnode, below an
-// element the patch does not look under (plan New-Render-Pipeline §6.11 #8).
+// element the patch does not look under.
 describe('a child whose takeover preload failed recovers on the next parent render', () => {
 	class Widget extends PuzzleView {
 		render() {

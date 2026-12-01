@@ -28,19 +28,19 @@ needs a tool that answers "is this list complete?" on every test run.
 
 **Proof mode.** A reused row is a claim: building it again would give the same
 vnodes. While `globalThis.__PUZZLE_PROVE_ROWS__` is a function, `listRows`
-builds every row it returns from the cache a second time and compares the two
+builds every row it reuses a second time and compares the two
 (`proveRow` and `vnodeDiff` in `client-runtime/views/listBlock.js`). Each row
 that differs is one call to that function, with one line naming the first
 difference:
 
 ```
-[puzzle] row cache proof: Inbox list #0 key 42 at tr>td[1]>text: cached "A", fresh "B"
+[puzzle] row proof: Inbox list #0 key 42 at tr>td[1]>text: cached "A", fresh "B"
 ```
 
 - **A kept snippet build is the same claim** ([[DECISION-D166-SNIPPETS]]).
   `stamp()` builds the body a second time on a throwaway state with the
   current arguments (`proveStamp`) and reports
-  `[puzzle] row cache proof: snippet "<fits>" (<params>) at <path>`. Both
+  `[puzzle] row proof: snippet "<fits>" (<params>) at <path>`. Both
   checks go through one comparison (`rebuilt`). A snippet body belongs to the
   view that declares it, which is not known where it is stamped, so no
   `__proving` is set, and the proof build's binds go into the declaring
@@ -48,7 +48,7 @@ difference:
 - **Development only, zero production bytes.** Every caller sits behind the
   inline `__PUZZLE_DEV__` probe. `TestBuildDevDefineDCE` checks that no
   production bundle holds `__proving`.
-- **The row is not repaired.** The pass still returns the cached vnode, so a
+- **The row is not repaired.** The pass still returns the reused vnode, so a
   development render shows what a production render shows.
 - **The second build leaves real state alone.** It runs on a throwaway row
   state (the one the duplicate-key path builds), so the handler slots, static
@@ -67,7 +67,7 @@ difference:
   stale bind target. A component compares its props and slot content, plus
   one clause: a record prop whose revision moved since the mounted child last
   refreshed is a difference. A slot marker that showed its fallback has the
-  fresh fallback built and compared. A marker's slot (`st`) is not compared:
+  fresh fallback built and compared. A marker's cell (`st`) is not compared:
   it holds kept builds, not something the marker shows.
 - **What it cannot see:** a child component's own tree, what a handler does
   when it fires, the live page (a typed control value), and the patcher.
