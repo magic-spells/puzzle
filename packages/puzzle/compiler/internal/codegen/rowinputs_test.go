@@ -322,6 +322,10 @@ func TestRowInputsFunctionText(t *testing.T) {
 	if got, want := component.inputsJS(), "(s, v) => (v[0] = s.item, v[1] = s.item?.id === __d.selected)"; got != want {
 		t.Errorf("row component\n got: %s\nwant: %s", got, want)
 	}
+	// Both props are handed on: the child compares each whole value by identity.
+	if got := len(component.handed); got != 2 {
+		t.Errorf("row component: %d handed on, want 2", got)
+	}
 }
 
 // Plan 6.5: a row that holds a list is not described, and the list inside it
