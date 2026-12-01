@@ -53,6 +53,11 @@ class Post extends PuzzleModel {
 	}
 }
 
+// Proof mode off (tests/setup.js): the oracle here is how often the factory runs,
+// and proof mode runs it a second time for every row the block reuses.
+// tests/list-proof.test.js covers proof mode itself.
+globalThis.__PUZZLE_PROVE_ROWS__ = undefined;
+
 const KEY = { key: (item) => ViewNode.keyOf(item) };
 const handles = [];
 
