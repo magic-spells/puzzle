@@ -17,8 +17,8 @@ connections:
   - DECISION-D180-COMPONENT-SLOT
   - DECISION-D197-SHARE
   - DECISION-D199-UPGRADE-PASS
-verified_at: '2026-12-01T21:30:33.753Z'
-verified_sha: 0d0f8b315e8ebfe13826a064d586d80d51b60077
+verified_at: '2026-12-01T21:32:13.475Z'
+verified_sha: 7fc9bdd75e2a425f40d7694c741c8a9d43f2625f
 ---
 
 # Render-function codegen
