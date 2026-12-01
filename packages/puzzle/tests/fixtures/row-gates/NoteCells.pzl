@@ -1,0 +1,21 @@
+<puzzle-view>
+  <div>
+    <NoteList notes={ notes } row={ row }>
+      <Snippet row><Cell row={ row } /><input class="draft" /></Snippet>
+    </NoteList>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import NoteList from './NoteList.compiled.js';
+import Cell from './Cell.compiled.js';
+
+// A snippet that holds a row component and an input the page does not
+// control, stamped by a marker that stands after a list with no keys.
+export default class NoteCells extends PuzzleView {
+  created() {
+    this.setState({ notes: ['one'], row: { id: 'r0', label: 'row 0', note: 'note 0' } });
+  }
+}
+</script>

@@ -12,7 +12,7 @@
 //
 // Proof mode stays on (tests/setup.js): it is not counted, and it checks every
 // row these passes reuse.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountView, settled } from '../client-runtime/testing/index.js';
 import { devperfInstallSink } from '../client-runtime/devperf.js';
 import { Store } from '../client-runtime/datastore/store.js';
@@ -28,6 +28,7 @@ import StampCells from './fixtures/row-gates/StampCells.compiled.js';
 import GroupCells from './fixtures/row-gates/GroupCells.compiled.js';
 import WindowCells from './fixtures/row-gates/WindowCells.compiled.js';
 import PickRows from './fixtures/row-gates/PickRows.compiled.js';
+import NoteCells from './fixtures/row-gates/NoteCells.compiled.js';
 
 const ROWS = 1000;
 
@@ -66,6 +67,7 @@ const handles = [];
 
 afterEach(() => {
 	handles.splice(0).forEach((handle) => handle.destroy());
+	vi.restoreAllMocks();
 });
 
 /** Mount a fixture over the store's records, or over `state` when it is given. */
@@ -413,5 +415,26 @@ describe('what an app author can notice', () => {
 
 		expect(view.find('select')).toBe(select);
 		expect(select.value).toBe('b');
+	});
+
+	// The marker keeps the snippet's build, so the same nodes come back at
+	// another index and the patcher moves them. In development the framework
+	// warns about the list with no keys.
+	it('keeps the component and the typed text of a kept snippet when a list with no keys before its marker changes length', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const view = await mount(NoteCells);
+		const cell = view.find('li');
+		const draft = view.find('input');
+		draft.value = 'typed';
+
+		for (const notes of [['one', 'two'], []]) {
+			const seen = await work(() => view.instance.setState({ notes }));
+
+			expect(view.find('li')).toBe(cell);
+			expect(view.find('input')).toBe(draft);
+			expect(draft.value).toBe('typed');
+			expect(seen).toMatchObject({ cellRenders: 0, cellDataRuns: 0 });
+			expect([...cell.parentNode.children].map((el) => el.localName)).toEqual([...notes.map(() => 'p'), 'li', 'input']);
+		}
 	});
 });
