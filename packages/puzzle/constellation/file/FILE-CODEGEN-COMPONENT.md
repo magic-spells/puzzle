@@ -7,8 +7,8 @@ summary: Module bindings in Component is, helper emission and shared component p
 connections:
   - COMPONENT-CODEGEN
   - DECISION-D180-COMPONENT-SLOT
-verified_at: '2026-11-29T03:24:22.658Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # component.go
@@ -24,10 +24,10 @@ resolver is ever emitted.
   mutable `let` is read live. `__pzl…` is compiler-reserved; an authored module
   binding with that spelling is not defended against. Template locals and arrow
   parameters still win. Other module selectors stay direct lexical reads.
-- **Row caching (D170).** Imports and `const` selector bindings cache normally;
-  only reassigned module `let`/`var` selector reads mark the enclosing row site
-  volatile. A `const` map mutated in place is therefore not observed by cached
-  rows — swap the map instead.
+- **List rows (D170).** Imports and `const` selector bindings keep the row
+  described; a reassigned module `let`/`var` selector read declines the innermost
+  row (`declineSelector`), so it is built on every pass. A `const` map mutated in
+  place is therefore not seen by a reused row — swap the map instead.
 - Component-loop emission writes the resolved row key after prop spreads, so a
   spread cannot override row identity.
 - The binding scan recognizes an uninitialized `let`/`var` declarator ended by ASI

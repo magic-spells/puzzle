@@ -1,7 +1,7 @@
 ---
 name: "D19 — Navigation semantics: commit-ordered URL, nav tokens, catch-all 404, layout reuse"
 status: verified
-verified_at: '2026-11-30T22:20:04.042Z'
+verified_at: '2026-12-01T15:37:07.446Z'
 connections:
   - COMPONENT-ROUTER
   - DOC-VIEW-LIFECYCLE
@@ -13,7 +13,7 @@ code_refs:
   - client-runtime/router/routePath.js
   - client-runtime/views/PuzzleView.js
   - client-runtime/ssg/index.js
-verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # D19 — Navigation semantics: data-gated commit, nav tokens, catch-all 404, layout reuse

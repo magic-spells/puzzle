@@ -28,8 +28,8 @@ connections:
   - DOC-TESTING
   - DECISION-D179-STATIC-PATHS
   - TEST-ROUTER-NAVIGATION
-verified_at: '2026-11-24T18:02:16.140Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # Hybrid and static prerender output
@@ -44,6 +44,11 @@ markup up. Run with
   tree through the serializer and through [[COMPONENT-VIEW-MANAGER]] and demands they
   agree: the guard against the DOM-free path growing a second rendering dialect.
   `<Component>` selections (`component-slot`, D180) serialize with no visible wrapper.
+- **Body markup** (`ssg-body-markup`): the prerendered body of every page the
+  `static-docs`, `i18n` (hybrid) and locale-prefix builds write, pinned byte for byte in
+  a snapshot after content-hashed file names are normalised. A runtime change that
+  alters prerendered HTML fails it; a deliberate markup change updates the snapshot with
+  `npx vitest run -u tests/ssg-body-markup.test.js` after the pretest builds.
 - **Hybrid** (`output: 'hybrid'`; `ssg-prerender`, `ssg-router-takeover`,
   `prerender-router-base`): route prerender orchestration, router takeover at navigation
   zero, mount restoration over prerendered markup, the route snapshot that survives

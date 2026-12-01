@@ -8,8 +8,8 @@ connections:
   - COMPONENT-VIEW-MANAGER
   - DOC-SPEC-TEMPLATE
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
-verified_at: '2026-11-29T20:34:23.789Z'
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+verified_at: '2026-12-01T15:54:01.444Z'
+verified_sha: f252b7f429f13da1a4f18caef7229d21752c10ee
 code_refs:
   - client-runtime/views/viewManager.js
   - client-runtime/ssg/preload.js
@@ -44,7 +44,7 @@ entirely. Self-closing markers and empty paired bodies have no fallback.
   position never evaluates its fallback's expressions or dev diagnostics and
   never allocates its vnodes. The thunk runs at most once per marker vnode: the
   result moves into the marker's `children` and the thunk is cleared after it
-  returns (a throwing body retries next render), so a reused marker (a clean
+  returns (a throwing body retries next render), so a reused marker (a reused
   [[DECISION-D170-INCREMENTAL-VDOM-LISTS]] row) hands back the same vnodes. A
   hand-built marker may carry an eager fallback as `children`. Hybrid and
   static prerender share `expandSlots`.

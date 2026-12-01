@@ -17,8 +17,8 @@ connections:
   - DECISION-D188-TICK
   - DECISION-D191-SET-STATE-GET-STATE
   - DECISION-D197-SHARE
-verified_at: '2026-11-29T20:34:23.789Z'
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 notes:
   - kind: state
     text: >-
@@ -153,18 +153,17 @@ All are reserved by [[DOC-SPEC-ANATOMY]] §4 and never spelled in templates.
 - `__h`, `__ref`, `__bind`: emitter handler, ref and bind caches.
 - `__c`: static-subtree cache, a declared field (one hidden class per view). An
   island's children are cached only when the seed is static.
-- `__dirty`: per-render mask over `constructor.__roots` (top-level `data()` keys a
-  loop body reads), computed after `beforeUpdate()` and before `render()`.
-  Primitives compare `!==`; objects and functions are always dirty; the first
-  render sets every bit. The compiler caps `__roots` at 31.
-- `__rgen`: render counter, bumped before the `__roots` bail-out. A list block
-  rebuilds every row if it missed a render. Trees built outside
-  `#renderNowInner` (prerender, takeover) leave it 0.
 - `__walk`: one-shot "walk, don't short-circuit" flag set after a child mount
   failure or by a retry; the next render consumes it.
 - `__propRevs`: record-prop render revisions, written as each refresh begins
   (`#refreshInner`, before `data()`); null when no prop has one.
 - `__lists`: list-block registry, allocated by the block itself.
+- `__own(copies)`: called when this view, or a view around it, starts a deferred
+  leave; it hands the view's manager to `ownTree`
+  ([[DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES]]).
+- `__proving` (development only, set by `listBlock.js`): true while proof mode
+  builds a reused row a second time ([[DECISION-D204-ROW-PROOF]]). The bind
+  diagnostics skip that build, because it binds targets this render did not.
 - **No list method on the class, deliberately**: loops call `listRows` (imported
   as `__l`), and `PuzzleView` must never import `views/listBlock.js`, or loop-free
   apps pay for it ([[FILE-LIST-BLOCK]]).
@@ -173,7 +172,3 @@ All are reserved by [[DOC-SPEC-ANATOMY]] §4 and never spelled in templates.
   bridge ([[FILE-DEVTOOLS]]); profiler state lives in [[FILE-DEVPERF]] WeakMaps
   behind inline `__PUZZLE_DEV__` probes. Dev builds register mounted views with
   [[COMPONENT-DEVSTATE]].
-
-`memo(key, deps, factory)` compares deps with `Object.is`. `this.route` is the
-frozen snapshot of the last committed navigation; an in-page anchor move doesn't
-update it (read `ctx.router.current.hash`).

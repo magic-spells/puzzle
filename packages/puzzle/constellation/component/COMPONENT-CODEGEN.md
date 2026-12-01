@@ -17,8 +17,8 @@ connections:
   - DECISION-D180-COMPONENT-SLOT
   - DECISION-D197-SHARE
   - DECISION-D199-UPGRADE-PASS
-verified_at: '2026-11-28T20:03:00.640Z'
-verified_sha: 452186a7514abd10e5e041c96f02a605801a3ba0
+verified_at: '2026-12-01T15:58:34.486Z'
+verified_sha: d942b9f94cbacbf4440c2b765b3e10d93ae29d63
 ---
 
 # Render-function codegen
@@ -43,7 +43,8 @@ breaks it. Class extraction requires a real named `export default class … exte
 - **Reserved module-scope bindings** ([[DECISION-D133-RESERVED-SCRIPT-BINDINGS]]) are exactly
   what this file's import line binds plus what it declares: `ViewNode`, `SLOT_TAG`,
   `SNIPPET_TAG`, `PORTAL_TAG`, `__s`, `__l`, `__e`, `__r`, `__u`, `__dc`, the hoisted
-  `__L<n>` list-block metas and the `__svg_N` shared-asset locals — each only in a file that
+  `__L<n>` list-block metas, the `__P<n>` snippet parameter arrays and the `__svg_N`
+  shared-asset locals — each only in a file that
   emits it. A clash is a positioned error naming the emission (`reservedBindingEmission`); the
   scan is conservative and never parses the script, so a miss falls through to esbuild's
   duplicate-binding error. Function-scope scratch names (`__d`, `__f`, `__ev`, `__i`, …) are
@@ -80,10 +81,14 @@ lowers the tree; nothing reads source strings except `startsWithObjectLiteral`. 
 table in `lower.go`'s header comment is the contract; the language rules are D176 and
 [[DOC-LANGUAGE-CORE]].
 
-- **scopeMap** maps an in-scope binding to its JS: `""` = bare (range var, snippet param),
-  otherwise a rewrite (row `todo` → `s.item`, counter → `s.i`, mangled `__pzl<name>`). Arrow
+- **scopeMap** maps an in-scope binding to its JS: `""` = bare (range var, a binding of a
+  non-lowered loop), otherwise a rewrite (row `todo` → `s.item`, counter → `s.i`, snippet
+  param `user` → `s.a.user`, mangled `__pzl<name>`). Arrow
   params shadow bindings, which shadow a handler's `event`; every other name is
   `__d.<name>` — including `event` outside a handler.
+- **`exprFacts`** is what one lowering reports: `dataRead` (it read view data), `locals`
+  (the template bindings it read), `libRead` (it called a library function) and `inputs`
+  (its value positions, for the row lister, [[FILE-CODEGEN-ROWINPUTS]]).
 - **A `<script>` import read as data warns** (out of band; the read still compiles to
   `__d.<name>`, undefined at render): `ident`'s data arm calls `noteImport`, which warns once
   per name at the first read's own position — the same hook shape as `noteEvent`.
@@ -91,8 +96,9 @@ table in `lower.go`'s header comment is the contract; the language rules are D17
   imports and simple declared identifiers, below loop/snippet/arrow bindings and above data.
   The token scan includes later `const`/`let`/`var` declarators (an uninitialized final name
   ended by a line break or EOF through ASI) but not destructuring patterns. A selector read of
-  a module `let`/`var` marks enclosing cached row blocks volatile; imports and `const` keep row
-  caching, so in-place edits to a const map's entries are not observed by cached rows.
+  a module `let`/`var` declines the innermost row (`declineSelector`); imports and `const`
+  keep the row described, so in-place edits to a const map's entries are not seen by a
+  reused row.
 - **`event` read both as data and as the DOM event in one template is an error**
   (`checkEventUses`, after render + skeleton emission). A loop/snippet/arrow binding named
   `event` counts as neither; the DOM param is renamed `__ev` when a binding owns `event`.
@@ -163,9 +169,11 @@ must never be imported from inside `client-runtime/` ([[FILE-LIST-BLOCK]]).
   args never reach it.
 - Markers emit `ViewNode(SLOT_TAG)` with `name`, per-render `args` and a lazy
   `fallback: () => […]` thunk ([[DECISION-D141-MARKER-FALLBACK-BODIES]]) that a filled marker
-  never runs. `<Snippet>` emits `SNIPPET_TAG` with ordered `params` and a `fn({...params})`
-  closure keeping caller scope. `<Portal>` emits one `PORTAL_TAG`; a Portal as a component's
-  ROOT is an error.
+  never runs. `<Snippet>` emits `SNIPPET_TAG` with `fits`, `params: __P<n>` (the parameter
+  names, hoisted to module scope), `p`/`in` when described, and `fn: (s) => […]`, whose
+  body reads each parameter as `s.a.<name>` and keeps caller scope
+  ([[DECISION-D166-SNIPPETS]]). `<Portal>` emits one `PORTAL_TAG`; a Portal as a
+  component's ROOT is an error.
 - **`<Component>`** (`component.go`, [[FILE-CODEGEN-COMPONENT]]): emits `__dc(…)`; children are
   normal default-slot content; other attrs (including `name` and `from`) are data-scoped
   props/events plus source-ordered `SpreadAttr` emission. Non-component literal `is`, an
@@ -192,51 +200,53 @@ must never be imported from inside `client-runtime/` ([[FILE-LIST-BLOCK]]).
 
 ## List blocks (`listblock.go`)
 
-Item-form loops lower to persistent list blocks ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]]):
-`__l(this, owner, id, coll, (s) => …, __L<id>)` in place, with static facts in a module-scope
-`const __L<id> = { key, counter?, ctrl?, roots?, fields?, deep?, volatile? }` (non-default
-fields only, fixed order). The key function is hoisted; a key that reads a data root or a
-library call can't live at module scope, so that site keeps `.map`. The row root gets
+Item-form loops lower to persistent list blocks ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]],
+[[FILE-CODEGEN-LISTBLOCK]]): `__l(this, owner, id, coll, (s) => …, __L<id>, inputs)` in
+place, with the site's fixed facts in a module-scope `const __L<id> = { key, ctrl?, p? }`
+(non-default fields only). `inputs` is the row's inputs function, `(s, v) => (v[0] = …, …)`,
+written by [[FILE-CODEGEN-ROWINPUTS]]; a row the compiler does not describe has no inputs
+argument and is built on every pass. The key function is hoisted; a key that reads view data
+or a library call can't live at module scope, so that site keeps `.map`. The row root gets
 `key: s.k` after prop spreads, so the resolved row key wins over any spread key; nested loops
-take the enclosing row as owner and name scopes `s1`, `s2`, …; `Class.__roots = […]` is
-stamped when any site has a root mask, capped at 31 (JS bitwise AND is 32-bit signed), past
-which a site degrades to `volatile`.
+take the enclosing row as owner and name scopes `s1`, `s2`, ….
 
-- **Not lowered, nor anything nested inside:** `<Snippet>` bodies (stamped per expansion),
-  range bodies, and `.map` fallbacks — tracked as `mapDepth`. A non-lowered body is emitted
-  once and evaluated per iteration, so a block or cache slot inside it would be shared by
-  every iteration.
-- **Row facts** (`exprFacts`, absorbed into every enclosing site): a record local is on
-  identity only as `todo.field` (joins `fields`) or the whole value; a deeper path, computed
-  member, method call or any other whole-value use (function argument, operand, array/object
-  element) marks `deep`; a clock function marks `volatile`. Facts are never collected during
-  look-ahead passes.
-- A read of an ENCLOSING site's loop local marks the reading site and every site between it
-  and the owner `volatile`. Handler arguments add no row facts beyond data roots (re-read at
-  fire time).
+- **A row is not described** when it holds another list, declares a snippet, holds a handler
+  that is not cached (it reads view data, calls a function, closes over a range-loop
+  variable, or picks its handler with `? :`), holds slot fallback content that reads view
+  data, passes an arrow to an app function, calls a clock function, selects a `<Component>`
+  from a mutable module binding, or holds an island whose content is not fixed. The
+  `decline*` constants hold the reasons; the first one stands.
+- **A `<Snippet>` is a site too**, on the same `c.loops` stack: its body is compiled like a
+  one-row list, with handlers and static subtrees cached on the stamp's state and an `in`
+  function beside `fn` (`emitSnippet`). The runtime does not read `in`. A snippet inside a
+  non-lowered loop is declined (`declineLoopVariable`).
+- **Not lowered, nor anything nested inside:** range bodies, `.map` fallbacks and loops in a
+  snippet body — tracked as `mapDepth`. A non-lowered body is emitted once and evaluated per
+  iteration, so a block or cache slot inside it would be shared by every iteration.
 - An authored binding spelled like a row scope (`s`, `s1`, …) that would stay bare inside a
   lowered body is mangled to `__pzl<name>`. `s` itself never moves — it is the byte contract
   in the todos fixtures.
 
 ## Static subtrees and handler caching (`staticcache.go`)
 
-Maximal static subtrees of ≥3 vnodes emit `(this.__c[n] ??= new ViewNode(…))` (or `s.c[n]` in
-a row). An `@event` counts as static when the handler emitter caches it, on the instance or on
-the row, so a cell holding a row-cached handler is cached with its row. A STATIC `island`
-children array is cached at any size
+Maximal static subtrees of ≥3 vnodes emit `(this.__c[n] ??= new ViewNode(…))`, or `s.c[n]`
+on a row's or a snippet stamp's state. An `@event` counts as static when the handler emitter
+caches it, on the instance or on the state, so a cell holding a row-cached handler is cached
+with its row. A STATIC `island` children array is cached at any size
 ([[DECISION-D44-DOM-ISLANDS]] never patches it); a dynamic seed is not, since D44 re-seeds on
-remount. Excluded: nested subtrees of a cached one, snippet bodies, `mapDepth` bodies, subtrees
-holding controlled `value`/`checked`, and the render root. The `??=` prefix counts toward
-`startCol` in the `emitAttrs` width decision.
+remount, and it declines its row (`declineIsland`). Excluded: nested subtrees of a cached one,
+`mapDepth` bodies, subtrees holding controlled `value`/`checked`, and the render root. The
+`??=` prefix counts toward `startCol` in the `emitAttrs` width decision.
 
-Handler caching ([[DECISION-D62-HANDLER-CACHING]]): arguments are lowered into a scratch fact
-set (binding reads, data roots, library calls); `cacheable` = none → `this.__h`;
-`rowCacheable` = binding reads only, and `rowStable(ev, scope)` (`listblock.go`) returns the row
-scope to cache on when every one belongs to a lowered loop → `(s.h<n> ??= …)`, reading the row's
-current item at fire time. The emitter (`attrKV`) and the static-subtree classifier
-(`staticElementAttrs`) both ask `rowStable`, so the two cannot disagree about a cell. Range-var
-or snippet-param captures stay fresh; a handler-valued conditional is never cached. Modifiers
-stay in the attribute name for the ViewManager.
+Handler caching ([[DECISION-D62-HANDLER-CACHING]]): arguments are lowered into a scratch
+`exprFacts`; `cacheable` = no template binding, no view data, no library call → `this.__h`;
+`rowCacheable` = template bindings only, and `rowStable(ev, scope)` (`listblock.go`) returns
+the state to cache on when every binding is `owned` by a site (a row's item or counter, a
+snippet's parameter) → `(s.h<n> ??= …)`, reading the state's current values at fire time. The
+emitter (`attrKV`) and the static-subtree classifier (`staticElementAttrs`) both ask
+`rowStable`, so the two cannot disagree about a cell. A range-var capture stays fresh; a
+handler-valued conditional is never cached; a row holding an uncached handler is declined
+(`declineHandler`). Modifiers stay in the attribute name for the ViewManager.
 
 ## Two-way binding, conditional arity, inline SVG, scoped CSS
 

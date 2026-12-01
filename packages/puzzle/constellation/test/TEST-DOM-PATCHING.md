@@ -20,29 +20,54 @@ connections:
   - DECISION-D143-MOUNT-THROW-OWNERSHIP
   - DECISION-D147-IMPLICIT-TWO-WAY-BINDING
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
+  - DECISION-D204-ROW-PROOF
+  - DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES
   - FEATURE-VIRTUAL-SCROLLING
   - DOC-EVENTS
   - DOC-THIRD-PARTY-DOM
   - DOC-TESTING
-verified_at: '2026-11-29T20:34:23.789Z'
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # ViewManager DOM patching, events, and bindings
 
 The node-level contract of [[COMPONENT-VIEW-MANAGER]]: what the patcher does to real DOM,
 and what it promises not to touch. Run with
-`npx vitest run tests/vdom tests/patch- tests/svg-text-element tests/inline-svg tests/keyed tests/list- tests/static-cache tests/component-prop-bailout tests/component-slot tests/raw-html tests/dom-islands tests/event- tests/outside-modifier tests/url-safety tests/binding tests/bind-plain-object-containment tests/mount- tests/first-mount-throw tests/failed-child-under-cached-vnode tests/virtual-scroll-example`.
+`npx vitest run tests/vdom tests/patch- tests/svg-text-element tests/inline-svg tests/keyed tests/list- tests/random-ops tests/slot-expansion-skip tests/leaving-tree tests/static-cache tests/component-prop-bailout tests/component-slot tests/raw-html tests/dom-islands tests/event- tests/outside-modifier tests/url-safety tests/binding tests/bind-plain-object-containment tests/mount- tests/first-mount-throw tests/failed-child-under-cached-vnode tests/virtual-scroll-example`.
+
+**Proof mode is on in every suite** ([[DECISION-D204-ROW-PROOF]]): `tests/setup.js` sets
+`globalThis.__PUZZLE_PROVE_ROWS__` to collect reports, and an `afterEach` and an
+`afterAll` fail the test that produced one. A suite that counts row builds or function
+calls switches it off (`globalThis.__PUZZLE_PROVE_ROWS__ = undefined`, or
+`vi.stubGlobal` in one test), because the second build would be counted too.
 
 - **Patching** (`vdom*`, `patch-*`, `svg-text-element`, `inline-svg`): attributes,
   properties and children; form values set as properties; controlled `select` values;
   conditional-arity placeholder padding so trailing siblings keep their slots; the
-  `patch()` identity short-circuit; an authored SVG `<text>` element is not mistaken for
-  the text-node marker; inline SVG arriving as string children.
+  `patch()` identity short-circuit and `reuse()`'s duties (`patch-identity`); an
+  authored SVG `<text>` element is not mistaken for the text-node marker; inline SVG
+  arriving as string children.
 - **Keyed lists** (`keyed-reconciliation`, `keyed-move-el`, `list-*`, `static-cache*`,
   D58/D170): reconciliation on `(tag, key)` pairs, auto-keys including custom primary
   keys, the null-key warning, persistent row blocks, static-subtree caching, and control
-  values replayed into cached rows (including a component's slot content).
+  values replayed into cached rows (including a component's slot content and a row
+  cloned by slot expansion).
+- **The row rule** (D170): `list-changed` pins `changed()` value by value (primitives,
+  dates, records, handed-on values, a throwing read); `list-rows-contract` runs compiled
+  fixtures (`tests/fixtures/rows/`) through the rule; `list-gates` holds the work gates
+  (rows built, child `data()` runs) over `tests/fixtures/row-gates/`; `list-proof` checks
+  that proof mode catches a stale row and reports where (`tests/fixtures/list-proof/`).
+- **Random operations** (`random-ops`, D204): fixed fixtures in
+  `tests/fixtures/random-ops/` take a seeded run of operations, and after each one the
+  live DOM must equal a fresh mount of the same state. `PUZZLE_RANDOM_OPS_SEED` replays a
+  seed.
+- **Slot expansion** (`slot-expansion-skip`): a reused vnode with no marker below it is
+  not walked again (`noSlot`).
+- **Leaving trees** (`leaving-tree`, [[DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES]],
+  `tests/fixtures/leaving-tree/`): a component replaced while its out animation runs
+  keeps the new component's rows, refs and slot content when the leave ends, including
+  a view inside the leaving one that renders again.
 - **Component prop bailout** (`component-prop-bailout`): the shallow-equality boundary
   that decides whether a child re-renders at all.
 - **`<Component>` ranges** (`component-slot`, D180): stable comment-bracketed positions
@@ -74,13 +99,13 @@ and what it promises not to touch. Run with
   `failed-child-under-cached-vnode`): a throwing enter hook leaves the mounted tree
   alone; first-mount recovery survives a same-turn parent re-render, a superseding
   refresh and a router-preloaded replacement; a failed child under a reused element vnode
-  is still reached by errorView retry or the next parent patch.
+  is still reached by errorView retry or the next parent patch (`walkFrom`).
 - **Acceptance** (`virtual-scroll-example`): the DOM window stays bounded while the
   backing list does not ([[FEATURE-VIRTUAL-SCROLLING]]).
 
-Gotcha: `binding`, `raw-html`, `url-safety`, `component-slot` and
+Gotcha: `binding`, `raw-html`, `url-safety`, `component-slot`, the row suites
+(`list-rows-contract`, `list-gates`, `list-proof`, `random-ops`, `leaving-tree`) and
 `virtual-scroll-example` read compiled fixtures that `npm run pretest` generates
-(`npm test` runs it). The first four are committed, so they go stale after a codegen
-change until pretest runs again; `tests/fixtures/virtual-scroll/` is gitignored, so a
-bare `npx vitest run` on a fresh clone fails `virtual-scroll-example` until pretest
-has run once.
+(`npm test` runs it). The committed ones go stale after a codegen change until pretest
+runs again; `tests/fixtures/virtual-scroll/` is gitignored, so a bare `npx vitest run`
+on a fresh clone fails `virtual-scroll-example` until pretest has run once.

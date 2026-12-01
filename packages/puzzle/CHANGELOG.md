@@ -218,6 +218,74 @@ the capitalized `<Slot/>`, so change a lowercase `<slot>` by hand.
 `'static'` now produces a genuinely static site — no router, no `app.js`. This
 one is *not* a compile error; it silently builds a different product.
 
+## 0.11.0 (unreleased)
+
+Updates in long lists rebuild only the rows that changed. The compiler lists,
+for each `{#for}`, the values a row shows and the values it hands on to a
+component, and a row is drawn again only when one of them changed (D170).
+Selecting a row in a list of 1,000 plain objects draws two rows, and an
+unrelated `setState()` draws none, where every row used to be drawn.
+
+Templates compiled by 0.11 need the 0.11 runtime: the compiled list call
+changed shape. Build with the CLI and the `@magic-spells/puzzle` package of
+the same version.
+
+### Changed
+
+- **Rows of plain objects are reused.** A row is compared by the values it
+  shows, not by the object behind it, so a list rebuilt from copies with the
+  same values draws nothing, unless a row hands its item to a component or a
+  bound control: a copy is a different object, so that row is drawn. A field
+  changed in place on a plain object *is* drawn on the next render when the
+  row shows it. Rows of plain objects used to be drawn on every render.
+- **Rows that show a relation, a getter or a deep path are reused too.**
+  `{ post.author.name }`, or a getter such as `{ todo.label }`, is compared as
+  the value it shows, so the row is drawn on the next render of the list's
+  view when that value changed, and left alone when it did not.
+- **A field assigned straight onto a record shows on the next render.**
+  `todo.title = 'x'` still notifies nobody, so nothing asks for a render, but
+  the next render of the list's view draws that row. Change records through
+  `update()` so the view renders on its own.
+- **A component in a row of plain objects renders less often.** Such rows
+  used to be drawn on every render of the list's view, so a child given slot
+  content, or a prop that is new on every build (an array literal, the result
+  of a function call, `NaN`), rendered every time. It now renders only when
+  its row is drawn again. A child given the same plain object still
+  does not see a field changed in place on it: pass a new object, or pass the
+  field itself as a prop.
+- **Functions called in a row are taken as pure.** A reused row does not call
+  them again, so an app function that reads the clock, a module variable or the
+  store shows a stale value. Compute such a value in `data()` and pass it in.
+  `timeago` is known to read the clock: a row that calls it is drawn every time.
+- **Some rows are still drawn on every render.** A row that holds another
+  `{#for}` (its inner rows are reused), declares a `<Snippet>`, holds a handler
+  that reads view data, calls a function, uses a range `{#for}` variable or
+  picks its handler with `? :`, holds slot fallback content that reads view
+  data, passes an arrow to an app function, calls `timeago`, selects a
+  `<Component>` from a module `let`, or holds an `island` whose content is not
+  fixed is drawn every time.
+- **An unchanged row costs almost nothing to patch.** The patcher hands a
+  reused row back without walking it, and skips the move pass when no row
+  moved, was added or was removed.
+- **Development: the `list-rows` event has no `conservative` field**, and the
+  dev counters no longer count conservative list sites.
+
+### Fixed
+
+- **A form control beside a slot marker in a store-record row kept a state it
+  was given with no model change.** A row holding a slot marker is copied on
+  every render, and the copy dropped the row's list of form controls, so a
+  checkbox the user toggled was not put back to the model value. The copy keeps
+  the list, and every element patch ends by putting the row's controls back.
+- **Rows and refs of a new component were torn down when the component it
+  replaced finished its leave.** When a component left with an out animation or
+  hide hooks and a new one took its place, the leaving tree's teardown reached
+  vnodes the new one had mounted: its list rows, refs, portals and slot content
+  could vanish when the animation ended. A leaving component and every view
+  inside it now hold their own copies of their tree (D205). A layout that swaps
+  the element around `<Outlet/>` while the old one leaves still loses the routed
+  page (D30).
+
 ## 0.10.1 — 2026-11-30
 
 Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos

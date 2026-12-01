@@ -13,8 +13,8 @@ connections:
   - DECISION-D184-STORE-OBSERVE
   - DECISION-D189-AGENT-HOOKS
   - DECISION-D193-SERVER-QUERIES
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 The contract for the data layer: models and schema builders, the store, validation, relationships, adapter sync, `beforeRequest`, fixtures and the mock adapter, the opt-in `/adapter` subpath, and auto-fetching finds. See [[DOC-SPEC]] for the section index.
@@ -83,7 +83,7 @@ await store.loadOne('todo', id);                  // bypasses the negative cache
 - **Queries inside `data()` auto-subscribe**; matching changes re-run `data()`. With the capability, a tracked `findOne`/`findMany` miss fetches and the view commits once settled (§61). **Every other read is a local snapshot**: only the per-view handle `this.ctx.store`, during that view's own `data()` run, can fetch; the raw `app.store` never does. Calling `loadOne`/`loadMany` through that handle inside a tracked run warns once per verb in development.
 - **`store.observe(type, fn)` / `store.observe(type, id, fn)`** ([[DECISION-D184-STORE-OBSERVE]]) watch the collection or one record from outside a view. `fn()` runs with no arguments after the flush that carries a matching change, at most once per flush, isolated like any subscriber. A type observation fires on every create, update and removal of that type; a record observation on that record, including its creation when observed before it exists. Observing never fetches and never resets. It returns `stop()`, which removes exactly that observation, is idempotent and takes effect within the current flush; observing the same function twice gives two observations. Observers live until stopped. Bad arguments throw in development.
 - **Record identity is number/string-insensitive (D112):** number pks index by their string form, so `findOne('todo', 7)` and `findOne('todo', '7')` agree. Only numbers normalize — `null`/objects keep strict identity, no numeric parsing (`'01'` ≠ `1`). The record's own pk keeps its type; a type-variant duplicate is a duplicate (`createRecord` throws, `upsert` updates in place).
-- **Record render revision (D170):** every store notification stamps the record's revision, so a record passed as a prop or looped in a `{#for}` refreshes on its own mutations. A related record's fields, a getter's inputs, or a direct field assignment advance nothing — re-query by id in `data()` for those. A removed record gets no revision (its row leaves).
+- **Record render revision (D170):** every store notification stamps the record's revision, so a record passed as a prop refreshes its child on the record's own mutations, and a `{#for}` row that hands the record on is drawn again. A related record's fields, a getter's inputs, or a direct field assignment advance nothing: re-query by id in the child's `data()` for those. A row that shows such a value itself compares it by value and shows the change on the next render of its view ([[DOC-SPEC-TEMPLATE]] §28). A removed record gets no revision (its row leaves).
 
 ## 20. Schema validation enforcement
 

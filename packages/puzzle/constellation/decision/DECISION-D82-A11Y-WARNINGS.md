@@ -7,8 +7,8 @@ connections:
   - DOC-SPEC
   - DOC-SPEC-TEMPLATE
   - FILE-CODEGEN
-verified_at: '2026-11-29T03:24:22.658Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # D82 — Compiler accessibility warnings: five conservative template diagnostics

@@ -17,8 +17,8 @@ connections:
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
   - DECISION-D188-TICK
   - DECISION-D197-SHARE
-verified_at: '2026-11-29T20:34:23.789Z'
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # Reactivity flow
@@ -58,7 +58,8 @@ nothing back.
    hit-only first pass stays sync, which decides whether a skeleton shows
    ([[COMPONENT-PUZZLE-VIEW]]).
 4. Render → diff → keyed patch in [[COMPONENT-VIEW-MANAGER]]. Children with equal
-   props bail out; list blocks return cached rows whose inputs didn't change;
+   props bail out; list blocks return the same vnodes for rows whose shown and
+   handed-on values did not change, and the patcher leaves those alone;
    placeholders keep conditional child arity stable.
 
 `this.renderTick()` resolves when steps 2–4 have drained everywhere
@@ -71,7 +72,7 @@ queries it would be woken twice (parent's `applyParentUpdate` + its own
 it at commit, and writes the record-prop revision snapshot as it begins, so
 whichever wake-up lands second is skipped — the child's own notification by the
 `seq <= _settleMark` early return, the parent's push by `propsEqual`
-([[DECISION-D170-INCREMENTAL-VDOM-LISTS]] §6).
+([[DECISION-D170-INCREMENTAL-VDOM-LISTS]] item 10).
 
 ## What a record prop observes
 
@@ -80,8 +81,10 @@ as reference: `<TodoItem todo={todo}/>` refreshes when that record changes throu
 `update()` or any store path. Not covered: a related record's fields, a computed
 getter's inputs, a deep path, or a direct field assignment (`todo.title = 'x'`,
 which the store never sees). For those, pass identity and re-query in the child's
-own `data()`. `{#for}` row caching follows the same boundary; its rules are
-[[DOC-SPEC-TEMPLATE]] §28.
+own `data()`. A `{#for}` row draws a different line: it compares the values it
+shows by value, so a related field or a getter it shows itself appears on the next
+render of its view, and a record it hands on whole follows the revision rule above
+([[DOC-SPEC-TEMPLATE]] §28).
 
 ## Cost
 

@@ -11,11 +11,11 @@ connections:
   - DOC-COMPILER-DESIGN
   - DOC-SPEC
   - DOC-SPEC-TEMPLATE
-verified_at: '2026-11-29T20:34:23.789Z'
+verified_at: '2026-12-01T15:37:07.446Z'
 code_refs:
   - client-runtime/views/viewManager.js
   - client-runtime/ssg/serialize.js
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # D46 — `{#svg 'path'}`: compile-time SVG inlining

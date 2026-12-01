@@ -17,8 +17,8 @@ connections:
   - DECISION-D166-SNIPPETS
   - DOC-SPEC-TEMPLATE
   - DOC-TESTING
-verified_at: '2026-11-21T19:10:06.943Z'
-verified_sha: 2166a6dbdbd6d290441b38f41a12245f62b12980
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # Composition markers, snippets, slots, and Portal
@@ -39,11 +39,15 @@ default marker, `<Slot name="x">` as a named slot, `<Outlet>` as the router outl
   against actual emission. `slot-filled` pins the slot-filled rule.
 - `marker-fallbacks` / `lazy-slot-fallback`: a fallback body renders only while nothing
   fills the position. A filled marker never evaluates its fallback, in the browser or in
-  prerendered output; an unfilled fallback is built once per marker and a clean cached row
+  prerendered output; an unfilled fallback is built once per marker and a reused row
   keeps its fallback vnodes and DOM (fixtures shaped like the VirtualList piece's row).
 - `snippets` / `snippets-compiled` / `snippet-tag-escape`: marker/ref exclusions inside a
   body, marker-site uniqueness, per-stamp args and fresh vnodes, caller and component
   refreshes, diagnostics, serialization, warning-free hybrid/static takeover.
+  `snippets-compiled` also mounts one compiled snippet per stamp shape (no parameters,
+  fewer parameters than the marker hands over, a marker inside a `.map` loop, one
+  declaration stamped by two markers) and checks that every stamp gets its own nodes,
+  cached handlers and arguments (`tests/fixtures/snippets/Shape*`).
 - `portal`: mounting into the framework outlet, teardown, and the `outside` modifier.
 - `conditional-router-slot`: hide/show of an outlet through direct, element and component
   wrappers; hidden navigation, reused nested chains, initially absent outlets, single

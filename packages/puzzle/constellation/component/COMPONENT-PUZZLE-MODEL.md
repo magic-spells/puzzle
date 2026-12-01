@@ -10,8 +10,8 @@ connections:
   - DECISION-D48-SCHEMA-VALIDATION
   - DECISION-D114-CALENDAR-DATE-FORMATTERS
   - DECISION-D125-SAVE-RECONCILE-REVISION
-verified_at: '2026-11-29T03:12:29.786Z'
-verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 notes:
   - kind: gotcha
     text: >-
@@ -42,4 +42,4 @@ notes:
 ## Dates and render revisions
 
 - **Declared `date()` fields** revive through `client-runtime/dates.js` ([[DECISION-D114-CALENDAR-DATE-FORMATTERS]]) at every JSON boundary (`_upsert` — so loads, upserts and fetches — save responses, storage restore). A bare `YYYY-MM-DD` becomes a `CalendarDate`, a `Date` subclass whose `toJSON` re-emits the local calendar date; a subclass (not a flag) survives spreads and keeps `instanceof Date`. Without it a date-only field would serialize as a UTC instant and users east of UTC would save the previous day.
-- **Render revision** (D170): a non-enumerable `RENDER_REV` Symbol slot the Store writes in `_notify`. The Symbol lives in `renderRev.js`, NOT model.js, because PuzzleView must never import model.js (D147's duck-typed record test). It is invisible to `toJSON`, `Object.keys`, merges and schema checks, and is not public API. A direct field assignment advances no revision and notifies nobody; a loop site reading a relation or computed getter is marked conservative by the compiler.
+- **Render revision** (D170): a non-enumerable `RENDER_REV` Symbol slot the Store writes in `_notify`. The Symbol lives in `renderRev.js`, NOT model.js, because PuzzleView must never import model.js (D147's duck-typed record test). It is invisible to `toJSON`, `Object.keys`, merges and schema checks, and is not public API. A child given a record as a prop renders again when that record's own revision moves, that is, on a store mutation of it. A direct field assignment advances no revision and notifies nobody. A list row compares the values it shows by value, so a field read through a relation or a computed getter is compared like any other.

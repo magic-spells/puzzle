@@ -12,8 +12,8 @@ connections:
   - DECISION-D188-TICK
   - DECISION-D189-AGENT-HOOKS
   - DECISION-D178-AFTERUPDATE-PREV
-verified_at: '2026-11-21T19:10:06.943Z'
-verified_sha: 2166a6dbdbd6d290441b38f41a12245f62b12980
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 The contract for app shape: exports and entry points, the app and build config surfaces, `.pzl` file anatomy, the real-JavaScript `<script>` rule, component context, project layout, TypeScript scripts, scoped styles, and the `@` module alias. See [[DOC-SPEC]] for the section index.
@@ -169,9 +169,8 @@ export default class TodoHome extends PuzzleView {
 
 - **Override points:** `data`, `share` (any function by that name runs after each `data()` commit), `render` (compiler-attached), `events`, `animations`, `transitionMode` (§33), `renderSkeleton`/`skeletonMinDuration` (§16, compiler-attached), and the hooks `created`, `mounted`, `beforeUpdate`, `afterUpdate`, `destroyed`, `viewWillShow`/`viewDidShow`/`viewWillHide`/`viewDidHide` (§12).
 - **Read-only API:** `getData`, `getState`, `setState`, `memo` (§32), `renderTick`, `ctx`, and the getters `element`, `loaded`, `isDestroyed`, `params`, `props`, `route` (§19) and `shared`. `refs` is the framework-owned element-ref map (§38): read it, never assign it.
-- **Framework internals:** `mount`, `preload`, `refresh`, `prepareRefresh`, `applyParentUpdate`, `onStoreChange`, `flushUpdates`, `destroy`, `destroyAnimated`, `playIn`, `playOut`, `skipEnter`, `elementEnd`, and **every member whose name starts with `_` or `__`** (the compiler's `__h` §31, `__ref` §38, `__bind` §6, `__lists` §28, `__c`, `__dirty`, `__rgen`, `__walk`, `__propRevs`, and the dev/adapter `_`-members).
-- **On the class:** `__roots`, the top-level `data()` keys some loop body reads (§28).
-- **At module scope:** `__L0`, `__L1`, … (one list-block meta const per item-form `{#for}` site) and `__l` (the local bound to `listRows`), reserved only in a file that emits them. These are the only names a `<script>` can actually collide with, so binding one at module scope is a **positioned compile error**, as binding `ViewNode` or `SLOT_TAG` is. The instance and class names above are reserved by convention only.
+- **Framework internals:** `mount`, `preload`, `refresh`, `prepareRefresh`, `applyParentUpdate`, `onStoreChange`, `flushUpdates`, `destroy`, `destroyAnimated`, `playIn`, `playOut`, `skipEnter`, `elementEnd`, and **every member whose name starts with `_` or `__`** (the compiler's `__h` §31, `__ref` §38, `__bind` §6, `__lists` §28, `__c`, `__walk`, `__propRevs`, `__own`, `__proving`, and the dev/adapter `_`-members).
+- **At module scope:** `__L0`, `__L1`, … (one list-block meta const per item-form `{#for}` site), `__P0`, `__P1`, … (one parameter-list const per `<Snippet>`) and `__l` (the local bound to `listRows`), reserved only in a file that emits them. These are the only names a `<script>` can actually collide with, so binding one at module scope is a **positioned compile error**, as binding `ViewNode` or `SLOT_TAG` is. The instance names above are reserved by convention only.
 
 ### Runtime/compiler implementation rules
 
