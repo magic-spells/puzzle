@@ -1,0 +1,22 @@
+<puzzle-view>
+  <table>
+    {#for row in rows}
+      <tr>
+        {#for col in columns}
+          <td key={ col }>{ row[col] }</td>
+        {/for}
+      </tr>
+    {/for}
+  </table>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// Rows by columns: the shape of a data table. Plain rows in view state.
+export default class GridRows extends PuzzleView {
+  created() {
+    this.setState({ rows: [], columns: ['a', 'b', 'c'] });
+  }
+}
+</script>
