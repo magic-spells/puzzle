@@ -44,6 +44,7 @@ SnippetChainHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'heading',
         params: __P0,
+        o: this,
         in: (s, v) => (v[0] = s.a.group?.title),
         fn: (s) => ([
             new ViewNode('text', { value: 'chain-heading:' + __s(s.a.group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) }),
@@ -52,6 +53,7 @@ SnippetChainHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
         params: __P1,
+        o: this,
         in: (s, v) => (v[0] = s.a.group?.title, v[1] = s.a.user?.name),
         fn: (s) => ([
             new ViewNode('span', { class: 'chain-person' }, [
@@ -62,6 +64,7 @@ SnippetChainHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: '',
         params: __P2,
+        o: this,
         in: (s, v) => (v[0] = s.a.group?.title),
         fn: (s) => ([
             new ViewNode('span', { class: 'chain-default' }, [

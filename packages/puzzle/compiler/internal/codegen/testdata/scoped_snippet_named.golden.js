@@ -19,6 +19,7 @@ ScopedSnippetNamed.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'heading',
         params: __P0,
+        o: this,
         in: (s, v) => (v[0] = s.a.group?.title),
         fn: (s) => ([
             new ViewNode('h2', {}, [
@@ -29,6 +30,7 @@ ScopedSnippetNamed.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
         params: __P1,
+        o: this,
         in: (s, v) => (v[0] = s.a.group?.title, v[1] = s.a.user?.name),
         fn: (s) => ([
             new ViewNode('p', {}, [

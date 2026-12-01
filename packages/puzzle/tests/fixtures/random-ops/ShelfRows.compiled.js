@@ -33,6 +33,7 @@ ShelfRows.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: '',
         params: __P0,
+        o: this,
         p: 1,
         in: (s, v) => (v[0] = s.a.item?.meta),
         fn: (s) => ([

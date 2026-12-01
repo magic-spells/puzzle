@@ -43,6 +43,7 @@ WindowCells.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
         params: __P0,
+        o: this,
         p: 2,
         in: (s, v) => (v[0] = s.a.item, v[1] = s.a.index, v[2] = s.a.item?.label, v[3] = s.a.item?.id === __d.selected ? 'on' : null),
         fn: (s) => ([

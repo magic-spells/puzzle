@@ -53,6 +53,7 @@ ShapesHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'title',
         params: __P0,
+        o: this,
         in: (s, v) => (v[0] = __d.title),
         fn: (s) => ([
             new ViewNode('b', {
@@ -66,6 +67,7 @@ ShapesHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
         params: __P1,
+        o: this,
         in: (s, v) => (v[0] = s.a.item?.label, v[1] = __d.title),
         fn: (s) => ([
             (s.c[0] ??= new ViewNode('span', { class: 'deco' }, [
@@ -87,6 +89,7 @@ ShapesHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'keyed',
         params: __P2,
+        o: this,
         in: (s, v) => (v[0] = s.a.item?.label),
         fn: (s) => ([
             new ViewNode('i', { class: 'keyed' }, [
@@ -97,6 +100,7 @@ ShapesHost.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: 'mark',
         params: __P3,
+        o: this,
         in: (s, v) => (v[0] = s.a.at, v[1] = __d.title),
         fn: (s) => ([
             new ViewNode('em', {

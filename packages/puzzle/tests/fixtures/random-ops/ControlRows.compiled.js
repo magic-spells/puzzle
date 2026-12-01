@@ -29,6 +29,7 @@ ControlRows.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: '',
         params: __P0,
+        o: this,
         p: 1,
         ctrl: true,
         in: (s, v) => (v[0] = s.a.item, v[1] = s.a.item?.done, v[2] = s.a.item?.text),
