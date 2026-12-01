@@ -204,7 +204,7 @@ changed props rerun `data()`, slot-only changes only rerender.
   a mount or patch that throws cannot leave it raised, and the outermost call
   drops the pass's `outgoing` snapshots and routed-pin record. It is exported
   because [[COMPONENT-PUZZLE-VIEW]]'s bind write reads it: a bound write that
-  arrives while it is non-zero waits for the next frame instead of rendering
+  arrives while it is non-zero waits for a scheduled render instead of rendering
   inside the patch in progress ([[DECISION-D147-IMPLICIT-TWO-WAY-BINDING]]).
 
 ## Runtime component selection ([[DECISION-D180-COMPONENT-SLOT]])

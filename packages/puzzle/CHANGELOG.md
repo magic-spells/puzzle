@@ -233,6 +233,12 @@ again only when a value it shows or hands on changed (D166). In a list of
 one draws one, and an unrelated `setState()` draws none, where all 1,000 used
 to be drawn.
 
+A click renders in its own task. A store flush or a `setState()` render used
+to wait for the next frame, 10 to 16 ms after the click. The first one after a
+quiet frame now runs as soon as the event's handlers are done, and the work
+scheduled after it still waits for the frame, so writes that come close
+together still batch (D63).
+
 Templates compiled by 0.11 need the 0.11 runtime: the compiled list call
 changed shape. Build with the CLI and the `@magic-spells/puzzle` package of
 the same version.
@@ -291,6 +297,35 @@ the same version.
   moved, was added or was removed.
 - **Development: the `list-rows` event has no `conservative` field**, and the
   dev counters no longer count conservative list sites.
+- **The first render after a quiet frame no longer waits for the frame
+  (D63).** A store flush or a `setState()` render runs as soon as the code
+  that asked for it is done: after every handler of the event for a click, a
+  key press or an input, and at the end of the task for a timer or a fetch
+  response. Every flush and render scheduled after that one waits for the next
+  frame, as all of them used to, until a frame passes with nothing waiting.
+  What a view shows does not change. What can:
+  - `await this.renderTick()` after a `setState()` resolves in the same task,
+    before any frame or paint.
+  - Three timer or fetch tasks inside one frame cost two flushes where they
+    cost one. A hook that sets state on every render still runs once a frame.
+  - A `setState()` in a `requestAnimationFrame` callback renders in that
+    frame when nothing else ran since the last quiet frame. Code that must
+    paint in the same frame still calls `refresh()`.
+  - A `@keydown` handler that writes the typed field's own value and does not
+    call `preventDefault()` renders before the browser inserts the key, so the
+    field shows one character more than the state holds. Write the value in
+    `@input`, or call `preventDefault()`.
+  - `@click={ dragging ? null : onClick }` with `dragging` set in
+    `pointerdown` and cleared in `pointerup` depended on how long the press
+    lasted, and still does, the other way round: an ordinary mouse click now
+    runs `onClick` and a tap shorter than a frame does not. Read the flag
+    inside the handler instead.
+  - An event that never reaches `window` (a handler called
+    `stopPropagation()`, `focus`, `blur`, `mouseenter`) renders on the next
+    frame, as before. So does a write made inside `element.click()` or
+    `dispatchEvent()`.
+  - A test that fires a frame or advances fake timers to get a render needs an
+    `await` first, or `settled()`.
 
 ### Fixed
 

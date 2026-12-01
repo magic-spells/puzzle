@@ -76,9 +76,11 @@ handle, by this view, during its own evaluation, may fault
   list is what stops a second run there: a Store runs async `data()` one at a time,
   so a reader it holds back keeps its old record until its turn.
 - A `setState()` render goes through `schedule()` in `scheduler.js` (the shared
-  [[DECISION-D63-HIDDEN-TAB-FLUSH]] frame rule). A render that lands first clears
-  the flag, so the later frame is a no-op, unless a D23 `data()` re-run is still
-  owed: then the flag stays set and the frame's flush runs `data()`.
+  [[DECISION-D63-HIDDEN-TAB-FLUSH]] rule: the first job after a quiet frame runs
+  as soon as the code that scheduled it is done, and later jobs wait for the
+  frame). A render that lands first clears the flag, so the scheduled job is a
+  no-op, unless a D23 `data()` re-run is still owed: then the flag stays set and
+  the scheduled job runs `data()`.
   `renderTick()` returns that module's
   `tick()`: it resolves once no store flush or view render is pending anywhere in
   the runtime ([[DECISION-D188-TICK]]).
@@ -146,9 +148,9 @@ then writes: local → `setState` + `refresh`; record (duck-typed `update` + str
 mutate + repaint. The local and plain-object refresh is synchronous unless a
 render is on the stack: while the view manager's exported `passes` is non-zero,
 `#bindWrite` sets `#rerunData` and calls `#scheduleRender()` instead, so the
-re-run happens in the next frame's `flushUpdates()`. A rejected write and a
-synchronous refresh's `data()` failure report as `phase: 'bind'`; a `data()`
-failure in that frame's re-run reports as `phase: 'refresh'`. Two dev-only
+re-run happens in the scheduled `flushUpdates()`, after the patch in progress. A
+rejected write and a synchronous refresh's `data()` failure report as `phase: 'bind'`;
+a `data()` failure in the scheduled re-run reports as `phase: 'refresh'`. Two dev-only
 diagnostics: a `data()` commit reverting a bound local key, and a bound plain
 object replaced without the value (checked only after the next completed
 render).

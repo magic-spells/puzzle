@@ -25,10 +25,10 @@ so app authors can test views and whole apps: `mountView`, `createTestApp`,
 ## Why framework-owned
 
 The async model can't be reverse-engineered from outside: `data()` is async and
-last-wins, store flushes run on the shared frame scheduler with a hidden-tab
-branch (D63), navigation is load-then-atomic-commit, and jsdom has neither
-WAAPI nor IntersectionObserver. A hand-rolled `settled()` would be subtly wrong
-and flaky.
+last-wins, store flushes and renders run on the shared scheduler (at the end of
+the task or on the next frame, with a hidden-tab branch, D63), navigation is
+load-then-atomic-commit, and jsdom has neither WAAPI nor IntersectionObserver.
+A hand-rolled `settled()` would be subtly wrong and flaky.
 
 ## Decision
 

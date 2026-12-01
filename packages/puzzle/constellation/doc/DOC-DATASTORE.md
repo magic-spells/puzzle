@@ -103,7 +103,7 @@ Writes never happen implicitly: `update()` has no network side effect.
 
 ## Subscriptions
 
-Inside `data()`, `findOne` subscribes that record and `findMany` the collection; each run replaces the previous set, and a destroyed view unsubscribes. Creates, updates, upserts and removals notify both levels. Notifications batch into one delivery per frame, with timers in a hidden tab (D63). A throwing subscriber does not stop the others.
+Inside `data()`, `findOne` subscribes that record and `findMany` the collection; each run replaces the previous set, and a destroyed view unsubscribes. Creates, updates, upserts and removals notify both levels. Notifications batch into one delivery: at the end of the task for the first write after a quiet frame, and on the next frame for the writes that follow, with timers in a hidden tab (D63). A throwing subscriber does not stop the others.
 
 Outside a view, `store.observe('task', fn)` watches the collection and `store.observe('task', id, fn)` one record (D184), including its creation if it does not exist yet. `fn()` gets no arguments and runs once per flush that carries a matching change. Each call is a separate observation; `stop()` removes exactly that one and is idempotent. Nothing stops an observer for you, so code that observes from a view calls `stop()` in its teardown.
 

@@ -52,7 +52,9 @@ nothing back.
    folds in as one more pass ([[DECISION-D161-AUTO-FETCHING-FINDS]]).
 2. A mutation (`createRecord`, `update()`, adapter upsert, removal) notifies
    record and collection keys and stamps the record's render revision; keys batch
-   into one flush on the shared frame scheduler ([[DECISION-D63-HIDDEN-TAB-FLUSH]]).
+   into one flush on the shared scheduler: at the end of the task for the first write
+   after a quiet frame, on the next frame for the writes that follow
+   ([[DECISION-D63-HIDDEN-TAB-FLUSH]]).
 3. The flush delivers each subscriber once, isolated from failures. Async `data()`
    is last-wins. A `data()` whose tracked find misses returns a promise; a sync
    hit-only first pass stays sync, which decides whether a skeleton shows

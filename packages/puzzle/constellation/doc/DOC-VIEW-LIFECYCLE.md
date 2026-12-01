@@ -150,12 +150,14 @@ contract is [[DOC-SPEC-ROUTER]] §30. The rules that shape the diagram:
 | Two-way bind write-back | yes | `setState` + `refresh`, or `record.update()` and its flush |
 | Parent re-render with new slot content only | no | re-render with the existing model (once mounted) |
 | `this.setState(...)` of a key `data()` read through `getData()` or `getState()` | yes | `data()` re-runs once before the next render, however many writes came first (D23) |
-| `this.setState(...)` of any other key | no | state merged, one render scheduled per frame |
+| `this.setState(...)` of any other key | no | state merged, one render scheduled however many writes come before it |
 | A `shared` key this view's `data()` read changes | yes | the sharer's `share()` runs as its `data()` commits; a view that read a changed key re-runs once, after the sharer's patch and before its `afterUpdate()` ([[DECISION-D197-SHARE]]) |
 | Anything else (locals, direct DOM pokes) | no | not reactive by design |
 
-Both paths batch on the shared frame scheduler (`scheduler.js`,
-[[DECISION-D63-HIDDEN-TAB-FLUSH]]). Subscriptions reset on every `data()` run. A
+Both paths batch on the shared scheduler (`scheduler.js`,
+[[DECISION-D63-HIDDEN-TAB-FLUSH]]): the first job after a quiet frame runs as soon
+as the handler that wrote is done, and the jobs scheduled after it wait for the next
+frame. Subscriptions reset on every `data()` run. A
 child that takes a record prop and also queries it runs `data()` once per flush.
 What a record prop and a list row observe: [[FLOW-REACTIVITY]],
 [[DOC-SPEC-TEMPLATE]] §28. Waiting for this work: `this.renderTick()` for

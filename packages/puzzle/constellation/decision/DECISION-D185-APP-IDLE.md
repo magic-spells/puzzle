@@ -35,7 +35,6 @@ Code driving a running app from outside (an agent bridge, an end-to-end script, 
 
 ## Decision
 
-
 ```js
 const quiet = await app.idle({ timeout: 10000 }); // true when idle; false on timeout
 ```
@@ -45,7 +44,7 @@ const quiet = await app.idle({ timeout: 10000 }); // true when idle; false on ti
 - no `mount()` in flight (the app's own `#mountPromise`);
 - no navigation in flight: the router's `#inFlight` record, read through the static method `Router.navigating(router)`, so no instance member is added and a bundle that never references `Router` still drops the class;
 - no scheduled store flush (`_flushScheduled`, which every pending notification and batched persist arms);
-- no store flush or view render job waiting for its frame: `scheduled()`, the scheduler's pending count (the one `renderTick()` waits on, D188). idle's own checks use `frame()`, not `schedule()`, so they never count themselves. This catches a render chain, such as an `afterUpdate()` that schedules another render every frame;
+- no store flush or view render job waiting to run: `scheduled()`, the scheduler's pending count (the one `renderTick()` waits on, D188). idle's own checks use `frame()`, not `schedule()`, so they never count themselves. This catches a render chain, such as an `afterUpdate()` that schedules another render every frame;
 - no async `data()` evaluation running (`_asyncTrackingChain`, which serializes them);
 - no `setLocale()` switch loading: the i18n service's internal `__busy` flag, set when a switch starts its fetch and cleared when the switch owning the latest token settles (its re-render included), by a same-locale no-op that overtakes it, or at dispose. The read sits behind `__PUZZLE_HAS_I18N__`, so an app without translations ships none of it;
 - on adapter apps, no tracked find's fetch in flight: `store._reading?.()`, a method the adapter (`datastore/adapter.js`) installs over its existing per-store read state (`one`/`many` in-flight maps). A no-adapter app ships only the optional call.
@@ -54,7 +53,7 @@ A view mid-settle is covered by the fetch and `data()` reads: between fetch roun
 
 The rule is **no per-operation bookkeeping**: idle reads state the runtime already keeps. The i18n flag is the one addition, one boolean per user-initiated locale switch, not a counter on a hot path.
 
-Each check runs after its frame's callbacks (rAF, then a 0 ms timer). Frames come from the D63 scheduler in `client-runtime/scheduler.js`, shared with store flushes, view renders and `renderTick()`: a 0 ms timer in a hidden tab, and a 220 ms fallback timer beside each rAF, cleared when the frame wins, in case the tab hides mid-wait. A view's `setState()` render uses the same scheduler, so it lands in a background tab.
+Each check runs after its frame's callbacks (rAF, then a 0 ms timer). Frames come from `frame()` in `client-runtime/scheduler.js` ([[DECISION-D63-HIDDEN-TAB-FLUSH]]), which store flushes and view renders also wait on when they are not the first job after a quiet frame: a 0 ms timer in a hidden tab, and a 220 ms fallback timer beside each rAF, cleared when the frame wins, in case the tab hides mid-wait. A view's `setState()` render uses the same scheduler, so it lands in a background tab. A job that ran early, at the end of its own task, is already done by the next check; any job it scheduled is still counted.
 
 It never rejects. A timeout that is not a finite number ≥ 0 falls back to 10000 in every build (otherwise `NaN` or `Infinity` would never time out); development also logs an error. An app neither mounted nor mounting (never mounted, or after `unmount()`) resolves `true` at once; an unmount mid-wait resolves `true` at the next check. A `mount()` that never settles (the D177 first-visit redirect) times out `false`. `timeout: 0` resolves `false` unless nothing is mounted.
 

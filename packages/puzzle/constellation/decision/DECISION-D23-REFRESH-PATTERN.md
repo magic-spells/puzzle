@@ -17,7 +17,7 @@ While `data()` runs, the runtime records every key it reads through `getData()` 
 
 `setState()` always writes the state layer and schedules a render ([[DOC-SPEC-ANATOMY]] §4). When it writes a key the last committed `data()` read, the scheduled render re-runs `data()` first. Every write before that render lands in the state layer, so a burst of writes costs one `data()` run and one render. A key `data()` never read only re-renders, as before.
 
-So a filter tab narrowing a list is `this.setState('filter', 'done')` and nothing else. `refresh()` is for re-running `data()` on purpose: when it derives from something the runtime cannot see (an instance field, a module variable, the clock), or when the caller needs the new model rendered before its next line runs. The scheduled render lands on the next frame, so a ResizeObserver or `requestAnimationFrame` callback whose value must paint in this frame calls `refresh()` too.
+So a filter tab narrowing a list is `this.setState('filter', 'done')` and nothing else. `refresh()` is for re-running `data()` on purpose: when it derives from something the runtime cannot see (an instance field, a module variable, the clock), or when the caller needs the new model rendered before its next line runs. The scheduled render can wait for the next frame ([[DECISION-D63-HIDDEN-TAB-FLUSH]]), so a ResizeObserver or `requestAnimationFrame` callback whose value must paint in this frame calls `refresh()` too.
 
 Details:
 

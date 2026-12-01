@@ -60,7 +60,7 @@ window.__STRESS__ = {
 | `subscriptions` | how much wakes when one record changes? | `precision` (`findOne`) 0/100; `fanout` (`findMany`) 100/100 |
 | `async-waterfall` | do N async `data()` runs overlap? | serialized: `maxInFlight` 1 of 20 |
 | `deep-nest` | is one update proportional to depth or forest? | neither — `nodeDataRuns` 1 (control `update-global`: all 1,536) |
-| `write-storm` | does the rAF-batched flush hold; what does persistence cost? | `stormWrites` 5,000 |
+| `write-storm` | does the batched flush hold; what does persistence cost? | `stormWrites` 5,000 |
 | `islands` | does `island` freeze its subtree? | 0 violations; `islandChildVnodesPerRender` 20,000 |
 | `formatters` | what does the function library cost over a large re-render? | `count-intl`: 0 `Intl` constructions across 20,000 calls |
 | `listener-churn` | what does listener churn cost? | 0 add/remove listener calls in all arms; `click-select` proves the handler reads the current row |

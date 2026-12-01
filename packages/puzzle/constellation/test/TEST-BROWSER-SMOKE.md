@@ -15,6 +15,7 @@ connections:
   - DOC-TESTING
   - COMPONENT-DEV-SERVER
   - DECISION-D147-IMPLICIT-TWO-WAY-BINDING
+  - DECISION-D63-HIDDEN-TAB-FLUSH
 verified_at: '2026-11-29T20:34:23.789Z'
 verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
@@ -45,13 +46,19 @@ events. It complements the vitest suites; it does not replace them. Specs in
   Chromium fires `change` from inside that removal and WebKit fires nothing; in both the
   view must survive and show whatever the engine committed
   ([[DECISION-D147-IMPLICIT-TWO-WAY-BINDING]]).
+- `scheduler`: five hand-built views driven by real clicks. A click renders once, in its
+  own task and after every handler of the event. Four templates that break when a render
+  lands between two handlers of one click (a card that opens and closes, a handler bound
+  only while open, a handler the click unbinds, a delete button in an unkeyed row) behave
+  as they did when every render waited for the frame ([[DECISION-D63-HIDDEN-TAB-FLUSH]]).
 
 Harness: `playwright.config.js` starts two dev servers with `go run` against the repo
 compiler: `examples/transitions-demo` on :4173 (memory mode, two apps side by side) and
 `examples/stays` on :4174 (path mode, tall pages for history and scroll). `dev-reload`
 starts its own server on :4175 over a temp app it edits, so the shared servers stay
-untouched. `bind-reentry` uses neither: it answers `http://bind.test/` with `page.route`,
-serving an inline page and the modules straight from `client-runtime/`, so it runs the
+untouched. `bind-reentry` and `scheduler` use neither: each answers its own host
+(`http://bind.test/`, `http://scheduler.test/`) with `page.route`, serving an inline
+page and the modules straight from `client-runtime/`, so they run the
 working tree's runtime with no build. One worker, fully serial (timing assertions are
 order-sensitive); timeouts are generous because `go run` recompiles the compiler on cold
 start.

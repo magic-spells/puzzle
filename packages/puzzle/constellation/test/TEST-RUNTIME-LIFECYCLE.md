@@ -23,6 +23,7 @@ connections:
   - DECISION-D185-APP-IDLE
   - DECISION-D178-AFTERUPDATE-PREV
   - DECISION-D197-SHARE
+  - DECISION-D63-HIDDEN-TAB-FLUSH
 verified_at: '2026-11-01T19:24:02.433Z'
 verified_sha: eec9ac3752f9949b92e3d63609700f34a3ae241f
 ---
@@ -32,15 +33,18 @@ verified_sha: eec9ac3752f9949b92e3d63609700f34a3ae241f
 The two lifecycle owners in jsdom: [[COMPONENT-PUZZLE-APP]] from construction through
 unmount, and [[COMPONENT-PUZZLE-VIEW]] from mount through destroy (the machine is
 [[STATE-VIEW-LIFECYCLE]]). Run with
-`npx vitest run tests/app tests/error-boundaries tests/view tests/memo tests/element-refs tests/skeleton-antiflash tests/render- tests/teardown-hook-guards tests/refresh-ownership tests/soft-launch-runtime-fixes tests/component-slot tests/share`.
+`npx vitest run tests/app tests/error-boundaries tests/view tests/memo tests/element-refs tests/skeleton-antiflash tests/render- tests/scheduler tests/teardown-hook-guards tests/refresh-ownership tests/soft-launch-runtime-fixes tests/component-slot tests/share`.
 
 - **App** (`app`, `app-lifecycle-hooks`, `app-mount-epoch`): boot order and service
   wiring, pre-mount store access failing loudly, function and model registration, target
   resolution, the `beforeMount` / `mounted` / `beforeUnmount` contracts, repeated
   mount/unmount cycles, and the mount-generation guard that makes an unmount landing
   mid-`beforeMount` safe.
+- **The scheduler** (`scheduler`, D63): the first job after a quiet frame runs at the end
+  of its task, later jobs wait for the frame, a job inside an event runs when the event
+  reaches `window`, and the hidden-tab and 220 ms timers.
 - **`app.idle()`** (`app-idle`, D185) and **`renderTick()`** (`render-tick`, D188) on
-  the shared frame scheduler, including hidden-tab stepping.
+  the shared scheduler, including hidden-tab stepping.
 - **`errorView`** (`error-boundaries`, D145): replacement, retry re-running the real
   navigation pipeline, terminal failure defaults, cleanup of the replaced position.
 - **View** (`view`, `memo`, `element-refs`, `skeleton-antiflash`,

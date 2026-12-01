@@ -22,9 +22,9 @@ connections:
 
 `view.renderTick()` (`await this.renderTick()`) returns `Promise<void>` with no import. It resolves once no store flush or view render is scheduled anywhere in the runtime, including the jobs those schedule.
 
-`client-runtime/scheduler.js` holds the D63 frame/timer rule once: `frame(run)` uses requestAnimationFrame when visible with a 220 ms fallback timer, and a timer directly when hidden or without rAF; whichever fires first runs. Store flushes, view renders and `app.idle()` checks all use it. `schedule(job)` wraps `frame` for store flushes and view renders with a module-level pending count; the scheduler's internal `tick()` waits until the count is zero, and `renderTick()` returns it. A job is not canceled when the work is done early (a manual `flush()`, an immediate render, a destroyed view): its frame still fires, finds nothing to do, and releases the count, so `renderTick()` can wait up to one frame longer in those cases.
+`client-runtime/scheduler.js` holds the rule for when a scheduled job runs ([[DECISION-D63-HIDDEN-TAB-FLUSH]]). `schedule(job)` takes store flushes and view renders: the first job after a quiet frame runs as soon as the code that scheduled it is done, and every job scheduled after that waits for the next frame. `frame(run)` is the wait for a frame: requestAnimationFrame when visible with a 220 ms fallback timer, and a timer directly when hidden or without rAF; whichever fires first runs. The `app.idle()` checks use `frame` too. `schedule()` keeps a module-level pending count; the scheduler's internal `tick()` waits until the count is zero, and `renderTick()` returns it. So after a `setState()` in a quiet app `renderTick()` resolves at the end of the task, and when the render had to wait for the frame it resolves on that frame. A job is not canceled when the work is done early (a manual `flush()`, an immediate render, a destroyed view): its turn still comes, it finds nothing to do, and it releases the count, so `renderTick()` can wait up to one frame longer in those cases.
 
-`renderTick()` only observes. It does not force a flush, and does not wait for async `data()`, adapter fetches, navigation, locale loading, animations or user timers — `app.idle()` (D185) covers app quiescence with a timeout, and the testing `settled()` (D94) drives tracked work to convergence.
+`renderTick()` only observes. It does not force a flush, and does not wait for a paint, async `data()`, adapter fetches, navigation, locale loading, animations or user timers — `app.idle()` (D185) covers app quiescence with a timeout, and the testing `settled()` (D94) drives tracked work to convergence.
 
 `renderTick()` is on views only. Component code, where refs live, has no handle on the app; app-level code has `app.idle()`. The queue is runtime-wide, so a view's `renderTick()` also covers other views and stores sharing the runtime.
 
@@ -39,4 +39,4 @@ connections:
 
 ## Consequences
 
-The pending count is one increment per scheduled frame job, not per mutation. A self-scheduling update loop never drains; `renderTick()` has no timeout.
+The pending count is one increment per scheduled job, not per mutation. A self-scheduling update loop never drains; `renderTick()` has no timeout.

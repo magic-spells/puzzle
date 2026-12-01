@@ -139,13 +139,15 @@ sync throws and async rejections into the D145 funnel (`phase: 'bind'`).
 A write that arrives while a render is on the stack is the one exception. When
 the view manager's `passes` counter is non-zero (any view's `render()`, not
 only the writer's), the write still lands at once, but instead of refreshing
-it marks the `data()` re-run and schedules the view's next frame
+it marks the `data()` re-run and schedules a render for the view
 ([[DECISION-D23-REFRESH-PATTERN]]): rendering there would re-enter the patch in
-progress (see "A write from inside a patch" below). That re-run reports a
+progress (see "A write from inside a patch" below). A scheduled render never
+runs inside the code that asked for it ([[DECISION-D63-HIDDEN-TAB-FLUSH]]), so
+it lands after that patch. That re-run reports a
 `data()` failure as `phase: 'refresh'`, and a view mid-settle folds it into the
 running pass ([[DECISION-D161-AUTO-FETCHING-FINDS]]). The record arm needs no
-exception, because the store's batched flush renders it on a later frame
-anyway.
+exception, because the store's flush is scheduled the same way and renders
+after the patch anyway.
 
 A cached clean `{#for}` row skips `patchAttrs`, so the row block re-asserts its
 collected control vnodes through the same `syncControl` compare.

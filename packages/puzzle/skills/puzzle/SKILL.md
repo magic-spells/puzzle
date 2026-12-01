@@ -1166,8 +1166,10 @@ store hydrates at startup and persists snapshots after changes, fail-soft.
 
 ## Waiting for renders and for quiet (puzzle ≥ 0.9.0)
 
-Store flushes and view renders land on the next frame (a timer in a hidden
-tab). Two awaits observe that work; neither forces it:
+Store flushes and view renders are scheduled. The first one after a quiet
+frame runs as soon as the event's handlers are done; the ones scheduled after
+it land on the next frame (a timer in a hidden tab). Two awaits observe that
+work; neither forces it:
 
 - `await this.renderTick()` in a view resolves once every scheduled store flush and
   view render has landed, including the renders those schedule. Use it after
