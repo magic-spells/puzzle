@@ -42,15 +42,17 @@ import { isControlTag, propsEqual } from './viewManager.js';
  * One row's persistent state — the scope object the compiled row factory
  * receives (it adds its own `h0…` handler slots on first use).
  *
- * @typedef {{ k: any, item: any, i: number, rev: number, vnode: any,
- *   gen: number, c: any[], __lists: any[] | undefined }} ListRow
+ * @typedef {{ k: any, item: any, i: number, rev: number, v: any[] | null,
+ *   r: number[] | null, vnode: any, gen: number, c: any[],
+ *   __lists: any[] | undefined }} ListRow
  */
 
 /**
- * One loop site's block: the row states by key plus the per-class verdicts.
+ * One loop site's block: the row states by key plus the per-class verdicts,
+ * and `t`, the spare values array `changed` hands to the next row.
  *
  * @typedef {{ rows: Map<any, ListRow>, gen: number, seen: number,
- *   verdicts: Map<Function, boolean> | null }} ListBlock
+ *   verdicts: Map<Function, boolean> | null, t: any[] | null }} ListBlock
  */
 
 /**
@@ -75,7 +77,7 @@ export function listRows(view, owner, id, items, factory, meta) {
 	// (D173 V12) — this is the one place a lowered site's collection is read.
 	items = loopItems(items);
 	const blocks = (owner.__lists ??= []);
-	const block = (blocks[id] ??= { rows: new Map(), gen: 0, seen: 0, verdicts: null });
+	const block = (blocks[id] ??= { rows: new Map(), gen: 0, seen: 0, verdicts: null, t: null });
 	const rows = block.rows;
 	const gen = ++block.gen;
 
@@ -225,6 +227,72 @@ export function listRows(view, owner, id, items, factory, meta) {
 	return out;
 }
 
+/**
+ * Has a value this row shows changed since the row was last built? This is
+ * the one compare for a row's values, and the caller builds the row when the
+ * answer is yes. It stores what it read whatever the answer, so the next pass
+ * compares against this one. A read that throws is the one exception: the
+ * answer is yes and the stored values are dropped.
+ *
+ * `inputs` is the row's compiled inputs function. It writes every value the
+ * row shows into the array it is given, always at the same positions. The
+ * first `handed` of them are values the row only hands on: a component's prop
+ * value, the target of a two-way bind.
+ *
+ * - A primitive, `null`, `undefined` or a function has changed when it is a
+ *   different value (`Object.is`, so `NaN` equals `NaN`).
+ * - A `Date` the row shows has changed when its time has.
+ * - Any other object the row shows, a store record included, has always
+ *   changed. It can change in place, and nothing here would see it.
+ * - An object the row hands on is compared the way `propsEqual` compares a
+ *   prop: it must be the same object, and its revision must not have moved if
+ *   it carries one (a record, a form).
+ *
+ * The arrays are recycled. A row's old array becomes the next row's scratch
+ * (`block.t`), so a pass over rows that already exist allocates nothing.
+ *
+ * @param {ListBlock} block
+ * @param {ListRow} row
+ * @param {(row: ListRow, out: any[]) => unknown} inputs
+ * @param {number} handed how many of the values, from the first, are handed on
+ * @returns {boolean}
+ */
+export function changed(block, row, inputs, handed) {
+	const prev = row.v;
+	const next = block.t ?? [];
+	let dirty = prev === null;
+	try {
+		inputs(row, next);
+		// The loop never stops early: each revision and each date's time has to
+		// be stored for the next pass, also once the row is known to have changed.
+		for (let i = 0; i < next.length; i++) {
+			let a = next[i];
+			if (a !== null && typeof a === 'object') {
+				if (i < handed) {
+					const rev = a[RENDER_REV];
+					if (typeof rev === 'number') {
+						const revs = (row.r ??= []);
+						dirty ||= rev !== revs[i];
+						revs[i] = rev;
+					}
+				} else if (a instanceof Date) next[i] = a = a.getTime();
+				else dirty = true;
+			}
+			dirty ||= !Object.is(a, prev[i]);
+		}
+		block.t = prev;
+		row.v = next;
+	} catch {
+		// A value, a revision or a time could not be read, so the row is built:
+		// the build reads under the template's own guards. The stored values are
+		// dropped, so that no later pass can match them and keep a row that was
+		// built in between.
+		row.v = null;
+		dirty = true;
+	}
+	return dirty;
+}
+
 /** @type {unknown[]} */
 const EMPTY = [];
 
@@ -320,7 +388,9 @@ function warnLoopOnce(message) {
  * start, so a row keeps one hidden class for its whole life — while the compiled
  * body adds its own cached handlers as `s.h0`, `s.h1`, … on first use. `c` is
  * the row's static-subtree cache (`(s.c[0] ??= …)`) and `__lists` holds nested
- * blocks, allocated by listRows only if a nested site is actually visited.
+ * blocks, allocated by listRows only if a nested site is actually visited. `v`
+ * and `r` belong to `changed`: the values it last read for this row, and the
+ * revisions of the records among them that the row hands on.
  *
  * @param {any} k
  * @param {any} item
@@ -335,6 +405,8 @@ function newRow(k, item, i, gen, rev) {
 		item,
 		i,
 		rev: rev >= 0 ? rev : 0,
+		v: null,
+		r: null,
 		vnode: null,
 		gen,
 		c: [],
