@@ -216,9 +216,8 @@ func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn st
 		bodyScope = scopeAddAs(bodyScope, f.Counter, name+".i")
 	}
 
-	leave := c.enter(site)
+	defer c.enter(site)()
 	body, err := c.forBody(f, bodyScope, name+".k", ind+2, site)
-	leave()
 	if err != nil {
 		return "", err
 	}
