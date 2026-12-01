@@ -111,7 +111,7 @@ export default class TodoHome extends PuzzleView {
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf };
+const __L0 = { key: ViewNode.keyOf, p: 1 };
 
 TodoHome.prototype.render = function () {
   const __d = this.getData();
@@ -205,7 +205,7 @@ TodoHome.prototype.render = function () {
                 todo: s.item,
                 remove: (s.h0 ??= (event) => this.events.deleteTodo(s.item)),
               }, [])
-            , __L0)),
+            , __L0, (s, v) => (v[0] = s.item))),
             new ViewNode('div', { class: 'p-5 flex flex-col sm:flex-row gap-2.5 justify-center' }, [
               __d.completedTodos?.length > 0
                 ? new ViewNode('button', {

@@ -86,19 +86,21 @@ object.const;
 func TestComponentModuleSelectorRowCaching(t *testing.T) {
 	for _, tc := range []struct {
 		name, binding, selector, item string
-		volatile                      bool
+		// inputs is the row's inputs function. A selector that reads a module
+		// binding which can be reassigned leaves the row not described ("").
+		inputs string
 	}{
-		{"import", "", "Card", "row", false},
-		{"const map", "const cards = {card: Card};", "cards[row.type]", "row", false},
-		{"later const", "const ignored = 1, cards = {card: Card};", "cards[row.type]", "row", false},
-		{"let map", "let cards = {card: Card};", "cards[row.type]", "row", true},
-		{"later let", "export let ignored = 1, cards = {card: Card};", "cards[row.type]", "row", true},
-		{"var map", "var cards = {card: Card};", "cards[row.type]", "row", true},
-		{"later var", "var ignored = 1, cards = {card: Card};", "cards[row.type]", "row", true},
-		{"commented let", "let /* binding */ cards = {card: Card};", "cards[row.type]", "row", true},
-		{"row shadows let", "let cards = {card: Card};", "cards.component", "cards", false},
-		{"arrow shadows let", "let cards = Card;", "[Card].map(cards => cards)[0]", "row", false},
-		{"unread let", "let cards = Card;", "Card", "row", false},
+		{"import", "", "Card", "row", "() => {}"},
+		{"const map", "const cards = {card: Card};", "cards[row.type]", "row", "(s, v) => (v[0] = s.item?.type)"},
+		{"later const", "const ignored = 1, cards = {card: Card};", "cards[row.type]", "row", "(s, v) => (v[0] = s.item?.type)"},
+		{"let map", "let cards = {card: Card};", "cards[row.type]", "row", ""},
+		{"later let", "export let ignored = 1, cards = {card: Card};", "cards[row.type]", "row", ""},
+		{"var map", "var cards = {card: Card};", "cards[row.type]", "row", ""},
+		{"later var", "var ignored = 1, cards = {card: Card};", "cards[row.type]", "row", ""},
+		{"commented let", "let /* binding */ cards = {card: Card};", "cards[row.type]", "row", ""},
+		{"row shadows let", "let cards = {card: Card};", "cards.component", "cards", "(s, v) => (v[0] = s.item?.component)"},
+		{"arrow shadows let", "let cards = Card;", "[Card].map(cards => cards)[0]", "row", "() => {}"},
+		{"unread let", "let cards = Card;", "Card", "row", "() => {}"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := compileSrc(t, `<puzzle-view>{#for `+tc.item+` in rows}<Component is={`+tc.selector+`}/>{/for}</puzzle-view>
@@ -106,9 +108,7 @@ func TestComponentModuleSelectorRowCaching(t *testing.T) {
 			if !strings.Contains(got, "__l(this, this, 0,") {
 				t.Fatalf("selector loop must keep persistent row caching:\n%s", got)
 			}
-			if volatile := strings.Contains(got, "volatile: true"); volatile != tc.volatile {
-				t.Fatalf("volatile = %v, want %v:\n%s", volatile, tc.volatile, got)
-			}
+			wantListCall(t, got, 0, tc.inputs)
 		})
 	}
 }
@@ -134,7 +134,7 @@ func TestComponentSelectorASIDeclarators(t *testing.T) {
 			}
 			got := compileSrc(t, `<puzzle-view><Component is={current} title={current}/>{#for row in rows}<Component is={current}/>{/for}</puzzle-view>
 <script>`+tc.script+`</script>`)
-			for _, want := range []string{"__dc(current, { title: __d.current }", "__dc(current, { key: s.k }", "volatile: true"} {
+			for _, want := range []string{"__dc(current, { title: __d.current }", "__dc(current, { key: s.k }", listCall(0, "")} {
 				if !strings.Contains(got, want) {
 					t.Errorf("missing %q for ASI-terminated mutable selector:\n%s", want, got)
 				}

@@ -1,7 +1,6 @@
 package codegen
 
 import (
-	"sort"
 	"strconv"
 	"strings"
 
@@ -11,38 +10,37 @@ import (
 // listblock.go — item-form {#for} lowering to a persistent list block
 // (DECISION-D170-INCREMENTAL-VDOM-LISTS).
 //
-// Today an item-form loop compiles to `<coll>.map((todo) => <row>)`, so every
-// parent render allocates and diffs N rows whether or not any row changed. It
-// now compiles to a call into a per-site block that returns the same kind of
-// array — cached row vnodes for rows whose inputs did not change:
+// An item-form loop used to compile to `<coll>.map((todo) => <row>)`, so every
+// parent render allocated and diffed N rows whether or not any row changed. It
+// compiles to a call into a per-site block that returns the same kind of array,
+// with the cached row vnode for each row whose values did not change:
 //
 //	import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
-//	const __L0 = { key: ViewNode.keyOf };
+//	const __L0 = { key: ViewNode.keyOf, p: 1 };
 //	…
 //	__l(this, this, 0, __d.filteredTodos, (s) =>
 //	  new ViewNode(TodoItem, { key: s.k, todo: s.item, … }, [])
-//	, __L0)
+//	, __L0, (s, v) => (v[0] = s.item))
 //
 // `listRows as __l` joins the injected import line only when the file lowers at
 // least one site, the way `displayValue as __s` does — a loop-free module must
 // not drag views/listBlock.js into the bundle. The call's first argument is
-// always the VIEW (it owns the `__dirty` root mask and the dev counters); the
-// second is the owner the block's rows hang off: `this` at depth 0, the
-// enclosing row scope inside a row body.
+// always the VIEW (it reports the dev counters); the second is the owner the
+// block's rows hang off: `this` at depth 0, the enclosing row scope inside a
+// row body.
 //
 // The block only decides WHICH vnode objects appear in that array; the array is
 // spliced exactly where the `.map()` result was, so keyed reconciliation, mixed
 // keyed/unkeyed pairing, leaving rows, FLIP and the shared sibling key
 // namespace behave as they do today (D58 semantics unchanged).
 //
-// Everything the block needs to decide dirtiness is compile-time static and
-// travels in the site meta const: the key function, whether the body reads the
-// counter, whether it contains a controlled form value, which parent data roots
-// it reads (a bitmask over the class's `__roots`), the item members it reads at
-// depth one plus a `deep` flag for anything the record revision cannot cover,
-// and `volatile` for a body whose output can change with no data mutation (a
-// clock-reading library function). Defaults are omitted, so the
-// common site is one short const.
+// A row is built again when a value it shows has changed. The last argument
+// is the row's inputs function, which lists those values (rowinputs.go). A row
+// the compiler does not describe has no inputs function and is built on every
+// update. The site meta const holds the facts that are fixed for the site: the
+// key function, `ctrl` when the body holds a controlled form value, and `p`,
+// the number of inputs the row hands on. Defaults are omitted, so the common
+// site is one short const.
 //
 // Two loops are deliberately NOT lowered:
 //   - range loops, whose rows are cheap and keyed by value (D170, list blocks);
@@ -277,7 +275,10 @@ func (c *compiler) rowStable(ev eventValue, scope scopeMap) *loopSite {
 
 // emitListCall emits the lowered item-form loop. The call replaces the `.map(…)`
 // expression in place and keeps its surrounding layout: the body at ind+2 and
-// the `, __L<id>)` closer at the call's own column (D170 emission contract).
+// the `, __L<id>` closer at the call's own column (D170 emission contract).
+// A row the compiler describes ends the call with its inputs function
+// (rowinputs.go). A row it does not describe has none, and the runtime builds
+// that row on every update.
 func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn string) (string, error) {
 	depth := len(c.loops)
 	owner := "this"
@@ -320,10 +321,14 @@ func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn st
 		return "", err
 	}
 
-	return "__l(this, " + owner + ", " + strconv.Itoa(site.id) + ", " + coll +
+	call := "__l(this, " + owner + ", " + strconv.Itoa(site.id) + ", " + coll +
 		", (" + name + ") =>\n" +
 		sp(ind+2) + body + "\n" +
-		sp(ind) + ", __L" + strconv.Itoa(site.id) + ")", nil
+		sp(ind) + ", __L" + strconv.Itoa(site.id)
+	if site.declined == "" {
+		call += ", " + site.inputsJS()
+	}
+	return call + ")", nil
 }
 
 // listKeyFn builds the site meta's `key:` function and reports whether the
@@ -531,6 +536,10 @@ func elementIsControl(el *parser.Element) bool {
 // source order, for the block after the injected import line. Returns "" when
 // the file has no lowered loop, so a loop-free module is byte-identical to
 // pre-D170 output.
+//
+// The meta holds the site's fixed facts: the key function, `ctrl` when the
+// body holds a controlled form value, and `p`, how many of the row's inputs
+// are handed on (they come first in the inputs function).
 func (c *compiler) emitListMetaConsts() string {
 	if len(c.listSites) == 0 {
 		return ""
@@ -541,38 +550,12 @@ func (c *compiler) emitListMetaConsts() string {
 		b.WriteString(strconv.Itoa(site.id))
 		b.WriteString(" = { key: ")
 		b.WriteString(site.keyFn)
-		// Non-default fields only, in the fixed order of the D170 emission
-		// contract; the runtime reads the rest with defaults (false, 0, []).
-		if site.counterRead {
-			b.WriteString(", counter: true")
-		}
 		if site.ctrl {
 			b.WriteString(", ctrl: true")
 		}
-		if site.rootBits != 0 {
-			b.WriteString(", roots: ")
-			b.WriteString(strconv.Itoa(site.rootBits))
-		}
-		if len(site.fields) > 0 {
-			names := make([]string, 0, len(site.fields))
-			for name := range site.fields {
-				names = append(names, name)
-			}
-			sort.Strings(names)
-			b.WriteString(", fields: [")
-			for i, name := range names {
-				if i > 0 {
-					b.WriteString(", ")
-				}
-				b.WriteString(jsString(name))
-			}
-			b.WriteString("]")
-		}
-		if site.deep {
-			b.WriteString(", deep: true")
-		}
-		if site.volatile {
-			b.WriteString(", volatile: true")
+		if site.declined == "" && len(site.handed) > 0 {
+			b.WriteString(", p: ")
+			b.WriteString(strconv.Itoa(len(site.handed)))
 		}
 		b.WriteString(" };\n")
 	}

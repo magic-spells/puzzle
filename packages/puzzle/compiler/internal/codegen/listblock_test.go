@@ -6,10 +6,11 @@ import (
 )
 
 // listblock_test.go — item-form {#for} lowering to a persistent list block
-// (D170, list blocks). The site meta const is the contract between the
-// compiler and the runtime block, so each field is pinned here: it is emitted
-// only when non-default, in a fixed order, and it says exactly what the body
-// reads.
+// (D170, list blocks). The list call and the site meta const are the contract
+// between the compiler and the runtime block, so both are pinned here: the
+// meta holds `key`, `ctrl` and `p` and nothing else, and the call ends with
+// the row's inputs function, or at the meta for a row that is not described
+// (rowinputs_test.go holds the listing rule itself).
 
 // listSrc wraps a template body in a compilable view whose data() names the
 // roots these tests read.
@@ -24,18 +25,15 @@ func TestListBlockSyntheticKey(t *testing.T) {
 	got := compileSrc(t, listSrc("  {#for todo in todos}<li>{ todo.text }</li>{/for}"))
 	// The site meta hoists the D58 resolver out of render(); the row root's
 	// FIRST attribute is the block's resolved key.
-	if !strings.Contains(got, "const __L0 = { key: ViewNode.keyOf, fields: ['text'] };") {
-		t.Errorf("expected the synthetic-key site meta:\n%s", got)
-	}
-	if !strings.Contains(got, "__l(this, this, 0, __d.todos, (s) =>") {
+	wantListMeta(t, got, 0, "key: ViewNode.keyOf")
+	if !strings.Contains(got, "__l(this, this, 0, __d.todos, (s) =>\n") {
 		t.Errorf("expected the list call with `this` as owner and site 0:\n%s", got)
 	}
 	if !strings.Contains(got, "new ViewNode('li', { key: s.k }") {
 		t.Errorf("expected `key: s.k` as the row root's first attr:\n%s", got)
 	}
-	if !strings.Contains(got, ", __L0)") {
-		t.Errorf("expected the meta to close the list call:\n%s", got)
-	}
+	// The meta and the row's inputs function close the list call.
+	wantListCall(t, got, 0, "(s, v) => (v[0] = s.item?.text)")
 	if strings.Contains(got, ".map((todo)") {
 		t.Errorf("an item-form loop must not keep the .map emission:\n%s", got)
 	}
@@ -65,9 +63,7 @@ func TestListBlockImportOnlyWhenLowered(t *testing.T) {
 // root still carries `key: s.k`, so the block owns row identity either way.
 func TestListBlockExplicitKey(t *testing.T) {
 	got := compileSrc(t, listSrc("  {#for todo in todos}<li key={ todo.slug }>{ todo.text }</li>{/for}"))
-	if !strings.Contains(got, "const __L0 = { key: (todo) => todo?.slug, fields: ['text'] };") {
-		t.Errorf("explicit key must become the meta key arrow:\n%s", got)
-	}
+	wantListMeta(t, got, 0, "key: (todo) => todo?.slug")
 	if !strings.Contains(got, "new ViewNode('li', { key: s.k }") {
 		t.Errorf("the row root must carry the block key, not the author's expression:\n%s", got)
 	}
@@ -81,18 +77,14 @@ func TestListBlockExplicitKey(t *testing.T) {
 // applies to an arrow body).
 func TestListBlockExplicitKeyStartingWithObject(t *testing.T) {
 	got := compileSrc(t, listSrc("  {#for item in items}<li key={ ({ a: item.id }).a }>{ item.text }</li>{/for}"))
-	if !strings.Contains(got, "const __L0 = { key: (item) => ({ a: item?.id }?.a), fields: ['text'] };") {
-		t.Errorf("an object-led key must be parenthesized in the key arrow:\n%s", got)
-	}
+	wantListMeta(t, got, 0, "key: (item) => ({ a: item?.id }?.a)")
 	nodeCheck(t, got)
 }
 
 // An explicit key that reads the counter takes the second arrow parameter.
 func TestListBlockExplicitKeyReadsCounter(t *testing.T) {
 	got := compileSrc(t, listSrc("  {#for todo in todos, i}<li key={ i }>{ todo.text }</li>{/for}"))
-	if !strings.Contains(got, "const __L0 = { key: (todo, i) => i, fields: ['text'] };") {
-		t.Errorf("a counter-reading key must take the second arrow parameter:\n%s", got)
-	}
+	wantListMeta(t, got, 0, "key: (todo, i) => i")
 }
 
 // The site meta const sits at MODULE scope, where `__d` and `__f` do not
@@ -112,20 +104,17 @@ func TestListBlockKeyReadingDataKeepsMap(t *testing.T) {
 	}
 }
 
-// `counter: true` is set by a BODY read of the counter, which is what makes an
-// index change dirty a row.
-func TestListBlockCounterFlag(t *testing.T) {
+// The counter is a value like any other: a row that shows it lists it, so the
+// row is built again when it moves to another index. A row that does not show
+// it is not.
+func TestListBlockCounterIsAnInput(t *testing.T) {
 	with := compileSrc(t, listSrc("  {#for todo in todos, i}<li>{ i }. { todo.text }</li>{/for}"))
-	if !strings.Contains(with, "counter: true") {
-		t.Errorf("a body reading the counter must set counter: true:\n%s", with)
-	}
+	wantListCall(t, with, 0, "(s, v) => (v[0] = s.i, v[1] = s.item?.text)")
 	if !strings.Contains(with, "__s(s.i,") {
 		t.Errorf("the counter must resolve to the row scope:\n%s", with)
 	}
 	without := compileSrc(t, listSrc("  {#for todo in todos, i}<li>{ todo.text }</li>{/for}"))
-	if strings.Contains(without, "counter: true") {
-		t.Errorf("an unread counter must not set counter: true:\n%s", without)
-	}
+	wantListCall(t, without, 0, "(s, v) => (v[0] = s.item?.text)")
 }
 
 // `ctrl: true` marks a row holding a controlled form value, which a clean pass
@@ -153,87 +142,84 @@ func TestListBlockCtrlFlag(t *testing.T) {
 	}
 }
 
-// The `roots` mask indexes the class's `__roots` array, and it counts every
-// parent-root read in the body — handler arguments included, because such a
-// handler stays a fresh closure over the render's `__d` snapshot.
-func TestListBlockRootsMaskIncludesHandlerArgs(t *testing.T) {
+// A handler that reads view data stays a fresh closure over the render's `__d`
+// (D62 unchanged), so a reused row would fire it with old data. Such a row is
+// not described: its call has no inputs function, and it is built on every
+// update.
+func TestListBlockHandlerReadingViewDataIsNotDescribed(t *testing.T) {
 	got := compileSrc(t, listSrc(
 		"  {#for todo in todos}\n"+
 			"    <li class=\"{#if todo.id === selectedId}on{/if}\" @click={ pick(todo, mode) }>{ todo.text }</li>\n"+
 			"  {/for}",
 	))
-	if !strings.Contains(got, "roots: 3") {
-		t.Errorf("expected both roots in the mask (bits 0 and 1):\n%s", got)
-	}
-	if !strings.Contains(got, "T.__roots = ['selectedId', 'mode'];") {
-		t.Errorf("expected the __roots stamp in first-read order:\n%s", got)
-	}
-	// A handler reading render data keeps the fresh closure (D62 unchanged).
+	wantListMeta(t, got, 0, "key: ViewNode.keyOf")
+	wantListCall(t, got, 0, "")
 	if !strings.Contains(got, "'@click': (event) => this.events.pick(s.item, __d.mode)") {
 		t.Errorf("a data-reading row handler must stay a fresh closure:\n%s", got)
 	}
 }
 
-// No loop reads a parent root → no stamp, and PuzzleView skips the dirty-mask
-// computation entirely.
-func TestListBlockNoRootsNoStamp(t *testing.T) {
-	got := compileSrc(t, listSrc("  {#for todo in todos}<li>{ todo.text }</li>{/for}"))
-	if strings.Contains(got, "__roots") {
-		t.Errorf("a loop reading no parent root must emit no __roots stamp:\n%s", got)
-	}
-	if strings.Contains(got, "roots:") {
-		t.Errorf("an empty mask is the default and must be omitted:\n%s", got)
+// The meta holds the site's fixed facts and nothing else: `key`, `ctrl` when
+// the body holds a controlled form value, and `p`, the count of handed-on
+// inputs. What a row reads is in its inputs function, so no body adds a field,
+// and no module is stamped with the view data its rows read.
+func TestListBlockMeta(t *testing.T) {
+	for _, tc := range []struct{ name, body, meta string }{
+		{"the counter, view data, a relation and a call", "<li>{ i }{ mode }{ todo.author.name }{ byline(todo) }</li>", "key: ViewNode.keyOf"},
+		{"a clock function", "<li>{ timeago(todo.at) }</li>", "key: ViewNode.keyOf"},
+		{"a control", "<li><input value=\"x\" /></li>", "key: ViewNode.keyOf, ctrl: true"},
+		{"two props", "<Row todo={ todo } on={ todo.id === selectedId } />", "key: ViewNode.keyOf, p: 2"},
+		{"a bound control", "<li><input value={ todo.text } /></li>", "key: ViewNode.keyOf, ctrl: true, p: 1"},
+		{"a row that is not described counts nothing", "<Row todo={ todo } @pick={ pick(mode) } />", "key: ViewNode.keyOf"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := compileSrc(t, listSrc("  {#for todo in todos, i}"+tc.body+"{/for}"))
+			wantListMeta(t, got, 0, tc.meta)
+			if strings.Contains(got, "__roots") {
+				t.Errorf("no module is stamped with the view data its rows read:\n%s", got)
+			}
+		})
 	}
 }
 
-// A root read OUTSIDE every loop never occupies a bit: the array exists only to
-// index list-block masks.
-func TestListBlockRootsOnlyFromLoopBodies(t *testing.T) {
+// View data a row shows is one of that row's inputs. View data read outside
+// every loop is nobody's input.
+func TestListBlockViewDataIsAnInput(t *testing.T) {
 	got := compileSrc(t, listSrc(
 		"  <h1>{ pageTitle }</h1>\n"+
 			"  {#for todo in todos}<li>{ todo.text } { mode }</li>{/for}",
 	))
-	if !strings.Contains(got, "T.__roots = ['mode'];") {
-		t.Errorf("only loop-body roots belong in the array:\n%s", got)
-	}
-	if !strings.Contains(got, "roots: 1") {
-		t.Errorf("expected bit 0 for the single loop root:\n%s", got)
-	}
+	wantListCall(t, got, 0, "(s, v) => (v[0] = s.item?.text, v[1] = __d.mode)")
 }
 
-// fields/deep: depth-one member reads are fields; anything the record's own
-// revision cannot cover is `deep`. Passing the item WHOLE as a prop or a
-// handler argument is neither — those re-read the live row.
-func TestListBlockFieldsAndDeep(t *testing.T) {
+// Every read of the item is listed as the value the row shows, once, in the
+// order it is first read: a field, a relation, a deeper path. A record's own
+// revision is not what decides, so none of them needs a rule of its own. The
+// item passed WHOLE to a function is shown whole, an object, so that row is
+// always built. Handed to a component it is compared as the child compares
+// it, and as a handler argument it is read when the handler fires.
+func TestListBlockItemReads(t *testing.T) {
 	cases := []struct {
-		name       string
-		body       string
-		wantFields string
-		wantDeep   bool
+		name   string
+		body   string
+		meta   string
+		inputs string
 	}{
-		{"depth one", "<li>{ todo.text } { todo.author }</li>", "fields: ['author', 'text']", false},
-		{"sorted distinct", "<li>{ todo.b } { todo.a } { todo.b }</li>", "fields: ['a', 'b']", false},
-		{"deep path", "<li>{ todo.author.name }</li>", "", true},
-		{"a size field of the item", "<li>{ todo.size }</li>", "fields: ['size']", false},
-		{"count of a member", "<li>{ todo.tags.length }</li>", "", true},
-		{"dynamic member", "<li>{ todo[key] }</li>", "", true},
-		{"item into a function", "<li>{ byline(todo) }</li>", "", true},
-		{"whole item as a prop", "<Row todo={ todo } />", "", false},
-		{"whole item as a handler arg", "<li @click={ del(todo) }>x</li>", "", false},
+		{"depth one", "<li>{ todo.text } { todo.author }</li>", "", "(s, v) => (v[0] = s.item?.text, v[1] = s.item?.author)"},
+		{"listed once, in first-read order", "<li>{ todo.b } { todo.a } { todo.b }</li>", "", "(s, v) => (v[0] = s.item?.b, v[1] = s.item?.a)"},
+		{"deep path", "<li>{ todo.author.name }</li>", "", "(s, v) => (v[0] = s.item?.author?.name)"},
+		{"a size field of the item", "<li>{ todo.size }</li>", "", "(s, v) => (v[0] = s.item?.size)"},
+		{"count of a member", "<li>{ todo.tags.length }</li>", "", "(s, v) => (v[0] = s.item?.tags?.length)"},
+		{"dynamic member", "<li>{ todo[key] }</li>", "", "(s, v) => (v[0] = s.item?.[__d.key])"},
+		{"item into a function", "<li>{ byline(todo) }</li>", "", "(s, v) => (v[0] = s.item)"},
+		{"whole item as a prop", "<Row todo={ todo } />", ", p: 1", "(s, v) => (v[0] = s.item)"},
+		{"whole item as a handler arg", "<li @click={ del(todo) }>x</li>", "", "() => {}"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := compileSrc(t, listSrc("  {#for todo in todos}"+tc.body+"{/for}"))
-			if tc.wantFields == "" {
-				if strings.Contains(got, "fields:") {
-					t.Errorf("expected no fields:\n%s", got)
-				}
-			} else if !strings.Contains(got, tc.wantFields) {
-				t.Errorf("expected %q:\n%s", tc.wantFields, got)
-			}
-			if strings.Contains(got, "deep: true") != tc.wantDeep {
-				t.Errorf("deep: true = %v, want %v:\n%s", !tc.wantDeep, tc.wantDeep, got)
-			}
+			wantListMeta(t, got, 0, "key: ViewNode.keyOf"+tc.meta)
+			wantListCall(t, got, 0, tc.inputs)
 		})
 	}
 }
@@ -250,10 +236,9 @@ func TestListBlockNestedLoops(t *testing.T) {
 			"  {/for}",
 	))
 	for _, want := range []string{
-		"const __L0 = { key: ViewNode.keyOf, fields: ['items'] };",
-		"const __L1 = { key: ViewNode.keyOf, fields: ['name'] };",
-		"__l(this, this, 0, __d.groups, (s) =>",
-		"__l(this, s, 1, s.item?.items, (s1) =>",
+		"const __L0 = { key: ViewNode.keyOf };\nconst __L1 = { key: ViewNode.keyOf };\n",
+		"__l(this, this, 0, __d.groups, (s) =>\n",
+		"__l(this, s, 1, s.item?.items, (s1) =>\n",
 		"new ViewNode('p', {\n        key: s1.k,",
 		"'@click': (s1.h0 ??= (event) => this.events.pick(s1.item, s.item)),",
 	} {
@@ -261,6 +246,10 @@ func TestListBlockNestedLoops(t *testing.T) {
 			t.Errorf("expected %q:\n%s", want, got)
 		}
 	}
+	// The outer row holds a list, so it is not described. The inner row is: its
+	// function takes the inner scope, and its handler lists nothing.
+	wantListCall(t, got, 0, "")
+	wantListCall(t, got, 1, "(s1, v) => (v[0] = s1.item?.name)")
 }
 
 // A loop inside a <Snippet> body keeps today's `.map(…)`: the body is stamped
@@ -324,9 +313,11 @@ func TestListBlockConditionalArityUnchanged(t *testing.T) {
 func TestListBlockByteStable(t *testing.T) {
 	src := listSrc("  {#for a in xs}<li>{ a.n }</li>{/for}\n  {#for b in ys}<li>{ b.n }</li>{/for}")
 	got := compileSrc(t, src)
-	if !strings.Contains(got, "const __L0 = { key: ViewNode.keyOf, fields: ['n'] };\nconst __L1 = { key: ViewNode.keyOf, fields: ['n'] };") {
+	if !strings.Contains(got, "const __L0 = { key: ViewNode.keyOf };\nconst __L1 = { key: ViewNode.keyOf };\n") {
 		t.Errorf("site metas must be emitted in source order:\n%s", got)
 	}
+	wantListCall(t, got, 0, "(s, v) => (v[0] = s.item?.n)")
+	wantListCall(t, got, 1, "(s, v) => (v[0] = s.item?.n)")
 	if again := compileSrc(t, src); again != got {
 		t.Error("recompiling the same source must be byte-stable; outputs differ")
 	}
@@ -459,9 +450,11 @@ func TestListBlockRangeCounterShadowingRowScope(t *testing.T) {
 	if !strings.Contains(got, "key: __pzls") {
 		t.Errorf("the counter's reads must be rewritten to the mangled name:\n%s", got)
 	}
-	if !strings.Contains(got, "s.item?.text") {
+	if !strings.Contains(got, "__s(s.item?.text,") {
 		t.Errorf("the row local must still read off the row scope:\n%s", got)
 	}
+	// The row cannot see the range counter, so only the row local is listed.
+	wantListCall(t, got, 0, "(s, v) => (v[0] = s.item?.text)")
 }
 
 // The `.map` fallback binds its item and counter bare too.
@@ -480,9 +473,12 @@ func TestListBlockFallbackItemShadowingRowScope(t *testing.T) {
 	if !strings.Contains(got, "__pzls?.name") {
 		t.Errorf("the item's reads must be rewritten to the mangled name:\n%s", got)
 	}
-	if !strings.Contains(got, "s.item?.text") {
+	if !strings.Contains(got, "__s(s.item?.text,") {
 		t.Errorf("the row local must still read off the row scope:\n%s", got)
 	}
+	// The row cannot see the fallback loop's item: it lists the collection, the
+	// view data the key reads, and its own local.
+	wantListCall(t, got, 0, "(s, v) => (v[0] = s.item?.tags, v[1] = s.item?.text, v[2] = __d.prefix)")
 }
 
 // Nested rows are `s`, `s1`, …, so the collision test is per live scope name.
@@ -500,9 +496,10 @@ func TestListBlockNestedRangeCounterShadowingInnerRowScope(t *testing.T) {
 	if !strings.Contains(got, ".map((__pzls1) =>") {
 		t.Errorf("the colliding counter must be mangled:\n%s", got)
 	}
-	if !strings.Contains(got, "s1.item?.name") {
+	if !strings.Contains(got, "__s(s1.item?.name,") {
 		t.Errorf("the inner row local must still read off `s1`:\n%s", got)
 	}
+	wantListCall(t, got, 1, "(s1, v) => (v[0] = s1.item?.name)")
 }
 
 // A <Snippet> parameter is destructured by its AUTHORED name — the marker
@@ -520,17 +517,20 @@ func TestListBlockSnippetParamShadowingRowScope(t *testing.T) {
 	if !strings.Contains(got, "__s(__pzls,") {
 		t.Errorf("the parameter's reads must be rewritten to the mangled name:\n%s", got)
 	}
-	if !strings.Contains(got, "s.item?.text") {
+	if !strings.Contains(got, "__s(s.item?.text,") {
 		t.Errorf("the row local must still read off the row scope:\n%s", got)
 	}
+	// A row that declares a snippet is not described.
+	wantListCall(t, got, 0, "")
 }
 
-// --- C3: an inner row rebuilds when the enclosing row's item or counter moves ---
+// --- C3: an inner row is built again when a value of the row around it changes ---
 
-// A nested block only runs at all when its enclosing row runs, so "this body
-// reads something the outer row supplies" is exact. Without it the inner rows
-// come back cached (their own item did not change) while `group.label` moved.
-func TestListMetaEnclosingLocalMakesInnerVolatile(t *testing.T) {
+// An inner row that shows a value of the row around it lists that value, read
+// through the outer scope, so it is built again when the value changes and
+// reused when it does not. The outer row holds a list, so it is not described
+// and the inner list runs on every update.
+func TestListBlockInnerRowListsTheEnclosingRowsValue(t *testing.T) {
 	got := compileSrc(t, listSrc(
 		"  {#for group in groups}\n"+
 			"    <section>\n"+
@@ -538,32 +538,24 @@ func TestListMetaEnclosingLocalMakesInnerVolatile(t *testing.T) {
 			"    </section>\n"+
 			"  {/for}",
 	))
-	if !strings.Contains(got, "const __L1 = { key: ViewNode.keyOf, fields: ['name'], volatile: true };") {
-		t.Errorf("the inner site must be volatile:\n%s", got)
-	}
-	if !strings.Contains(got, "const __L0 = { key: ViewNode.keyOf, fields: ['items', 'label'] };") {
-		t.Errorf("the owning site records the read as its own field and stays non-volatile:\n%s", got)
-	}
+	wantListCall(t, got, 0, "")
+	wantListCall(t, got, 1, "(s1, v) => (v[0] = s.item?.label, v[1] = s1.item?.name)")
 }
 
-// An enclosing COUNTER read is the same dependency by another name.
-func TestListMetaEnclosingCounterMakesInnerVolatile(t *testing.T) {
+// The counter of the row around it is the same kind of value.
+func TestListBlockInnerRowListsTheEnclosingCounter(t *testing.T) {
 	got := compileSrc(t, listSrc(
 		"  {#for group in groups, gi}\n"+
 			"    <section>{#for item in group.items}<p>{ gi }: { item.name }</p>{/for}</section>\n"+
 			"  {/for}",
 	))
-	if !strings.Contains(got, "const __L1 = { key: ViewNode.keyOf, fields: ['name'], volatile: true };") {
-		t.Errorf("a site reading the enclosing counter must be volatile:\n%s", got)
-	}
-	if !strings.Contains(got, "const __L0 = { key: ViewNode.keyOf, counter: true, fields: ['items'] };") {
-		t.Errorf("the owning site records the counter read:\n%s", got)
-	}
+	wantListCall(t, got, 0, "")
+	wantListCall(t, got, 1, "(s1, v) => (v[0] = s.i, v[1] = s1.item?.name)")
 }
 
-// The mark propagates to EVERY site between the reader and the owner: a middle
-// site that cached its rows would never re-invoke the innermost block.
-func TestListMetaEnclosingLocalPropagatesThroughMiddleSite(t *testing.T) {
+// Three levels: every row that holds a list is not described, so the innermost
+// list always runs, and its rows list the outermost row's value themselves.
+func TestListBlockInnermostRowListsThroughAMiddleSite(t *testing.T) {
 	got := compileSrc(t, listSrc(
 		"  {#for a in as}\n"+
 			"    <ul>{#for b in a.bs}\n"+
@@ -571,106 +563,86 @@ func TestListMetaEnclosingLocalPropagatesThroughMiddleSite(t *testing.T) {
 			"    {/for}</ul>\n"+
 			"  {/for}",
 	))
-	if !strings.Contains(got, "const __L1 = { key: ViewNode.keyOf, fields: ['cs'], volatile: true };") {
-		t.Errorf("the middle site must be volatile too:\n%s", got)
-	}
-	if !strings.Contains(got, "const __L2 = { key: ViewNode.keyOf, fields: ['n'], volatile: true };") {
-		t.Errorf("the reading site must be volatile:\n%s", got)
-	}
-	if strings.Contains(got, "const __L0 = { key: ViewNode.keyOf, fields: ['bs', 'label'], volatile: true };") {
-		t.Errorf("the owner must not be marked volatile by its own local:\n%s", got)
-	}
+	wantListCall(t, got, 0, "")
+	wantListCall(t, got, 1, "")
+	wantListCall(t, got, 2, "(s2, v) => (v[0] = s.item?.label, v[1] = s2.item?.n)")
 }
 
-// A nested site reading only its OWN locals stays non-volatile, and a handler
-// ARGUMENT reading an enclosing local is a fire-time read that does not count —
-// the same carve-out a clock read in a handler argument has.
-func TestListMetaOwnLocalsStayNonVolatile(t *testing.T) {
+// A handler ARGUMENT that reads the row around it is read when the handler
+// fires, so the inner row does not list it.
+func TestListBlockHandlerArgumentOfAnEnclosingRowIsNotListed(t *testing.T) {
 	got := compileSrc(t, listSrc(
 		"  {#for group in groups}\n"+
 			"    <section>{#for item in group.items}<p @click={ pick(item, group) }>{ item.name }</p>{/for}</section>\n"+
 			"  {/for}",
 	))
-	if strings.Contains(got, "volatile: true") {
-		t.Errorf("no site here may be volatile:\n%s", got)
-	}
+	wantListCall(t, got, 1, "(s1, v) => (v[0] = s1.item?.name)")
 }
 
-// --- C4: opaque whole-value reads are conservative ---
+// --- C4: a record the row shows whole ---
 
-// A bare record local is on identity ONLY as a direct member access or as the
-// whole expression. Anywhere else the compiler cannot see what the value reaches.
-func TestListMetaOpaqueRecordReads(t *testing.T) {
+// A record is listed whole only where the row shows it whole: passed to a
+// function, or displayed. That is an object, so the row is always built, which
+// is right: the function can read through it to a related record. Anywhere a
+// member is read, the member's value is listed. Handed to a component the
+// record is compared by identity and revision, and a handler argument is read
+// when the handler fires.
+func TestListBlockRecordReads(t *testing.T) {
 	cases := []struct {
-		name     string
-		body     string
-		wantDeep bool
+		name   string
+		body   string
+		meta   string
+		inputs string
 	}{
-		{"function call", "<li>{ authorName(post) }</li>", true},
-		{"parenthesised member access", "<li>{ (post).author.name }</li>", true},
-		{"function argument", "<li>{ byline('by', post) }</li>", true},
-		{"operand of a larger expression", "<li>{ 'by ' + post }</li>", true},
-		{"deep path", "<li>{ post.author.name }</li>", true},
-		{"display of the record", "<li>{ post }</li>", false},
-		{"depth-one member", "<li>{ post.title }</li>", false},
-		{"function over a member", "<li>{ capitalize(post.title) }</li>", false},
-		{"whole record as a prop", "<Row post={ post } />", false},
-		{"whole record as a handler arg", "<li @click={ del(post) }>x</li>", false},
+		{"function call", "<li>{ authorName(post) }</li>", "", "(s, v) => (v[0] = s.item)"},
+		{"parenthesised member access", "<li>{ (post).author.name }</li>", "", "(s, v) => (v[0] = s.item?.author?.name)"},
+		{"function argument", "<li>{ byline('by', post) }</li>", "", "(s, v) => (v[0] = s.item)"},
+		{"operand of a larger expression", "<li>{ 'by ' + post }</li>", "", "(s, v) => (v[0] = 'by ' + s.item)"},
+		{"deep path", "<li>{ post.author.name }</li>", "", "(s, v) => (v[0] = s.item?.author?.name)"},
+		{"display of the record", "<li>{ post }</li>", "", "(s, v) => (v[0] = s.item)"},
+		{"depth-one member", "<li>{ post.title }</li>", "", "(s, v) => (v[0] = s.item?.title)"},
+		{"function over a member", "<li>{ capitalize(post.title) }</li>", "", "(s, v) => (v[0] = s.item?.title)"},
+		{"whole record as a prop", "<Row post={ post } />", ", p: 1", "(s, v) => (v[0] = s.item)"},
+		{"whole record as a handler arg", "<li @click={ del(post) }>x</li>", "", "() => {}"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := compileSrc(t, listSrc("  {#for post in posts}"+tc.body+"{/for}"))
-			if strings.Contains(got, "deep: true") != tc.wantDeep {
-				t.Errorf("deep: true = %v, want %v:\n%s", !tc.wantDeep, tc.wantDeep, got)
-			}
+			wantListMeta(t, got, 0, "key: ViewNode.keyOf"+tc.meta)
+			wantListCall(t, got, 0, tc.inputs)
 		})
 	}
 }
 
-// --- C5: clock-reading functions make a site volatile ---
+// --- C5: a clock function ---
 
-// `volatile` is the escape hatch for a body the compiler's dependency model
-// cannot see through: a value that can change with no data mutation makes
-// every row dirty on every pass. The expression language reaches no mutable
-// global (DESIGN-expr-v2 §1: no Date or Math.random, and a browser global such
-// as `window` read as a value is a compile error) and no view instance; the
-// Math globals it has are pure.
-func TestListMetaVolatileGlobals(t *testing.T) {
+// A row that calls a clock function is not described: its value changes with
+// no input changing, so the row is built on every update. The expression
+// language reaches no other mutable global (DESIGN-expr-v2 §1: no Date or
+// Math.random, and a browser global such as `window` read as a value is a
+// compile error) and no view instance; the Math globals it has are pure.
+func TestListBlockClockFunctionIsNotDescribed(t *testing.T) {
 	cases := []struct {
-		name         string
-		body         string
-		wantVolatile bool
+		name   string
+		body   string
+		inputs string
 	}{
-		{"Math.PI stays pure", "<li>{ Math.PI * todo.a }</li>", false},
-		{"Math.round stays pure", "<li>{ Math.round(todo.a) }</li>", false},
-		{"timeago call", "<li>{ timeago(todo.createdAt) }</li>", true},
+		{"Math.PI stays pure", "<li>{ Math.PI * todo.a }</li>", "(s, v) => (v[0] = Math.PI * s.item?.a)"},
+		{"Math.round stays pure", "<li>{ Math.round(todo.a) }</li>", "(s, v) => (v[0] = s.item?.a)"},
+		{"timeago call", "<li>{ timeago(todo.createdAt) }</li>", ""},
+		// Every other shipped function is a pure function of its input.
+		{"a pure built-in", "<li>{ date(todo.createdAt) }</li>", "(s, v) => (v[0] = s.item?.createdAt)"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := compileSrc(t, listSrc("  {#for todo in todos}"+tc.body+"{/for}"))
-			if strings.Contains(got, "volatile: true") != tc.wantVolatile {
-				t.Errorf("volatile: true = %v, want %v:\n%s", !tc.wantVolatile, tc.wantVolatile, got)
-			}
+			wantListCall(t, compileSrc(t, listSrc("  {#for todo in todos}"+tc.body+"{/for}")), 0, tc.inputs)
 		})
 	}
 	// A clock read in a HANDLER ARGUMENT happens at fire time, not during
-	// render, so it does not make the row volatile.
-	handler := compileSrc(t, listSrc("  {#for todo in todos}<li @click={ go(timeago(todo.at)) }>{ todo.text }</li>{/for}"))
-	if strings.Contains(handler, "volatile: true") {
-		t.Errorf("a clock read inside a handler argument must not mark the site volatile:\n%s", handler)
-	}
-}
-
-// A library function that reads the clock is not a pure function of its
-// input, so a cached row would freeze its output at "1 second ago".
-func TestListMetaClockFunctionIsVolatile(t *testing.T) {
-	got := compileSrc(t, listSrc("  {#for todo in todos}<li>{ timeago(todo.createdAt) }</li>{/for}"))
-	if !strings.Contains(got, "volatile: true") {
-		t.Errorf("a row calling timeago must be volatile:\n%s", got)
-	}
-	// Every other shipped function is a pure function of its input.
-	pure := compileSrc(t, listSrc("  {#for todo in todos}<li>{ date(todo.createdAt) }</li>{/for}"))
-	if strings.Contains(pure, "volatile: true") {
-		t.Errorf("a pure built-in must not make the site volatile:\n%s", pure)
+	// render, so it is not the clock that decides. A handler that calls a
+	// library function is not cached, and that is why its row is not described.
+	handler := compileRows(t, "{#for todo in todos}<li @click={ go(timeago(todo.at)) }>{ todo.text }</li>{/for}")
+	if got := handler.sites[0].declined; got != declineHandler {
+		t.Errorf("declined = %q, want %q", got, declineHandler)
 	}
 }
