@@ -41,7 +41,7 @@ function setup(factory, meta = CTRL) {
 	const vm = new ViewManager(container, {});
 	const view = new PuzzleView({});
 	view.__dirty = 0;
-	const render = () => vm.render(h('ul', {}, listRows(view, view, 0, ['a'], factory, meta)));
+	const render = (items = ['a']) => vm.render(h('ul', {}, listRows(view, view, 0, items, factory, meta)));
 	return { vm, container, render };
 }
 
@@ -153,5 +153,42 @@ describe('a cached control reached through an ordinary patch', () => {
 
 		expect(bound.value).toBe('bound');
 		expect(writes.writes).toBe(1);
+	});
+});
+
+// A site the compiler did not mark as carrying controls builds no `controls`
+// list (a `{...spread}` can bring a `value` the compiler never sees). A control
+// at such a row's root re-asserts itself through patch()'s tag test, so the
+// keyed pass must still hand it to patch(), moved or not.
+describe('a cached control row with no list of its own', () => {
+	const UNMARKED = { key: (item) => item };
+	const row = (s) => h('input', { key: s.k, value: 'bound' }, []);
+
+	it('is re-asserted when no row moved', () => {
+		const { container, render } = setup(row, UNMARKED);
+		render(['a', 'b']);
+
+		const [a, b] = container.querySelectorAll('input');
+		b.value = 'typed';
+
+		render(['a', 'b']);
+
+		expect(a.value).toBe('bound');
+		expect(b.value).toBe('bound');
+	});
+
+	it('is re-asserted in a row a reorder moved', () => {
+		const { container, render } = setup(row, UNMARKED);
+		render(['a', 'b', 'c']);
+
+		const [a, b, c] = container.querySelectorAll('input');
+		a.value = 'typed';
+		c.value = 'typed';
+
+		render(['c', 'b', 'a']);
+
+		expect([...container.querySelectorAll('input')]).toEqual([c, b, a]);
+		expect(a.value).toBe('bound');
+		expect(c.value).toBe('bound');
 	});
 });
