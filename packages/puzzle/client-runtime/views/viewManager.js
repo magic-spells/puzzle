@@ -32,6 +32,7 @@ import {
 	metadataTagError,
 } from './ViewNode.js';
 import { mountHtml, patchHtml, htmlTail, unmountHtml } from './html.js';
+import { stamp } from './listBlock.js';
 import { mountComponentSlot, patchComponentSlot, moveComponentSlot, unmountComponentSlot } from './componentSlot.js';
 import { beginFlip, playFlip } from './flip.js';
 import {
@@ -778,8 +779,7 @@ function expandChildList(kids, parts) {
 					if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 						warnSnippetShape(snippet, k.attrs.args || {}, markerName, parts.component);
 					}
-					// The stamp's state: marker arguments at `a`, body caches at `c`.
-					const stampedNodes = snippet.attrs.fn({ a: k.attrs.args || {}, c: [] });
+					const stampedNodes = stamp(snippet.attrs, k.attrs);
 					if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 						warnSnippetOutputMarker(stampedNodes, markerName, parts.component);
 					}

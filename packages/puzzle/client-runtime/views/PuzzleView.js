@@ -433,10 +433,13 @@ export class PuzzleView {
 	 * entirely. Declared as a field, not lazily, so every view keeps one hidden
 	 * class whether or not its template has cached sites.
 	 *
+	 * A slot marker outside a list that hands over arguments keeps its slot here
+	 * too (`st: (this.__c[n] ??= {})`, listBlock's `stamp`).
+	 *
 	 * INTERNAL, like `__ref`/`__bind`: part of the compiler-facing surface, never
 	 * spelled in a template, not public typed API.
 	 *
-	 * @type {ViewNode[]}
+	 * @type {object[]}
 	 */
 	__c = [];
 
