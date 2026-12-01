@@ -14,11 +14,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ViewManager, patch } from '../client-runtime/views/viewManager.js';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
 import { SLOT_TAG, ViewNode } from '../client-runtime/views/ViewNode.js';
-import { listRows } from '../client-runtime/views/listBlock.js';
 import { Store } from '../client-runtime/datastore/store.js';
 import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
+import { mountView } from '../client-runtime/testing/index.js';
 
-const h =(tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
+const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
 const text = (value) => new ViewNode('text', { value });
 const comp = (Class, attrs = {}, children = []) => new ViewNode(Class, attrs, children);
 
@@ -360,152 +360,10 @@ describe('failed-mount recovery survives the unmount link-dropping', () => {
 	});
 });
 
-// patchKeyedChildren leaves patch() out for a child that is the same object as
-// last render and has nothing to do (needsPatch in viewManager.js). These tests
-// pin the skip itself and the one thing it rests on: a component row that did
-// not move does not need its `el` refreshed.
-describe('a keyed pass skips patch() for a child that is the same object', () => {
-	/** Count every read and write of a vnode's `el` from this point on. */
-	function countElUse(vnode) {
-		let el = vnode.el;
-		const counter = { uses: 0 };
-		Object.defineProperty(vnode, 'el', {
-			configurable: true,
-			get() {
-				counter.uses++;
-				return el;
-			},
-			set(value) {
-				counter.uses++;
-				el = value;
-			},
-		});
-		return counter;
-	}
-
-	it('calls patch() only for the record rows that changed', () => {
-		class Todo extends PuzzleModel {
-			static schema = { id: Puzzle.string().primary(), text: Puzzle.string() };
-		}
-		const store = new Store({ todo: Todo });
-		const records = Array.from({ length: 20 }, (_, i) =>
-			store.createRecord('todo', { id: `t${i}`, text: `row ${i}` })
-		);
-		const view = new PuzzleView({});
-		view.__dirty = 0;
-		const tree = () =>
-			h(
-				'ul',
-				{},
-				listRows(view, view, 0, records, (s) => h('li', { key: s.k }, [text(s.item.text)]), {
-					key: ViewNode.keyOf,
-				})
-			);
-		const { vm, container } = mount(tree());
-		const before = vm.currentTree.children;
-		// patch() reads an element row's `el` on its way out. Nothing else in a
-		// pass that moves no row does, so a row with no use was never handed to it.
-		const uses = before.map(countElUse);
-
-		records[3].update({ text: 'three' });
-		records[11].update({ text: 'eleven' });
-		vm.render(tree());
-
-		const after = vm.currentTree.children;
-		const rebuilt = after.flatMap((row, i) => (row === before[i] ? [] : [i]));
-		expect(rebuilt).toEqual([3, 11]);
-		expect(uses.filter((use, i) => i !== 3 && i !== 11).map((use) => use.uses)).toEqual(Array(18).fill(0));
-		const rows = [...container.querySelectorAll('li')].map((li) => li.textContent);
-		expect(rows[3]).toBe('three');
-		expect(rows[11]).toBe('eleven');
-		expect(rows[4]).toBe('row 4');
-	});
-
-	// A child can replace its root: a skeleton whose root tag differs from the real
-	// template's is the common case. A component row the pass does not patch keeps
-	// the old root in `el`. That is safe only if every later pass patches the row,
-	// or asks the live child, before it uses `el`. Each case below starts from that
-	// stale state and runs one kind of later pass.
-	describe('a component row left with a stale el', () => {
-		async function staleRows() {
-			const gates = [];
-			class Row extends PuzzleView {
-				async data({ props }) {
-					await new Promise((resolve) => gates.push(resolve));
-					return { text: props.label };
-				}
-
-				renderSkeleton() {
-					return h('div', { class: 'skeleton' }, []);
-				}
-
-				render() {
-					return h('li', { 'data-id': this.props.id }, [text(this.getData().text)]);
-				}
-			}
-			const open = async () => {
-				gates.splice(0).forEach((resolve) => resolve());
-				await flush();
-			};
-			const row = (id, label = id) => comp(Row, { key: id, id, label }, []);
-			const rows = { a: row('a'), b: row('b'), c: row('c') };
-			const { vm, container } = mount(h('ul', {}, [rows.a, rows.b, rows.c]));
-			await flush();
-			await open();
-
-			// Nothing moved, so no row is patched and no `el` is refreshed.
-			vm.render(h('ul', {}, [rows.a, rows.b, rows.c]));
-			for (const vnode of Object.values(rows)) {
-				expect(vnode.el.className).toBe('skeleton');
-				expect(vnode.el.isConnected).toBe(false);
-				expect(vnode.component.element.tagName).toBe('LI');
-			}
-
-			const list = container.querySelector('ul');
-			const shown = () => [...list.childNodes].map((node) => `${node.dataset?.id}:${node.textContent}`);
-			return { vm, rows, row, open, shown };
-		}
-
-		it('a swap moves the live rows', async () => {
-			const { vm, rows, shown } = await staleRows();
-			vm.render(h('ul', {}, [rows.c, rows.b, rows.a]));
-			expect(shown()).toEqual(['c:c', 'b:b', 'a:a']);
-		});
-
-		it('an insert lands before the live row', async () => {
-			const { vm, rows, shown } = await staleRows();
-			const fresh = (id) => h('li', { key: id, 'data-id': id }, [text(id)]);
-			vm.render(h('ul', {}, [fresh('x'), rows.a, fresh('y'), rows.b, rows.c]));
-			expect(shown()).toEqual(['x:x', 'a:a', 'y:y', 'b:b', 'c:c']);
-		});
-
-		it('a removal takes the live row out', async () => {
-			const { vm, rows, shown } = await staleRows();
-			vm.render(h('ul', {}, [rows.a, rows.c]));
-			expect(shown()).toEqual(['a:a', 'c:c']);
-		});
-
-		it('another row replaces it in place', async () => {
-			const { vm, rows, row, open, shown } = await staleRows();
-			vm.render(h('ul', {}, [rows.a, row('z'), rows.c]));
-			await open();
-			expect(shown()).toEqual(['a:a', 'z:z', 'c:c']);
-		});
-
-		it('a rebuilt row for the same key updates the live child', async () => {
-			const { vm, rows, row, open, shown } = await staleRows();
-			vm.render(h('ul', {}, [rows.a, row('b', 'B'), rows.c]));
-			await open();
-			expect(shown()).toEqual(['a:a', 'b:B', 'c:c']);
-		});
-
-		it('unmounting the list removes every live row', async () => {
-			const { vm, shown } = await staleRows();
-			vm.render(h('ul', {}, []));
-			expect(shown()).toEqual([]);
-		});
-	});
-
+// A keyed pass that moved nothing patches each child against the old child at
+// its own index. A child that is the same object as last render goes through
+// the identity short-circuit there, the same one patch() starts with.
+describe('a keyed pass that moved nothing', () => {
 	it('patches a row component that is marked for a walk', async () => {
 		// A wrapper whose slot child failed is marked, and so is every view above
 		// it. When a view above renders without a walk of its own (the wrapper's
@@ -529,5 +387,75 @@ describe('a keyed pass skips patch() for a child that is the same object', () =>
 		vm.render(h('ul', {}, [row]));
 		expect(renders).toBe(2);
 		expect(row.component.__walk).toBe(false);
+	});
+
+	it("remounts a row that a sibling's update destroyed earlier in the same pass", async () => {
+		// What a row needs is asked at its own turn, not before its siblings are
+		// patched. The right row is patched first. Its afterUpdate() writes a record
+		// and flushes the store, the left row's update throws, and the left row is
+		// destroyed. The pass then reaches the left row, the same vnode object as
+		// last render, and has to mount a fresh child there.
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		class Note extends PuzzleModel {
+			static schema = { id: Puzzle.string().primary(), text: Puzzle.string() };
+		}
+		const store = new Store({ note: Note });
+		const note = store.createRecord('note', { id: 'n', text: 'one' });
+		let fail = false;
+		let leftWasGone = false;
+
+		class Left extends PuzzleView {
+			data() {
+				return { text: this.ctx.store.findOne('note', 'n').text };
+			}
+
+			beforeUpdate() {
+				if (fail) {
+					fail = false;
+					throw new Error('boom');
+				}
+			}
+
+			render() {
+				return h('li', { class: 'left' }, [text(this.getData().text)]);
+			}
+		}
+		class Right extends PuzzleView {
+			data({ props }) {
+				return { n: props.n };
+			}
+
+			afterUpdate() {
+				fail = true;
+				note.update({ text: 'two' });
+				this.ctx.store.flush();
+				leftWasGone = view.find('.left') === null;
+			}
+
+			render() {
+				return h('li', { class: 'right' }, [text(String(this.getData().n))]);
+			}
+		}
+		// The same vnode object on every render — what a list block hands back.
+		const left = comp(Left, { key: 'l' }, []);
+		class List extends PuzzleView {
+			data() {
+				return { n: this.n ?? 0 };
+			}
+
+			render() {
+				return h('ul', {}, [left, comp(Right, { key: 'r', n: this.getData().n }, [])]);
+			}
+		}
+		const view = await mountView(List, { store });
+		expect(view.find('.left').textContent).toBe('one');
+
+		view.instance.n = 1;
+		view.instance.refresh();
+
+		expect(leftWasGone).toBe(true);
+		expect(view.find('.left')?.textContent).toBe('two');
+		expect(view.find('.right').textContent).toBe('1');
+		view.destroy();
 	});
 });

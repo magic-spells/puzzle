@@ -1205,6 +1205,38 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 // ---- patch ------------------------------------------------------------------
 
 /**
+ * The identity short-circuit (D170): everything a vnode needs when it is the
+ * SAME object as last render. patch() and a keyed pass that moved nothing both
+ * ask here, so this is the one list of those duties. The comment at the top of
+ * patch() gives the reason for each.
+ *
+ * Returns false when the vnode needs a full patch after all: an error-view walk
+ * is on, or a component's live child is missing, destroyed or marked for a
+ * walk. Otherwise it does that work and returns true.
+ *
+ * @param {ViewNode & { controls?: ViewNode[] | null }} vnode
+ * @param {PuzzleView | null} owner
+ * @returns {boolean}
+ */
+function reuse(vnode, owner) {
+	const live = vnode.component;
+	if (live !== null ? live.isDestroyed || live.__walk : typeof vnode.tag === 'function' || walking) return false;
+	if (live !== null) {
+		vnode.el = live.element;
+		if (typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) placed(live);
+	}
+	// The `controls` list is what reaches controls under a cached ROW ROOT.
+	// It collects from the row vnode down, so a controlled row root is in its
+	// own list — hence `else`, never both. A cached control reached through an
+	// ORDINARY patch has no list of its own (slot expansion clones the row
+	// vnode, and the clone carries no `controls`), so it re-asserts itself
+	// here; a fresh row would have restored it through patchAttrs.
+	if (vnode.controls) reassertControls(vnode.controls, owner);
+	else if (vnode.el) syncControl(vnode.el, vnode, owner);
+	return true;
+}
+
+/**
  * Patch oldVnode's DOM to match newVnode. Transfers `el` onto newVnode.
  * Falls back to replace when tag or key differ.
  *
@@ -1268,29 +1300,7 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 	// subtree carrying such controls arrives with the `controls` list the list
 	// block collected when it built the row; everything else has nothing to
 	// re-assert and reads `undefined` here.
-	//
-	// patchKeyedChildren leaves this call out for a child that needs none of the
-	// above. needsPatch() is that test, so a duty added here goes there too. A pass
-	// that moves and mounts nothing never reads `el`, so (2) alone is no reason to
-	// call.
-	if (oldVnode === newVnode) {
-		const live = newVnode.component;
-		if (live !== null ? !live.isDestroyed && !live.__walk : typeof newVnode.tag !== 'function' && !walking) {
-			if (live !== null) {
-				newVnode.el = live.element;
-				if (typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) placed(live);
-			}
-			// The `controls` list is what reaches controls under a cached ROW ROOT.
-			// It collects from the row vnode down, so a controlled row root is in its
-			// own list — hence `else`, never both. A cached control reached through an
-			// ORDINARY patch has no list of its own (slot expansion clones the row
-			// vnode, and the clone carries no `controls`), so it re-asserts itself
-			// here; a fresh row would have restored it through patchAttrs.
-			if (newVnode.controls) reassertControls(newVnode.controls, owner);
-			else if (newVnode.el) syncControl(newVnode.el, newVnode, owner);
-			return;
-		}
-	}
+	if (oldVnode === newVnode && reuse(newVnode, owner)) return;
 	// A reused vnode the incoming tree already placed elsewhere this pass: this
 	// position holds its outgoing copy (keepOutgoing).
 	if (outgoing !== null && oldVnode !== newVnode) oldVnode = outgoingOf(oldVnode);
@@ -1596,32 +1606,6 @@ function patchComponent(oldVnode, newVnode) {
 	}
 	child.applyParentUpdate({ props, children: /** @type {ViewNode[]} */ (newVnode.children) });
 	newVnode.el = child.element;
-}
-
-/**
- * Whether patch() still has work on a child that is the SAME vnode object as
- * last render, outside an error-view walk. This is patch()'s identity
- * short-circuit read as a test, so patchKeyedChildren can leave the call out:
- * the two must agree on what a reused vnode needs.
- *
- * An element only re-asserts its form controls. A component also remounts a
- * failed child (none, or a destroyed one), carries a walk down (`__walk`) and
- * marks a routed pin as placed (`instance`). Refreshing its `el` matters only
- * to a pass that moves it or mounts beside it (`placing`): every other reader
- * of a component vnode's `el` patches the vnode or asks the live child first.
- *
- * @param {ViewNode & { controls?: ViewNode[] | null }} vnode
- * @param {boolean} placing the pass moves or mounts children
- * @returns {unknown} truthy when patch() must run
- */
-function needsPatch(vnode, placing) {
-	const live = vnode.component;
-	return (
-		vnode.controls ||
-		(typeof vnode.tag === 'function'
-			? placing || !live || live.isDestroyed || live.__walk || vnode.instance
-			: isControlTag(vnode.tag))
-	);
 }
 
 /**
@@ -2168,14 +2152,16 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 
 	// Nothing moved: the same number of children, and each one is the same object
 	// as last render or a rebuilt vnode in its old place. That needs no pairing,
-	// no key map and no move pass, and an unchanged child costs one identity test:
-	// patch() runs only for the children that need it (needsPatch), back to
-	// front, the order the last pass below patches in. A move, an insert, a
-	// removal, a `flip` row (rows below one that grew must animate) or an
-	// error-view walk takes the full path.
-	if (!walking && oldChildren.length === newChildren.length) {
-		/** @type {number[]} */
-		const dirty = [];
+	// no key map and no move pass. Each child is patched against the old child at
+	// its own index, back to front, the order the last pass below patches in, and
+	// one that is the same object costs a reuse() call, not a patch() call.
+	//
+	// The first loop only reads shape, so a mismatch found late leaves nothing
+	// patched. What a child needs is asked at its own turn in the second loop:
+	// patching one child can change another (an afterUpdate() that flushes the
+	// store can destroy a sibling). A move, an insert, a removal or a `flip` row
+	// (rows below one that grew must animate) takes the full path.
+	if (oldChildren.length === newChildren.length) {
 		let i = newChildren.length;
 		while (i--) {
 			const old = oldChildren[i];
@@ -2188,10 +2174,12 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 			) {
 				break;
 			}
-			if (old !== child || needsPatch(child, false)) dirty.push(i);
 		}
 		if (i < 0) {
-			for (const at of dirty) patch(oldChildren[at], newChildren[at], el, ctx, owner);
+			for (i = newChildren.length; i--; ) {
+				const child = newChildren[i];
+				if (oldChildren[i] !== child || !reuse(child, owner)) patch(oldChildren[i], child, el, ctx, owner);
+			}
 			return;
 		}
 	}
@@ -2320,12 +2308,7 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	for (let i = pos.length - 1; i >= 0; i--) {
 		const newChild = newChildren[i];
 		if (pos[i] >= 0) {
-			const old = oldChildren[pos[i]];
-			// An identical element row that only moved has nothing to patch. A
-			// component row is always patched: the move below and `ref` read its `el`.
-			if (old !== newChild || walking || needsPatch(newChild, true)) {
-				patch(old, newChild, el, ctx, owner);
-			}
+			patch(oldChildren[pos[i]], newChild, el, ctx, owner);
 			if (stay && !stay.has(i)) {
 				const end = lastNode(newChild);
 				if (((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) ||
