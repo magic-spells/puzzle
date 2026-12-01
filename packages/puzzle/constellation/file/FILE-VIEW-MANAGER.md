@@ -9,8 +9,10 @@ summary: >-
 connections:
   - COMPONENT-VIEW-MANAGER
   - DECISION-D180-COMPONENT-SLOT
-verified_at: '2026-11-29T20:34:23.789Z'
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+  - DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES
+  - DECISION-D170-INCREMENTAL-VDOM-LISTS
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # viewManager.js
@@ -22,3 +24,4 @@ Render → diff → patch for ViewNode trees ([[COMPONENT-VIEW-MANAGER]]): DOM m
 - **`<Component>` swaps unmount immediately** ([[DECISION-D180-COMPONENT-SLOT]]): a constructor swap tears the old instance down synchronously, bypassing hide hooks and leave animations, even through a nested component root, so the old instance is gone before the new one mounts.
 - Every `<Component>` path sits behind `__PUZZLE_HAS_COMPONENT_SLOT__`, so an app that never writes `<Component>` ships none of it.
 - **`passes` is the file's one exported mutable binding** (`export let`): the count of `render()` calls on the stack. `PuzzleView.js` reads it through the import each time a bound write lands, so it works only as a live ESM binding, not as a value copied out once.
+- **Exports for the two neighbours.** `listBlock.js` imports `isControlTag` (control collection) and `propsEqual` (proof mode's record-prop check), so both use the patcher's own rules. `PuzzleView.js` imports `ownTree`, which `__own` calls when a leave is deferred ([[DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES]]). The imports run one way only: this file never imports `listBlock.js`.

@@ -14,8 +14,8 @@ connections:
   - COMPONENT-CODEGEN
   - COMPONENT-TEMPLATE-PARSER
   - COMPONENT-FORMATTERS
-verified_at: '2026-11-29T03:24:22.658Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # D176 — The expression language
@@ -246,7 +246,7 @@ date takes only `< <= > >=` and binary `-` (milliseconds) in both hosts.
   grammar or calls. Every member step, index step and method call gets `?.`
   (handler args too); `Object.*` take `<arg> ?? {}`; a library call is
   `__f.get("name")(…)`; methods and `Math.*` stay as
-  written. D170 row facts and D62 handler-caching verdicts come off the same
+  written. D170 row inputs and D62 handler-caching verdicts come off the same
   tree.
 - **`puzzle check`** (D165) emits TypeScript from the same tree: no added
   guards or `?? {}` (authored `?.` stays); standard calls typed by

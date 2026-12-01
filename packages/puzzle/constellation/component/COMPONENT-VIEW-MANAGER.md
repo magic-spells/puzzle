@@ -12,15 +12,18 @@ connections:
   - FILE-COMPONENT-SLOT
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
   - DECISION-D180-COMPONENT-SLOT
-verified_at: '2026-11-29T20:34:23.789Z'
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+  - DECISION-D204-ROW-PROOF
+  - DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 notes:
   - kind: state
     text: >-
       A clone stays patchable only if it carries the live links of the vnode it replaces.
-      `carryLinks(from, to)` is the one helper for that (el, component, instance and the takeover
-      fields); `keepOutgoing`, `stripSlotAttr` and `expandNode` call it, and `keepOutgoing` then
-      adds the range fields (`nodes`, `portal`, `slotEnd`). A clone never copies `key`: the ViewNode
+      `carryLinks(from, to)` is the one helper for that (el, component, instance, a list row's
+      `controls`, and the takeover fields); `stripSlotAttr` and `expandNode` call it.
+      `linked(vnode)` is the full copy: `carryLinks` plus the range fields (`nodes`, `portal`,
+      `slotEnd`); `keepOutgoing` and `ownTree` use it. A clone never copies `key`: the ViewNode
       constructor derives it from `attrs.key`.
 ---
 
@@ -47,7 +50,7 @@ the views can read it without importing each other.
   where the map holds the last. Pairing yields `pos`, each new child's old index
   (-1: none): `inPlace` and the patch loop read old indices, and FLIP's
   `[old, new]` pairs are built from `pos` after the claims below. The
-  duplicate-key detector (`seenNewKeys`) is dev-only.
+  duplicate-key scan is dev-only and runs first, before the nothing-moved check.
 - **Each old child is claimed by at most one new row.** Keyed children of one
   element share one key space, so two sibling `{#for}` loops whose rows share a
   tag and a key (range rows all key 1, 2, 3…) can pair two new rows with one old
@@ -115,25 +118,49 @@ the views can read it without importing each other.
   in, at mount and on patch, because a `<select>`'s options and a range's
   `min`/`max`/`step` can land after its `value`. A `<select>`'s `value` takes the
   generic attr path and reaches `syncControlValue` only after its children are
-  patched.
+  patched. The element patch and the component patch both end with
+  `reassertControls`, so a list row's carried `controls` are re-asserted also
+  when the row reaches the patcher as a slot-expansion clone.
 
 ## Identity short-circuit ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]])
 
-When old and new vnode are the same object, `patch()` skips the subtree. That is
-what makes cached rows and static subtrees free. Three things ride with it: a
-live component's `el` is refreshed from the instance (a child may replace its
-root); a component vnode with no live instance falls through to recovery; and
-controlled values are re-asserted from the row's `controls` list. An owner whose
-`__walk` flag is set walks reused element vnodes for one render instead, so a
-failed child under a cached row is reached.
+When old and new vnode are the same object, `patch()` asks `reuse(vnode, owner)`
+and skips the subtree when it returns true. That is what makes reused rows and
+static subtrees free. `reuse()` is the one place that holds every duty a
+skipped vnode still has, each with its reason in the code:
+
+- a live component's `el` is refreshed from the instance (a child may replace
+  its root), and `placed()` marks a routed pin as placed;
+- controlled values are re-asserted (`reassertControls(vnode, owner)`, from the
+  row's `controls` list);
+- it returns false for a component with no live instance (the recovery arm
+  mounts a fresh child), for a live component marked `__walk`, and for any
+  element while the pass is `walking`.
+
+**Walking.** A failed child can sit below a reused element. `walkFrom(owner)`
+sets the one-shot `__walk` flag on the owner and every view above it; the
+mount-failure arm, the errorView retry and the takeover-failed arm all call it.
+For that render the patcher walks reused elements instead of skipping them.
+
+**Nothing moved.** `patchKeyedChildren` first checks for the common render:
+same length, every child the same object as before or a rebuilt vnode with the
+old child's key and tag and no `el`, and no `flip` row. Then each child is
+patched against the old child at its index, back to front, and a same object
+costs one `reuse()` call. Anything else takes the full keyed path. The dev
+duplicate-key scan runs before this check, so an early return still warns.
+
+**Slot expansion skips.** `expandNode` sets `vnode.noSlot` on a vnode with no
+marker below it, so the next expansion of that same object returns at once.
+Fresh vnodes are not marked, so a newly built row costs one walk.
 
 Because vnodes are reusable, `mountComponent` treats a pinned destroyed
-`vnode.instance` as absent, and ordinary `unmount` nulls `vnode.component`/
-`instance`. The two error branches keep their links on purpose (D115).
+`vnode.instance` as absent, adopts a takeover pin once (it nulls
+`vnode.instance` after adopting it), and ordinary `unmount` nulls
+`vnode.component`/`instance`. The two error branches keep their links on purpose
+(D115).
 
-List rows come from `listRows` (`listBlock.js`): one row state per key holding
-the item, index, record revision, handler scope, cached subtree and nested blocks.
-Row-cache rules are [[DOC-SPEC-TEMPLATE]] §28.
+List rows come from `listRows` (`listBlock.js`, [[FILE-LIST-BLOCK]]). Row
+rules are [[DOC-SPEC-TEMPLATE]] §28.
 
 ## Components
 
@@ -157,6 +184,11 @@ changed props rerun `data()`, slot-only changes only rerender.
   destroys it and refreshes the parent, reaching the same recovery arm.
 - **Unmount leave gate** is `child.__isMounted && (animations.out || __hasHideHooks)`.
   Keep `__isMounted` first: a never-mounted child takes the synchronous `destroy()`.
+  A child that takes the leave first calls `child.__own(new Map())`
+  ([[DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES]]): `ownTree` gives it and every
+  view inside it copies of their trees and slot content, made with `linked()`
+  and read through `outgoingOf`, so the next mount of the caller's vnodes cannot
+  be torn down when the leave ends.
 - **`aborted`** (`{ range, trees } | null`): when a patch or a first mount throws
   partway, the manager records the bracketed range and the trees it can no longer
   trust, and later diffs against them are forbidden; `renderFresh` releases those

@@ -14,8 +14,8 @@ connections:
   - DECISION-D161-AUTO-FETCHING-FINDS
   - DECISION-D184-STORE-OBSERVE
   - DECISION-D189-AGENT-HOOKS
-verified_at: '2026-11-29T03:12:29.786Z'
-verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 notes:
   - kind: state
     text: >-

@@ -11,11 +11,11 @@ connections:
   - DOC-PUZZLE-FILE
   - DOC-SPEC
   - DOC-SPEC-ANATOMY
-verified_at: '2026-11-29T03:24:22.658Z'
+verified_at: '2026-12-01T15:37:07.446Z'
 code_refs:
   - compiler/internal/codegen/codegen.go
   - compiler/internal/plugin/plugin.go
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # D59 — Scoped styles: `<style scoped>` via native `@scope` wrapping

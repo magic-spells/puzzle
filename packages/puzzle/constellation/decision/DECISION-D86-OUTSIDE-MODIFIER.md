@@ -10,8 +10,8 @@ connections:
   - DECISION-D38-EVENT-MODIFIERS
   - DECISION-D72-ELEMENT-REFS
   - FILE-VIEW-MANAGER
-verified_at: '2026-11-29T20:34:23.789Z'
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # D86 — The `outside` event modifier: `@event:outside`

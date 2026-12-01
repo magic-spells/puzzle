@@ -21,8 +21,8 @@ connections:
   - DECISION-D85-FLIP-ATTRIBUTE
   - TEST-BROWSER-SMOKE
   - DOC-TESTING
-verified_at: '2026-11-21T19:10:06.943Z'
-verified_sha: 2166a6dbdbd6d290441b38f41a12245f62b12980
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # Animations, route transitions, and morph flights

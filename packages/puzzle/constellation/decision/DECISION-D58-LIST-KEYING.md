@@ -10,12 +10,12 @@ connections:
   - DOC-SPEC
   - DOC-SPEC-TEMPLATE
   - TEST-TODOS-INTEGRATION
-verified_at: '2026-11-29T02:58:48.779Z'
+verified_at: '2026-12-01T15:37:07.446Z'
 code_refs:
   - client-runtime/views/ViewNode.js
   - client-runtime/views/listBlock.js
   - compiler/internal/codegen/listblock.go
-verified_sha: 6ecdcf4cdb57457c646566168c3f54b8b5dcded2
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 # D58 — List keying: pk-aware auto-key, explicit key override, null-key warning
