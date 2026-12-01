@@ -17,6 +17,7 @@ connections:
   - DECISION-D188-TICK
   - DECISION-D191-SET-STATE-GET-STATE
   - DECISION-D197-SHARE
+  - DECISION-D166-SNIPPETS
 verified_at: '2026-12-01T15:37:07.446Z'
 verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 notes:
@@ -109,14 +110,20 @@ with an optional min-duration hold ([[DECISION-D39-SKELETON]],
 [[DECISION-D52-SKELETON-ANTIFLASH]]); all settle rounds count as one load.
 
 A contained mount/refresh failure reports once, keeps the exact position and
-destroys the instance ([[DECISION-D145-ERROR-BOUNDARIES]]). With an app
-`errorView`, a fresh view mounts there with `{ error, info, retry }`. Retry is
-stable and single-flight, and delegates to the Router (routed) or the parent's
-`refresh()` (child). A component retry sets `owner.__walk` first, so the owner's
-next patch walks reused vnodes down to the destroyed child. `__showErrorView` on a
-view with no manager yet parks the failure; the preloaded `mount()` flushes it
-before it paints, which is how a failed first load shows the error view in the
-page's place.
+destroys the instance ([[DECISION-D145-ERROR-BOUNDARIES]]). Before it
+destroys, `__showErrorView` calls `walkFrom(this.__parent)`, so the view above
+and every view above that walk their reused vnodes on their next render: a
+view that failed on its first mount or on an update, under a reused list row
+or a kept snippet build, is mounted again by the next patch that reaches its
+position when no errorView holds it ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]]).
+With an app `errorView`, a fresh view mounts there with `{ error, info, retry }`.
+Retry is stable and single-flight, and delegates to the Router (routed) or the
+parent's `refresh()` (child). A component retry sets `owner.__walk` first, so
+the owner's next patch walks reused vnodes down to the destroyed child.
+`__showErrorView` on a view with no manager yet parks the failure; the
+preloaded `mount()` flushes it before it paints, through `__showErrorView`
+again, which is how a failed first load shows the error view in the page's
+place.
 
 A hand-written `render()` returning null clears its tree and holds the position
 with a comment, anchored after `elementEnd` (the end of the component's complete
@@ -151,10 +158,14 @@ render).
 All are reserved by [[DOC-SPEC-ANATOMY]] §4 and never spelled in templates.
 
 - `__h`, `__ref`, `__bind`: emitter handler, ref and bind caches.
-- `__c`: static-subtree cache, a declared field (one hidden class per view). An
-  island's children are cached only when the seed is static.
-- `__walk`: one-shot "walk, don't short-circuit" flag set after a child mount
-  failure or by a retry; the next render consumes it.
+- `__c`: a declared field (one hidden class per view) the compiler allocates
+  slots in. It holds static-subtree caches, and the slot (`st`) of each slot
+  marker outside a list that hands over arguments, where the snippet that
+  fills it keeps its last build ([[DECISION-D166-SNIPPETS]]). An island's
+  children are cached only when the seed is static.
+- `__walk`: one-shot "walk, don't short-circuit" flag, set on the views above a
+  view that fails (`__showErrorView`, through `walkFrom`) and on the owner an
+  errorView retry refreshes; the next render consumes it.
 - `__propRevs`: record-prop render revisions, written as each refresh begins
   (`#refreshInner`, before `data()`); null when no prop has one.
 - `__lists`: list-block registry, allocated by the block itself.
@@ -164,11 +175,13 @@ All are reserved by [[DOC-SPEC-ANATOMY]] §4 and never spelled in templates.
 - `__proving` (development only, set by `listBlock.js`): true while proof mode
   builds a reused row a second time ([[DECISION-D204-ROW-PROOF]]). The bind
   diagnostics skip that build, because it binds targets this render did not.
+  A kept snippet build's second build does not set it.
 - **No list method on the class, deliberately**: loops call `listRows` (imported
   as `__l`), and `PuzzleView` must never import `views/listBlock.js`, or loop-free
   apps pay for it ([[FILE-LIST-BLOCK]]).
 - Dev readers `_derived()`, `_vnodeTree()` (with the public `getState()` and
   `shared`) serve the DevTools
   bridge ([[FILE-DEVTOOLS]]); profiler state lives in [[FILE-DEVPERF]] WeakMaps
-  behind inline `__PUZZLE_DEV__` probes. Dev builds register mounted views with
-  [[COMPONENT-DEVSTATE]].
+  behind inline `__PUZZLE_DEV__` probes. The dev static-site counter also counts
+  a view-level marker slot on first render. Dev builds register mounted views
+  with [[COMPONENT-DEVSTATE]].
