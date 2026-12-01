@@ -11,8 +11,9 @@ connections:
   - DECISION-D176-EXPRESSION-LANGUAGE
   - DECISION-D186-DYNAMIC-URL-SAFETY
   - DECISION-D144-PORTAL
-verified_at: '2026-11-26T23:52:46.217Z'
-verified_sha: 54ef73f8f23d7eed3a5998b1e571212b4e24200d
+  - DECISION-D204-ROW-PROOF
+verified_at: '2026-12-01T15:37:07.446Z'
+verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
 ---
 
 The contract for templates: the `@event` handler convention and modifiers, the template grammar, DOM islands, inline SVG, composition markers and `<Portal>`, list keying and row caching, cached handlers, accessibility warnings, raw blocks, snippets, component families, translations and `<Component>`. The expression grammar's tables (literals, method table, globals, operators) are normative here by reference: [[DOC-LANGUAGE-CORE]] "Expressions" ([[DECISION-D176-EXPRESSION-LANGUAGE]]). [[DOC-SPEC]] has the section index.
@@ -213,21 +214,23 @@ Three tags, one role each (D134): **`<Children>`** is the default marker (call-s
 - **Null keys warn** once, naming the item shape, and the list degrades to positional diffing; duplicate keys warn separately. Range loops key by the generated number, unique within the loop only.
 - **One key space per element (D58).** Keyed children of one element share one key space, so two sibling `{#for}` loops whose rows share a tag and a key (two range loops of `<span>`, item loops with overlapping ids) collide. The DOM stays right — each old child is claimed by at most one new row, and a repeat mounts fresh — but rows sharing a key can trade elements, component state and focus, or be unmounted and mounted again (exit animation, `destroyed()`/`mounted()`, local state lost). Give one loop its own keys (`{#for 1...count, n}<span key={ 'off' + n }>`) or wrap each loop in its own element.
 
-**Row state and caching (D170).** An item-form `{#for}` keeps one **row state per key** while the site shows that key: the item, the index, the record's stored render revision, the live scope object its handlers close over, the last rendered vnode subtree, static-subtree caches and nested loop blocks. On a parent render the site returns the **same vnode subtree** for an unchanged row, and the patcher skips it. A row changes when:
+**The row rule (D170).** An item-form `{#for}` keeps one row per key while the list shows that key. On a render of its view, **a row is drawn again only when a value it shows has changed**. Every other row is left exactly as it is, DOM, components and all. The compiler lists, for each `{#for}`, every value a row shows and every value it hands on, and the runtime compares them with the last render:
 
-- **Records** — a different reference, or an advanced **render revision** (the store's notification sequence for that record's last observable mutation: `createRecord`, `update()`, `removeRecord`, adapter upserts, save reconciliation).
-- **Plain objects and arrays** — always (they mutate in place unobserved). Primitives compare by value.
-- **The index** — only when the body reads the counter.
-- **A parent `data()` root the body reads** (`selectedId === todo.id`) changed this render; an object-valued root counts as changed every render.
-- **An unanalysable body** — it calls a clock-reading function (`timeago`; app functions are pure by contract, §6) or reads an **enclosing loop's item or counter** (every loop between reader and owner re-evaluates with the outer row). Or a **conservative** site: the body reads a relation, a computed getter, or any path deeper than one level off the item — a revision covers only the record's own fields — checked once per model class against its schema and relationship names.
-- **An opaque read of the item.** The item rides on identity only where the compiler sees what is read: a direct member access (`{ todo.text }`, `todo?.text`) or a whole-value read that is the whole expression (`{ todo }`, `todo={ todo }`, a handler argument). Passing it to a function, into a method's arguments, calling a method on it or a path off it (`todo.text.trim()`), using it as an operand, in a template literal, or in an array/object literal makes the site conservative.
+- **A value the row shows** (text, an attribute, a condition, an argument to a function): a string, number or boolean by value; a date by its time; any other object or array, a store record included, counts as changed every time. So `{ todo.title }` is compared as a string, and changing `title` in place on a plain object *is* seen on the next render.
+- **A value the row hands on** whole, as a component prop (`<TodoItem todo={ todo }>`) or as the object behind a two-way bound control: the same object counts as unchanged, unless it is a store record whose revision moved (`createRecord`, `update()`, `removeRecord`, adapter upserts, save reconciliation).
+- **The counter** only when the row reads it. Handler arguments are not compared: they are read when the handler fires.
 
-Handler **arguments** are exempt, except that a parent root they read joins the site's dirty mask (§31): they evaluate at fire time against the live row.
+**A child component in a row** renders again when one of its props changed, when its row was drawn again, or when its own data changed (its store reads, a record prop's revision). In a row that is not drawn again it is left alone, even when its parent renders. So a field the child reads off a plain object that was changed in place does not show in the child until the object is replaced: hand the child a new object, or keep the data in the store.
+
+**Functions are taken as pure.** A function called in a row is not run by the check: its arguments are. A function that reads something other than its arguments (the clock, a module variable, the store) shows a stale value in a row that is not drawn again. Compute such a value in `data()` and pass it in. `timeago` reads the clock, and the compiler knows it: a row that calls it is drawn on every render.
+
+**Rows drawn on every render.** The compiler does not describe a row, and it is drawn every time its view renders, when the row holds another `{#for}` (its inner rows still follow the rule), declares a `<Snippet>`, holds a handler that reads view data or calls a function, holds slot fallback content that reads view data, passes an arrow to an app function, calls `timeago`, selects a `<Component>` from a module `let`/`var`, or holds an `island` whose content is not fixed. These rows are correct, just not faster.
 
 Contract rules:
 
-- **A record mutated by direct field assignment (`todo.title = 'x'`) is not observed** — no revision, no notification. Mutate through `update()` or a store path.
-- **A null key, and every repeat of a key within one pass, is uncached**: the first occurrence of a key keeps its row state, each repeat builds fresh, and development warns once.
+- **A record changed by direct field assignment (`todo.title = 'x'`) notifies nobody.** The row shows the new value on the next render of its view, but nothing asks for that render, and a child given the record does not refresh. Change a record through `update()` or a store path.
+- **A null key, and every repeat of a key within one pass, is drawn fresh each time**: the first occurrence of a key keeps its row, each repeat is built anew, and development warns once.
+- In development, the repo's own tests build every reused row a second time and fail on a difference ([[DECISION-D204-ROW-PROOF]]). An app does not run this check.
 
 Keyed-list behavior is otherwise plain keyed reconciliation: shared sibling key namespace, mixed keyed/unkeyed pairing, leaving rows and out animations, FLIP (§46), and controlled form values re-asserted against the live DOM every pass. **Not cached:** a range `{#for}`, a loop inside a `<Snippet>` body, and an item loop whose explicit `key=` reads render state (kept as `.map`) — nor anything nested inside one of those.
 
@@ -247,7 +250,7 @@ The `this.events` lookup still happens at fire time; what changes is **identity*
 remove: (s.h0 ??= (event) => this.events.deleteTodo(s.item)),
 ```
 
-`h0` counts from 0 per site; `s.item` is the row's *current* item, so one function serves every render of the row and stays right after updates, reorders and same-key replacement. Handlers reading a data root or calling a library function stay fresh, and the roots they read join the site's dirty mask. Closures over a **range** variable or a `<Snippet>` parameter stay fresh (re-created per iteration or expansion).
+`h0` counts from 0 per site; `s.item` is the row's *current* item, so one function serves every render of the row and stays right after updates, reorders and same-key replacement. A handler that reads a data root or calls a library function stays a fresh closure, and its row is drawn on every render (§28), so the closure always holds this render's data. A handler over a `<Snippet>` parameter caches on the stamp the same way and reads the parameter when it fires. Closures over a **range** variable stay fresh (re-created per iteration).
 
 Site numbering is per file and deterministic (`render()` and `renderSkeleton()` share the counter). `this.__h` is reserved on instances; row-scope caches live on the row state.
 
