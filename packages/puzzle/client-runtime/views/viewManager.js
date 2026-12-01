@@ -1730,36 +1730,32 @@ export function propsEqual(a, b, child) {
 }
 
 /**
- * Give the tree behind a component vnode its own vnodes, as that component
- * starts a deferred leave (unmount).
+ * Give a view that starts a deferred leave (unmount), and every view inside
+ * it, copies of its slot content and its tree.
  *
- * The tree stays until the leave ends, and it can hold vnodes its caller made:
- * slot content. A caller that keeps vnodes from one render to the next (a list
- * row, a cached static subtree) hands the same objects to the next mount, which
- * overwrites their links while the leaving tree still holds them. The teardown
- * at the end of the leave would then release what the NEW mount made: destroy
- * its components, null its refs, drop its `outside` listeners and its portals,
- * and leave the old ones live and detached.
+ * The tree outlives this pass and can hold slot content its caller keeps (a
+ * list row, a static cache). The next mount of those vnodes overwrites their
+ * links, so the teardown at the end of the leave must read copies. A vnode has
+ * one copy wherever it stands, so a view inside the tree that renders again
+ * patches copies against copies.
  *
- * So every vnode below the leaving view's root becomes a copy that holds the
- * links of this moment, down through the components inside it, and the
- * teardown reads the copies. A view's root is never shared: only the view that
- * rendered it mounts it.
- *
- * The copies cover what is mounted now. A view inside the tree that renders
- * again before the leave ends takes its slot content from its caller again.
- *
- * @param {ViewNode} vnode a component vnode, or a copy inside the leaving tree
- * @returns {ViewNode} `vnode`
+ * @param {ViewManager} vm the view's manager
+ * @param {Map<ViewNode, ViewNode>} copies every copy this leave has made
  */
-function ownTree(vnode) {
-	// A component vnode stands for the tree its instance rendered.
-	let root = vnode;
-	while (root?.component) root = root.component._vnodeTree();
-	if (root && typeof root.children !== 'string') {
-		root.children = root.children.map((child) => ownTree(linked(child)));
-	}
-	return vnode;
+export function ownTree(vm, copies) {
+	/** @param {ViewNode} vnode */
+	const own = (vnode) => {
+		let copy = copies.get(vnode);
+		if (!copy) {
+			// The next mount may have come first in this pass (keepOutgoing).
+			copies.set(vnode, (copy = linked(outgoing !== null ? outgoingOf(vnode) : vnode)));
+			if (typeof vnode.children !== 'string') copy.children = vnode.children.map(own);
+			copy.component?.__own(copies);
+		}
+		return copy;
+	};
+	vm.slotChildren = vm.slotChildren.map(own);
+	if (vm.currentTree) vm.currentTree = own(vm.currentTree);
 }
 
 // A selection swap also destroys descendants whose rendered root is another
@@ -1858,7 +1854,7 @@ function unmount(vnode, immediate = false) {
 		// rule for the router's leave paths, which never come through here.
 		if (!((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) && immediateUnmount) &&
 			child.__isMounted && (child.animations?.out || child.__hasHideHooks)) {
-			ownTree(vnode);
+			child.__own(new Map());
 			child.destroyAnimated();
 		} else {
 			child.destroy();

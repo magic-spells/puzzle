@@ -20,7 +20,7 @@
  *   data() read a written key through getData()/getState() (D23)
  */
 
-import { ViewManager, releasePins, moveManager, passes } from './viewManager.js';
+import { ViewManager, releasePins, moveManager, ownTree, passes } from './viewManager.js';
 import { playAnimation, prefersReducedMotion, isValidSpec, warnOnceForSpec } from './animate.js';
 import { observeVisible } from './visibility.js';
 import { registerView, unregisterView } from '../devstate.js';
@@ -737,13 +737,21 @@ export class PuzzleView {
 
 	/**
 	 * This instance's current vnode tree, or null before the first render.
-	 * INTERNAL reader. The DevTools bridge (D100) walks it to discover child
-	 * component instances (`vnode.component`) and so builds the live component
-	 * forest without reaching into Router privates. viewManager's ownTree walks
-	 * it when a component starts a deferred leave.
+	 * INTERNAL dev reader for devstate/devtools (D100): the DevTools bridge walks
+	 * it to discover child component instances (`vnode.component`) and so builds
+	 * the live component forest without reaching into Router privates.
 	 */
 	_vnodeTree() {
 		return this.#vm?.currentTree ?? null;
+	}
+
+	/**
+	 * INTERNAL: this view, or a view around it, starts a deferred leave
+	 * (viewManager's ownTree).
+	 * @param {Map<ViewNode, ViewNode>} copies
+	 */
+	__own(copies) {
+		if (this.#vm) ownTree(this.#vm, copies);
 	}
 
 	/**

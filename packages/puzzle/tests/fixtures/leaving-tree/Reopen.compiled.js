@@ -15,16 +15,15 @@ import { PuzzleView } from '@magic-spells/puzzle';
 import Panel from './Panel.compiled.js';
 import Item from './Item.compiled.js';
 
-// A list (store records, or the plain objects in `props.todos`) inside an
-// animated wrapper under an {#if}: close it and open it again before the out
-// animation ends, and the new wrapper gets the same row vnodes.
+// A list inside an animated wrapper under an {#if}: close it and open it again
+// before the out animation ends, and the new wrapper gets the same row vnodes.
 export default class Reopen extends PuzzleView {
   created() {
     this.setState({ open: true });
   }
 
-  data({ props }) {
-    return { todos: props.todos ?? this.ctx.store.findMany('todo') };
+  data() {
+    return { todos: this.ctx.store.findMany('todo') };
   }
 }
 

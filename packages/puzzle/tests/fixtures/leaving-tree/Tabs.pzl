@@ -14,16 +14,15 @@ import Panel from './Panel.compiled.js';
 import Item from './Item.compiled.js';
 import { heard } from './log.js';
 
-// A keyed wrapper over a list: store records, or the plain objects in
-// `props.todos`. Changing `tab` replaces the wrapper, and the new one gets the
-// same row vnodes while the old one is still leaving.
+// A keyed wrapper over a list. Changing `tab` replaces the wrapper, and the new
+// one gets the same row vnodes while the old one is still leaving.
 export default class Tabs extends PuzzleView {
   created() {
     this.setState({ tab: 'one' });
   }
 
-  data({ props }) {
-    return { todos: props.todos ?? this.ctx.store.findMany('todo') };
+  data() {
+    return { todos: this.ctx.store.findMany('todo') };
   }
 
   events = { away: (id) => heard.push(id) };

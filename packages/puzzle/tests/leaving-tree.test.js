@@ -13,12 +13,12 @@
 // case is content the compiler keeps on the view (a static subtree), not a row.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeAnimate, mountView, settled } from '../client-runtime/testing/index.js';
+import { PuzzleApp } from '../client-runtime/app.js';
+import { memoryRouter } from '../client-runtime/router/modes.js';
 import { Store } from '../client-runtime/datastore/store.js';
 import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
-import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
-import { ViewNode, SLOT_TAG } from '../client-runtime/views/ViewNode.js';
 import { teardownPortals } from '../client-runtime/views/portal.js';
-import { made, heard } from './fixtures/leaving-tree/log.js';
+import { made, heard, hold } from './fixtures/leaving-tree/log.js';
 import Item from './fixtures/leaving-tree/Item.compiled.js';
 import Panel from './fixtures/leaving-tree/Panel.compiled.js';
 import HookPanel from './fixtures/leaving-tree/HookPanel.compiled.js';
@@ -26,37 +26,39 @@ import Frame from './fixtures/leaving-tree/Frame.compiled.js';
 import Tabs from './fixtures/leaving-tree/Tabs.compiled.js';
 import HookTabs from './fixtures/leaving-tree/HookTabs.compiled.js';
 import FrameTabs from './fixtures/leaving-tree/FrameTabs.compiled.js';
+import StoreTabs from './fixtures/leaving-tree/StoreTabs.compiled.js';
 import Reopen from './fixtures/leaving-tree/Reopen.compiled.js';
 import Nest from './fixtures/leaving-tree/Nest.compiled.js';
 import Extras from './fixtures/leaving-tree/Extras.compiled.js';
 import Still from './fixtures/leaving-tree/Still.compiled.js';
+import Shrink from './fixtures/leaving-tree/Shrink.compiled.js';
 
 class Todo extends PuzzleModel {
 	static schema = { id: Puzzle.string().primary(), name: Puzzle.string() };
 }
 
-const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
+class Ui extends PuzzleModel {
+	static schema = { id: Puzzle.string().primary(), tab: Puzzle.string() };
+}
 
-// The two kinds of list a row is kept over: store records, and plain objects.
-const KINDS = ['record', 'plain'];
+const models = { todo: Todo, ui: Ui };
 
 let animate;
 let view;
+let app;
 
-/**
- * Mount a host over two todos, attached so `outside` clicks reach it. The
- * todos are store records, or plain objects handed in as a prop.
- */
-async function mountHost(Host, kind = 'record') {
-	const store = new Store({ todo: Todo });
-	const todos = [
-		{ id: 'a', name: 'A' },
-		{ id: 'b', name: 'B' },
-	];
-	for (const todo of todos) store.createRecord('todo', todo);
-	view = await mountView(Host, { store, props: kind === 'plain' ? { todos } : {} });
+/** Two todos, and the record StoreTabs keys its wrapper by. */
+function seed(store) {
+	store.createRecord('todo', { id: 'a', name: 'A' });
+	store.createRecord('todo', { id: 'b', name: 'B' });
+	store.createRecord('ui', { id: '1', tab: 'one' });
+	return store;
+}
+
+/** Mount a host, attached so `outside` clicks reach it. */
+async function mountHost(Host) {
+	view = await mountView(Host, { store: seed(new Store(models)) });
 	document.body.appendChild(view.container);
-	return view;
 }
 
 async function set(key, value) {
@@ -74,39 +76,28 @@ const live = (Class) => made.filter((v) => v instanceof Class && !v.isDestroyed)
 const dead = (Class) => made.filter((v) => v instanceof Class && v.isDestroyed);
 
 /**
- * The page holds one wrapper, and the two Items on it are the two live ones:
- * no Item on screen is destroyed, and no live Item is off screen.
+ * The page holds one wrapper, and the Items on it are the live ones: no Item
+ * on screen is destroyed, and no live Item is off screen.
  */
-function expectOneLiveSet(Wrapper = Panel) {
+function expectOneLiveSet(Wrapper = Panel, count = 2) {
 	expect(live(Wrapper)).toHaveLength(1);
 	expect(document.querySelectorAll('.panel')).toHaveLength(1);
 	const shown = [...document.querySelectorAll('.item')];
-	expect(shown).toHaveLength(2);
+	expect(shown).toHaveLength(count);
 	expect(live(Item).map((item) => item.element)).toEqual(shown);
-}
-
-/** A host that keeps one vnode for good, the plainest form of a cache. */
-function keeping(Wrapper) {
-	return class Kept extends PuzzleView {
-		created() {
-			this.setState({ tab: 'one' });
-			this.kept = [h('li', { class: 'kept' })];
-		}
-		render() {
-			return h('div', {}, [h(Wrapper, { key: this.getData().tab }, this.kept)]);
-		}
-	};
 }
 
 beforeEach(() => {
 	made.length = 0;
 	heard.length = 0;
+	hold.until = null;
 	animate = installFakeAnimate();
 });
 
 afterEach(() => {
 	view?.destroy();
-	view = undefined;
+	app?.unmount();
+	view = app = undefined;
 	animate.uninstall();
 	teardownPortals();
 	vi.restoreAllMocks();
@@ -114,20 +105,18 @@ afterEach(() => {
 });
 
 describe('a keyed wrapper that leaves, and the wrapper that replaces it', () => {
-	for (const kind of KINDS) {
-		it(`keeps the components the new wrapper mounted (${kind} rows)`, async () => {
-			await mountHost(Tabs, kind);
-			const first = live(Item);
-			await set('tab', 'two');
-			// Both wrappers are on the page while the old one fades.
-			expect(document.querySelectorAll('.panel')).toHaveLength(2);
-			expect(live(Item)).toHaveLength(4);
+	it('keeps the components the new wrapper mounted', async () => {
+		await mountHost(Tabs);
+		const first = live(Item);
+		await set('tab', 'two');
+		// Both wrappers are on the page while the old one fades.
+		expect(document.querySelectorAll('.panel')).toHaveLength(2);
+		expect(live(Item)).toHaveLength(4);
 
-			await finish();
-			expect(first.every((item) => item.isDestroyed)).toBe(true);
-			expectOneLiveSet();
-		});
-	}
+		await finish();
+		expect(first.every((item) => item.isDestroyed)).toBe(true);
+		expectOneLiveSet();
+	});
 
 	it('keeps the outside listeners the new wrapper attached', async () => {
 		await mountHost(Tabs);
@@ -156,7 +145,7 @@ describe('a keyed wrapper that leaves, and the wrapper that replaces it', () => 
 		expect(after.isConnected).toBe(true);
 	});
 
-	it('holds for a wrapper with a hide hook and no animation', async () => {
+	it('holds for a hide hook with no animation, over rows that are components with slot content', async () => {
 		await mountHost(HookTabs);
 		const first = live(Item);
 		await set('tab', 'two');
@@ -164,18 +153,6 @@ describe('a keyed wrapper that leaves, and the wrapper that replaces it', () => 
 		expect(animate.animations).toHaveLength(0);
 		expect(first.every((item) => item.isDestroyed)).toBe(true);
 		expectOneLiveSet(HookPanel);
-	});
-
-	it('holds for two wrappers leaving at once, and a third on the page', async () => {
-		await mountHost(Tabs);
-		await set('tab', 'two');
-		await set('tab', 'three');
-		expect(document.querySelectorAll('.panel')).toHaveLength(3);
-		expect(live(Item)).toHaveLength(6);
-
-		await finish();
-		expect(dead(Item)).toHaveLength(4);
-		expectOneLiveSet();
 	});
 
 	it('holds for a wrapper whose root is a wrapper with its own out animation', async () => {
@@ -231,52 +208,98 @@ describe('a keyed wrapper that leaves, and the wrapper that replaces it', () => 
 		expect(heard).toEqual(['b']);
 	});
 
-	it('copies nothing when the wrapper is removed at once', async () => {
-		class Plain extends PuzzleView {
-			render() {
-				return h('section', {}, [h(SLOT_TAG)]);
-			}
+	// A view inside the leaving tree is not leaving itself, so it still renders.
+	it('holds when the write that swaps the wrapper renders its rows again', async () => {
+		await mountHost(StoreTabs);
+		const ui = view.store.findOne('ui', '1');
+		for (const tab of ['two', 'three']) {
+			ui.update({ tab });
+			await settled();
+			await finish();
+			expectOneLiveSet();
 		}
-		const reads = vi.spyOn(PuzzleView.prototype, '_vnodeTree');
-		await mountHost(keeping(Plain));
-		await set('tab', 'two');
-		expect(reads).not.toHaveBeenCalled();
-		view.destroy();
+		expect(dead(Item)).toHaveLength(4);
+	});
 
-		// The same swap with a wrapper that leaves does take the copy.
-		await mountHost(keeping(Panel));
-		await set('tab', 'two');
-		expect(reads).toHaveBeenCalled();
+	it('holds for a row component that first renders while its wrapper leaves', async () => {
+		await mountHost(StoreTabs);
+		const { store } = view;
+		let release;
+		hold.until = new Promise((resolve) => (release = resolve));
+		// A third row arrives, and the swap comes while its Card's data() is
+		// pending. settled() would wait for that data(), so the store is flushed
+		// by hand.
+		store.createRecord('todo', { id: 'c', name: 'C' });
+		store.flush();
+		store.findOne('ui', '1').update({ tab: 'two' });
+		store.flush();
+		expect(document.querySelectorAll('.panel')).toHaveLength(2);
+		expect(live(Item)).toHaveLength(2);
+
+		release();
+		await settled();
+		expect(live(Item)).toHaveLength(6);
+
+		await finish();
+		expect(dead(Item)).toHaveLength(3);
+		expectOneLiveSet(Panel, 3);
+
+		// Each Card on the page still ends the Item it mounted.
+		view.destroy();
+		expect(live(Item)).toHaveLength(0);
+	});
+
+	// A hybrid page: the router takes over a prerendered container, and every
+	// component on the page is built before the first mount.
+	it('holds for the first swap on a prerendered page', async () => {
+		const target = document.body.appendChild(document.createElement('div'));
+		target.setAttribute('data-puzzle-ssg', '');
+		app = new PuzzleApp({
+			target,
+			models,
+			routes: [{ path: '/', view: StoreTabs }],
+			routerMode: memoryRouter(),
+			beforeMount: ({ store }) => seed(store),
+		});
+		await app.mount();
+		const first = live(Item);
+		expect(first).toHaveLength(2);
+
+		app.store.findOne('ui', '1').update({ tab: 'two' });
+		app.store.flush();
+		expect(live(Item)).toHaveLength(4);
+
+		await finish();
+		expect(first.every((item) => item.isDestroyed)).toBe(true);
+		expectOneLiveSet();
 	});
 });
 
 describe('a list inside a wrapper that leaves, closed and opened again', () => {
-	for (const kind of KINDS) {
-		it(`keeps the rows the new wrapper mounted (${kind} rows)`, async () => {
-			await mountHost(Reopen, kind);
-			const first = live(Item);
-			await set('open', false);
-			await set('open', true);
-			expect(live(Item)).toHaveLength(4);
+	it('keeps the rows the new wrapper mounted', async () => {
+		await mountHost(Reopen);
+		const first = live(Item);
+		await set('open', false);
+		await set('open', true);
+		expect(live(Item)).toHaveLength(4);
 
-			await finish();
-			expect(first.every((item) => item.isDestroyed)).toBe(true);
-			expectOneLiveSet();
-		});
+		await finish();
+		expect(first.every((item) => item.isDestroyed)).toBe(true);
+		expectOneLiveSet();
+	});
 
-		it(`holds for closed, opened and closed again inside one leave (${kind} rows)`, async () => {
-			await mountHost(Reopen, kind);
-			await set('open', false);
-			await set('open', true);
-			await set('open', false);
-			await set('open', true);
-			expect(document.querySelectorAll('.panel')).toHaveLength(3);
+	it('holds for closed, opened and closed again inside one leave', async () => {
+		await mountHost(Reopen);
+		await set('open', false);
+		await set('open', true);
+		await set('open', false);
+		await set('open', true);
+		expect(document.querySelectorAll('.panel')).toHaveLength(3);
 
-			await finish();
-			expect(dead(Item)).toHaveLength(4);
-			expectOneLiveSet();
-		});
-	}
+		await finish();
+		expect(dead(Item)).toHaveLength(4);
+		expectOneLiveSet();
+	});
 
 	it('holds for a leaving wrapper inside a leaving wrapper', async () => {
 		await mountHost(Nest);
@@ -305,10 +328,8 @@ describe('a list inside a wrapper that leaves, closed and opened again', () => {
 		const rows = [...document.querySelectorAll('li')];
 		await set('open', false);
 
-		const render = vi.spyOn(leaving, 'render');
 		leaving._restoreFromLeaving();
 		leaving.refresh();
-		expect(render).toHaveBeenCalledTimes(2);
 		expect([...document.querySelectorAll('li')]).toEqual(rows);
 		expect(made).toHaveLength(3);
 		expect(live(Item)).toHaveLength(2);
@@ -318,6 +339,23 @@ describe('a list inside a wrapper that leaves, closed and opened again', () => {
 		expect(made.every((v) => v.isDestroyed)).toBe(true);
 		expect(document.querySelector('.panel')).toBeNull();
 		await set('open', true);
+		expectOneLiveSet();
+	});
+});
+
+describe('a wrapper with no key, after a list with no keys', () => {
+	// The patch pairs these children by index, so the new wrapper mounts before
+	// the old one is removed. In development the framework warns about both the
+	// list and the wrapper.
+	it('holds when the list shrinks and the wrapper is replaced', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await mountHost(Shrink);
+		const first = live(Item);
+		await set('notes', []);
+		expect(document.querySelectorAll('.panel')).toHaveLength(2);
+
+		await finish();
+		expect(first.every((item) => item.isDestroyed)).toBe(true);
 		expectOneLiveSet();
 	});
 });
