@@ -664,10 +664,6 @@ function stripSlotAttr(vnode) {
  * marker's own children expand as fallback content (D141). Supplied content wins
  * completely. Content is already parent-expanded — spliced in as-is.
  *
- * A subtree with no marker in it is marked `noSlot` on its first walk, and
- * every later pass hands it back at once. So a vnode that is reused across
- * renders (a list row, a cached static subtree) is walked once in its life.
- *
  * Component vnodes (v1.38, D71): the walk descends into a component's CALL-SITE
  * children — they are authored in THIS template, so this template's markers
  * there must be substituted (`<Card><Children/></Card>` in a layout forwards the
