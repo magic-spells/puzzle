@@ -26,9 +26,9 @@ import { PuzzleView } from '@magic-spells/puzzle';
 // fallback prints the whole item. `note` counts its fallback evaluations
 // through the `probe` formatter the tests register.
 //
-// Those rows wrap each item in a fresh plain object, so the list block rebuilds
-// them on every render. `names` loops over primitives instead — a clean row is
-// handed back cached — and `probeName` counts that marker's fallback builds.
+// Those rows wrap each item in a plain object, and `names` loops over
+// primitives. A row of either loop is handed back cached while the values it
+// shows are the same, and `probeName` counts the `name` marker's fallback builds.
 export default class LazyRows extends PuzzleView {
   data({ props }) {
     const items = Array.isArray(props.items) ? props.items : [];
