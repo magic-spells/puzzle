@@ -230,7 +230,7 @@ func TestLoopGuardImports(t *testing.T) {
 	mapped := compileSrc(t, coreSrc(`  <Card><Snippet rows>{#for r in rows}<li>{ r.name }</li>{/for}</Snippet></Card>`))
 	wantAll(t, mapped,
 		"loopItems as __e",
-		"(__e(rows).map((r) =>",
+		"(__e(s.a.rows).map((r) =>",
 	)
 	if strings.Contains(mapped, "loopRange") {
 		t.Errorf("no range loop, no loopRange import:\n%s", mapped)

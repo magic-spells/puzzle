@@ -46,6 +46,10 @@ import (
 // Some rows depend on more than the values they show. Such a row is not
 // described: it has a reason in place of a list, and it is built on every
 // update.
+//
+// A <Snippet> body is listed by the same rule, as its `in` function
+// (emitSnippet). Its parameters are to it what the loop variables are to a
+// row, and a body that is not described has no `in`.
 
 // Why a row is not described.
 const (
@@ -63,6 +67,9 @@ const (
 	// A mounted island keeps its first content, so a remount needs a fresh
 	// seed, and a reused row does not build one.
 	declineIsland = "holds an island whose content is not fixed"
+	// A snippet only. Its body can show the variable of a range loop or a
+	// `.map` loop around it, and no list holds that variable.
+	declineLoopVariable = "is declared inside a loop that is not a list"
 )
 
 // rowInput is one value position of a row body: the expression, the guard it

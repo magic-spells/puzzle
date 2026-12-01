@@ -160,8 +160,8 @@ type Result struct {
 
 	// sites are the lowered {#for} sites in source order, each with the list of
 	// what its row shows or why it is not described (rowinputs.go). Its tests
-	// read them here.
-	sites []*loopSite
+	// read them here. snippets are the same for each <Snippet>.
+	sites, snippets []*loopSite
 }
 
 // Warning is a positioned, non-fatal codegen diagnostic. See Result.Warnings.
@@ -494,7 +494,7 @@ func compile(sec *parser.Sections, opts Options, inlined *[]string, res *Result)
 		}
 	}
 	res.ClassName = className
-	res.sites = c.listSites
+	res.sites, res.snippets = c.listSites, c.snippets
 	return b.String(), nil
 }
 
@@ -571,12 +571,16 @@ type compiler struct {
 
 	// --- persistent list blocks + static subtree caches (D170 emission contract) ---
 
-	// loops is the stack of LOWERED {#for} sites being emitted, innermost last.
-	// Range loops and loops inside a <Snippet> body never push.
+	// loops is the stack of sites being emitted, innermost last: the LOWERED
+	// {#for} sites and the <Snippet> around the position. Range loops and loops
+	// inside a <Snippet> body never push.
 	loops []*loopSite
 	// listSites holds every lowered site in source order; compile() emits one
 	// `const __L<id> = {…};` per entry after the injected import line.
 	listSites []*loopSite
+	// snippets holds every <Snippet> in source order; compile() emits one
+	// `const __P<id> = […];` per entry after the list metas.
+	snippets []*loopSite
 	// viewCacheSites is the per-file `this.__c[n]` counter for view-level static
 	// subtree caches. render() and renderSkeleton() share it, like `__h`.
 	viewCacheSites int
@@ -595,9 +599,9 @@ type compiler struct {
 	// subtree analysis — raises it for those two tags, so the look-ahead passes
 	// count the same text vnodes emission produces.
 	preserveWS int
-	// snippetDepth > 0 inside a <Snippet> body: stamped fresh per expansion, so
-	// it owns no cache — loops keep `.map`, and neither static subtrees nor row
-	// handlers are cached there.
+	// snippetDepth > 0 inside a <Snippet> body, where loops keep `.map`: the
+	// body's state lasts one stamp, so a list block on it would be built again
+	// at every stamp.
 	snippetDepth int
 	// staticCacheDepth > 0 while emitting inside an already-wrapped static
 	// subtree, so only the MAXIMAL qualifying subtree gets a wrapper.
@@ -978,51 +982,63 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 	return "new ViewNode(SLOT_TAG, " + attrsExpr + ")", nil
 }
 
-// emitSnippet emits the pinned D166 caller-side contract. The arrow receives
-// one destructured object and closes over the caller's render scope; every
-// declared parameter is added to the body scope and shadows outer bindings.
+// emitSnippet emits a <Snippet> as a one-row list (D166): a render function
+// that takes the snippet's state, and the inputs function a row gets.
+//
+//	new ViewNode(SNIPPET_TAG, {
+//	  fits: 'row',
+//	  params: __P0,
+//	  p: 1,
+//	  in: (s, v) => (v[0] = s.a.row, v[1] = __d.mode),
+//	  fn: (s) => ([ … ]),
+//	})
+//
+// The marker's arguments are at `s.a`, so a parameter `row` is `s.a.row` in
+// the body, where it shadows outer bindings. The body caches its handlers and
+// static subtrees on the state, as a row's does. `p` counts the inputs the
+// body hands on. A body that is not described has neither `p` nor `in`.
 func (c *compiler) emitSnippet(n *parser.Snippet, ind int, scope scopeMap) (string, error) {
 	c.decline(declineSnippet)
-	bodyScope := scope
-	// A parameter is destructured by its AUTHORED name (the marker-argument
-	// contract), but the identifier it binds locally is mangled when it would
-	// shadow an enclosing row scope object — `<Snippet s>` inside a lowered row.
-	decls := make([]string, len(n.Params))
-	for i, param := range n.Params {
-		var local string
-		bodyScope, local = c.bareBinding(bodyScope, param)
-		decls[i] = param
-		if local != param {
-			decls[i] = param + ": " + local
-		}
+	// The state takes the next row scope name. An authored binding around the
+	// snippet that is spelled the same way keeps its name, and the state takes
+	// the mangled one.
+	name := scopeName(len(c.loops))
+	if js, bound := scope[name]; bound && js == "" {
+		name = "__pzl" + name
 	}
-	// A snippet body is stamped fresh at every expansion, so it owns no cache to
-	// key by site id: loops inside keep today's `.map(…)`, static subtrees are
-	// not wrapped, and a row handler is not cached on the enclosing row scope
-	// (D170 emission contract). The surrounding depth is restored after the body.
+	params := make([]string, len(n.Params))
+	bodyScope := scope
+	for i, param := range n.Params {
+		params[i] = jsString(param)
+		bodyScope = scopeAddAs(bodyScope, param, name+".a."+param)
+	}
+	site := &loopSite{id: len(c.snippets), scope: name, params: "[" + strings.Join(params, ", ") + "]"}
+	c.snippets = append(c.snippets, site)
+	if c.mapDepth > 0 {
+		site.decline(declineLoopVariable)
+	}
 	c.snippetDepth++
+	defer func() { c.snippetDepth-- }()
+	defer c.enter(site)()
 	items, err := c.processChildren(n.Body, bodyScope)
 	if err != nil {
-		c.snippetDepth--
 		return "", err
 	}
 	body, err := c.emitArray(items, ind+6, bodyScope)
-	c.snippetDepth--
 	if err != nil {
 		return "", err
 	}
-	params := make([]string, len(n.Params))
-	for i, param := range n.Params {
-		params[i] = jsString(param)
-	}
-	destructure := "{}"
-	if len(decls) > 0 {
-		destructure = "{ " + strings.Join(decls, ", ") + " }"
-	}
-	return "new ViewNode(SNIPPET_TAG, {\n" +
+	out := "new ViewNode(SNIPPET_TAG, {\n" +
 		sp(ind+2) + "fits: " + jsString(n.Fits) + ",\n" +
-		sp(ind+2) + "params: [" + strings.Join(params, ", ") + "],\n" +
-		sp(ind+2) + "fn: (" + destructure + ") => (" + body + "),\n" +
+		sp(ind+2) + "params: __P" + strconv.Itoa(site.id) + ",\n"
+	if site.declined == "" {
+		if len(site.handed) > 0 {
+			out += sp(ind+2) + "p: " + strconv.Itoa(len(site.handed)) + ",\n"
+		}
+		out += sp(ind+2) + "in: " + site.inputsJS() + ",\n"
+	}
+	return out +
+		sp(ind+2) + "fn: (" + name + ") => (" + body + "),\n" +
 		sp(ind) + "})", nil
 }
 
@@ -1340,7 +1356,7 @@ func (c *compiler) emitFor(f *parser.For, ind int, scope scopeMap) (string, erro
 			sp(ind+2) + body + "\n" + sp(ind) + ")", nil
 	}
 	// Item form lowers to a persistent list block (D170, list blocks) unless the
-	// site cannot own one: a <Snippet> body is stamped fresh per expansion, a
+	// site cannot own one: a <Snippet> body's state lasts one stamp, a
 	// non-lowered loop body is emitted once and evaluated per iteration (so one
 	// block would serve every iteration's list), and an explicit key that reads
 	// render-scope state cannot become a module-scope arrow. All three keep

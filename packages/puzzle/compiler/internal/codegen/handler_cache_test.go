@@ -233,18 +233,19 @@ func TestRowHandlerConditionalNeverCached(t *testing.T) {
 	}
 }
 
-// A <Snippet> body inside a row is stamped fresh per expansion, so a closure
-// cached on the enclosing row scope would be shared between stamps.
-func TestRowHandlerNotCachedInsideSnippetBody(t *testing.T) {
+// A <Snippet> body has a state of its own, and a handler in it is cached
+// there. A closure cached on the enclosing row scope would be shared between
+// stamps.
+func TestSnippetHandlerCachedOnTheSnippetState(t *testing.T) {
 	scripts := "import { PuzzleView } from '@magic-spells/puzzle';\n" +
 		"import Child from './Child.pzl';\n" +
 		"export default class T extends PuzzleView {}"
 	got := compileSrc(t, viewSrc(
-		"  {#for item in items}<Child><Snippet row><button @click={ pick(item) }>x</button></Snippet></Child>{/for}",
+		"  {#for item in items}<Child><Snippet row><button @click={ pick(item, row.id) }>x</button></Snippet></Child>{/for}",
 		scripts,
 	))
-	if !strings.Contains(got, "'@click': (event) => this.events.pick(s.item)") {
-		t.Errorf("a handler inside a snippet body must stay a fresh closure:\n%s", got)
+	if !strings.Contains(got, "'@click': (s1.h0 ??= (event) => this.events.pick(s.item, s1.a.row?.id))") {
+		t.Errorf("a handler inside a snippet body must be cached on the snippet's state:\n%s", got)
 	}
 	if strings.Contains(got, "s.h0") {
 		t.Errorf("a snippet body must not cache on the enclosing row scope:\n%s", got)
