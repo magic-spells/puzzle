@@ -161,8 +161,7 @@ func TestListBlockHandlerReadingViewDataIsNotDescribed(t *testing.T) {
 
 // The meta holds the site's fixed facts and nothing else: `key`, `ctrl` when
 // the body holds a controlled form value, and `p`, the count of handed-on
-// inputs. What a row reads is in its inputs function, so no body adds a field,
-// and no module is stamped with the view data its rows read.
+// inputs. What a row reads is in its inputs function, so no body adds a field.
 func TestListBlockMeta(t *testing.T) {
 	for _, tc := range []struct{ name, body, meta string }{
 		{"the counter, view data, a relation and a call", "<li>{ i }{ mode }{ todo.author.name }{ byline(todo) }</li>", "key: ViewNode.keyOf"},
@@ -175,9 +174,6 @@ func TestListBlockMeta(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := compileSrc(t, listSrc("  {#for todo in todos, i}"+tc.body+"{/for}"))
 			wantListMeta(t, got, 0, tc.meta)
-			if strings.Contains(got, "__roots") {
-				t.Errorf("no module is stamped with the view data its rows read:\n%s", got)
-			}
 		})
 	}
 }

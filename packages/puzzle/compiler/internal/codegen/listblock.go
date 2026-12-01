@@ -51,12 +51,6 @@ import (
 // the same stack, with a state of its own, so its handlers, static subtrees and
 // inputs go through the code a row's do.
 
-// maxRootBits caps the file-level `__roots` array. The runtime tests the mask
-// with a JS bitwise AND, which is 32-bit signed, so bit 31 is out of reach;
-// a root past the cap makes its sites `volatile` (always dirty) instead of
-// silently landing in the wrong bit.
-const maxRootBits = 31
-
 // loopSite is one lowered {#for}, or one <Snippet>: its identity in the emitted
 // module plus the facts collected from its body while that body is emitted.
 type loopSite struct {
@@ -68,13 +62,8 @@ type loopSite struct {
 	counter string // the counter name, "" when the loop declares none
 	params  string // a snippet's parameter names, as the `__P<id>` array
 
-	keyFn       string // the meta's `key:` function, always emitted
-	counterRead bool   // the body reads the counter → `counter: true`
-	ctrl        bool   // the body holds a controlled form value → `ctrl: true`
-	rootBits    int    // bitmask over the file's `__roots` → `roots: <int>`
-	fields      map[string]bool
-	deep        bool
-	volatile    bool
+	keyFn string // the meta's `key:` function, always emitted
+	ctrl  bool   // the body holds a controlled form value → `ctrl: true`
 
 	handlerSites int // `s.h<n>` counter, per site
 	cacheSites   int // `s.c[<n>]` counter, per site
@@ -95,35 +84,6 @@ func scopeName(depth int) string {
 	return "s" + strconv.Itoa(depth)
 }
 
-// addRoot records that this site's body reads the parent data root at bit.
-// A bit past the mask cap degrades to `volatile`.
-func (s *loopSite) addRoot(bit int) {
-	if bit < 0 {
-		s.volatile = true
-		return
-	}
-	s.rootBits |= 1 << uint(bit)
-}
-
-// rootBit assigns (or returns) the file-level `__roots` index for name. Indices
-// are handed out in first-read order across the file, which is what makes a
-// recompile of unchanged source byte-stable.
-func (c *compiler) rootBit(name string) int {
-	if i, ok := c.rootIndex[name]; ok {
-		return i
-	}
-	if len(c.rootOrder) >= maxRootBits {
-		return -1
-	}
-	if c.rootIndex == nil {
-		c.rootIndex = map[string]int{}
-	}
-	i := len(c.rootOrder)
-	c.rootOrder = append(c.rootOrder, name)
-	c.rootIndex[name] = i
-	return i
-}
-
 // factSink returns a fresh collector when expression facts are wanted, or nil.
 // Nothing is collected outside a lowered loop body, and nothing is collected
 // during a look-ahead pass (conditional arity, {#for} root extraction) — those
@@ -136,58 +96,12 @@ func (c *compiler) factSink() *exprFacts {
 	return &exprFacts{}
 }
 
-// absorb distributes one expression's facts to every enclosing lowered loop.
-// Roots and volatile reads (a clock-reading library function) reach
-// all of them (the read happens inside every enclosing body). An item/counter
-// read is attributed by matching the name's CURRENT resolution against the
-// site's own rewrite, so a <Snippet> parameter or an inner range variable that
-// shadows a row local is not mistaken for it.
-//
-// A read of a local owned by an ENCLOSING site makes the READING site volatile,
-// and every site between it and the owner with it: a nested block only runs at
-// all when its enclosing row runs, so "this body depends on something the outer
-// row supplies" is exact, not an over-approximation. Without it an inner row
-// whose own item did not change comes back cached while the outer row's item or
-// counter changed underneath it. A middle site that cached its rows would never
-// re-invoke the inner block, which is why the mark propagates the whole way up.
-//
-// The innermost row also lists what the expression shows (rowinputs.go).
+// absorb gives one expression's facts to the innermost row being emitted.
+// Slot fallback content that reads view data means the row is not described,
+// and the row lists what the expression shows (rowinputs.go).
 func (c *compiler) absorb(f *exprFacts, scope scopeMap) {
 	if f == nil || len(c.loops) == 0 {
 		return
-	}
-	for _, root := range f.roots {
-		bit := c.rootBit(root)
-		for _, site := range c.loops {
-			site.addRoot(bit)
-		}
-	}
-	if f.volatileRead {
-		for _, site := range c.loops {
-			site.volatile = true
-		}
-	}
-	for name, read := range f.locals {
-		owner := siteIndexOwning(c.loops, scope, name)
-		if owner < 0 {
-			continue
-		}
-		site := c.loops[owner]
-		if name == site.item {
-			for _, field := range read.fields {
-				site.fields[field] = true
-			}
-			if read.deep || read.bareInCall || read.opaque {
-				site.deep = true
-			}
-		} else {
-			site.counterRead = true
-		}
-		if read.renderRead {
-			for i := owner + 1; i < len(c.loops); i++ {
-				c.loops[i].volatile = true
-			}
-		}
 	}
 	if c.fallbackDepth > 0 && len(f.roots) > 0 {
 		c.decline(declineFallback)
@@ -306,13 +220,12 @@ func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn st
 		counter: f.Counter,
 		keyFn:   keyFn,
 		ctrl:    forBodyHasControl(f.Body),
-		fields:  map[string]bool{},
 	}
 	c.listSites = append(c.listSites, site)
 	c.decline(declineNestedList)
 
 	// The collection is resolved in the ENCLOSING scope, before the row locals
-	// exist — and its roots belong to the enclosing sites, not to this one.
+	// exist — and what it reads belongs to the enclosing row, not to this one.
 	coll := c.value(f.CollectionAST, scope)
 
 	bodyScope := scopeAddAs(scope, f.Item, name+".item")
@@ -569,31 +482,6 @@ func (c *compiler) emitListMetaConsts() string {
 		b.WriteString("const __P" + strconv.Itoa(site.id) + " = " + site.params + ";\n")
 	}
 	return b.String()
-}
-
-// emitRootsStamp emits `Class.__roots = […];` — the file-level array a site's
-// `roots` mask indexes into. Emitted only when some site carries a mask, so a
-// view whose loops read no parent root pays nothing and PuzzleView skips the
-// dirty-mask computation entirely (D170, root dirty mask).
-func (c *compiler) emitRootsStamp(className string) string {
-	if len(c.rootOrder) == 0 {
-		return ""
-	}
-	used := false
-	for _, site := range c.listSites {
-		if site.rootBits != 0 {
-			used = true
-			break
-		}
-	}
-	if !used {
-		return ""
-	}
-	quoted := make([]string, len(c.rootOrder))
-	for i, name := range c.rootOrder {
-		quoted[i] = jsString(name)
-	}
-	return className + ".__roots = [" + strings.Join(quoted, ", ") + "];\n"
 }
 
 // listMetaNames returns the module-scope names this file emits for its list

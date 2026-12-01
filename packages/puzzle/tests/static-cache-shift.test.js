@@ -145,11 +145,10 @@ describe('a cached vnode behind an unkeyed run', () => {
 	});
 
 	it("keeps a row's `s.c` subtree after the row's own inner unkeyed loop", () => {
-		// A plain-object item is always dirty, so the row body re-runs every pass
+		// The call has no inputs function, so the row body re-runs every pass
 		// while its `s.c[0]` stays the same object.
 		const { vm, container } = setup();
 		const view = new PuzzleView({});
-		view.__dirty = 0;
 		const meta = { key: (item) => item.id };
 		const render = (parts) =>
 			vm.render(
@@ -410,7 +409,7 @@ describe('a cached vnode inside a fresh parent behind an unkeyed run', () => {
 		//     <em class={ item.tone }><b ref=… @click:outside={ out }>t</b></em>
 		//   </li>
 		// {/for}
-		// A plain-object item is always dirty, so the row body re-runs every pass
+		// The call has no inputs function, so the row body re-runs every pass
 		// while its `s.c[0]` stays the same object.
 		let outside = 0;
 		let tail = null;
