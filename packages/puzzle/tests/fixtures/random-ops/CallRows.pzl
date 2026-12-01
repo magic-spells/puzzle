@@ -1,21 +1,28 @@
 <puzzle-view>
-  <ul>
-    {#for row in rows}
-      <li>
-        <span>{ money(row.price) }</span>
-        <span>{ row.name.toUpperCase() }</span>
-        <span>{ row.tags.join(', ') }</span>
-        <span>{ round(row.score, 1) }</span>
-        <span>{ t('items', { count: row.count }) }</span>
-      </li>
-    {/for}
-  </ul>
+  <div>
+    <ul>
+      {#for row in rows}
+        <li>
+          <span>{ money(row.price) }</span>
+          <span>{ row.name.toUpperCase() }</span>
+          <span>{ round(row.score, 1) }</span>
+          <span>{ t('items', { count: row.count }) }</span>
+        </li>
+      {/for}
+    </ul>
+    <ol>
+      {#for row in rows}
+        <li>{ row.tags.join(', ') }</li>
+      {/for}
+    </ol>
+  </div>
 </puzzle-view>
 
 <script>
 import { PuzzleView } from '@magic-spells/puzzle';
 
-// Calls in a row: an app function, a method, an array field, a built-in, and
-// t() with an object literal around a row field.
+// Calls in a row: an app function, a method, a built-in, and t() with an
+// object literal around a row field. The array field has a list of its own:
+// an array always counts as changed, so beside the calls it would hide them.
 export default class CallRows extends PuzzleView {}
 </script>

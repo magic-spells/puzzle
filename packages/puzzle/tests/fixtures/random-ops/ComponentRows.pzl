@@ -2,7 +2,7 @@
   <div>
     <section>
       {#for row in rows}
-        <RowItem item={ row } @pick={ pick(row.id) } />
+        <RowItem item={ row } @pick={ pick(row) } />
       {/for}
     </section>
     <section>
@@ -18,6 +18,16 @@
         <RowCard item={ row }><b>{ row.label }</b></RowCard>
       {/for}
     </section>
+    <section>
+      {#for row in rows}
+        <RowCard item={ row }><b>{ mark }</b></RowCard>
+      {/for}
+    </section>
+    <section>
+      {#for row in recs}
+        <RowItem item={ row } @pick={ pick(row) } />
+      {/for}
+    </section>
   </div>
 </puzzle-view>
 
@@ -27,8 +37,11 @@ import RowItem from './RowItem.compiled.js';
 import RowCard from './RowCard.compiled.js';
 import { record } from './log.js';
 
-// Rows that hand the item on: to a component given no slot content (compared
-// the way the child compares props), and to one given slot content (shown).
+// Rows that hand the item on: to a child with no slot content (compared the
+// way the child compares props), and to one with slot content (shown). The
+// fourth list's slot content reads only view state, so only the child shows
+// the item. The last list's row root is a component over records, so a
+// cached row reaches the patcher as an identical component vnode.
 export default class ComponentRows extends PuzzleView {
   data() {
     return { recs: this.ctx.store.findMany('item').toSorted((a, b) => a.rank - b.rank) };

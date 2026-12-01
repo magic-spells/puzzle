@@ -34,7 +34,7 @@ export default class NestedRows extends PuzzleView {
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, roots: 1, fields: ['cells', 'id', 'label'] };
+const __L0 = { key: ViewNode.keyOf, roots: 1, fields: ['cells', 'label'] };
 const __L1 = { key: ViewNode.keyOf, roots: 1, fields: ['text'], volatile: true };
 const __L2 = { key: ViewNode.keyOf, roots: 1, fields: ['tags'] };
 const __L3 = { key: (tag) => tag, roots: 1 };
@@ -52,9 +52,9 @@ NestedRows.prototype.render = function () {
           new ViewNode('td', {
             key: s1.k,
             class: s1.item?.text === __d.highlight ? 'hl' : null,
-            '@click': (s1.h0 ??= (event) => this.events.pick(s.item?.id, s1.item?.id)),
+            '@click': (s1.h0 ??= (event) => this.events.pick(s.item, s1.item)),
           }, [
-            new ViewNode('text', { value: __s(s1.item?.text, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'cell.text' : 0) + ':' + __s(s.item?.id, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.id' : 0) }),
+            new ViewNode('text', { value: __s(s1.item?.text, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'cell.text' : 0) + ':' + __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) }),
           ])
         , __L1),
       ])

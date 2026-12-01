@@ -21,14 +21,27 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
         
 import { PuzzleView } from '@magic-spells/puzzle';
 import RowItem from './RowItem.compiled.js';
 import RowCard from './RowCard.compiled.js';
 import { record } from './log.js';
 
-// Rows that hand the item on: to a component given no slot content (compared
-// the way the child compares props), and to one given slot content (shown).
+// Rows that hand the item on: to a child with no slot content (compared the
+// way the child compares props), and to one with slot content (shown). The
+// fourth list's slot content reads only view state, so only the child shows
+// the item. The last list's row root is a component over records, so a
+// cached row reaches the patcher as an identical component vnode.
 export default class ComponentRows extends PuzzleView {
   data() {
     return { recs: this.ctx.store.findMany('item').toSorted((a, b) => a.rank - b.rank) };
@@ -42,6 +55,8 @@ import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/pu
 const __L0 = { key: ViewNode.keyOf };
 const __L1 = { key: ViewNode.keyOf, roots: 1, fields: ['label'] };
 const __L2 = { key: ViewNode.keyOf, fields: ['label'] };
+const __L3 = { key: ViewNode.keyOf, roots: 1 };
+const __L4 = { key: ViewNode.keyOf };
 
 ComponentRows.prototype.render = function () {
   const __d = this.getData();
@@ -51,7 +66,7 @@ ComponentRows.prototype.render = function () {
       new ViewNode(RowItem, {
         key: s.k,
         item: s.item,
-        pick: (s.h0 ??= (event) => this.events.pick(s.item?.id)),
+        pick: (s.h0 ??= (event) => this.events.pick(s.item)),
       }, [])
     , __L0)),
     new ViewNode('section', {}, __l(this, this, 1, __d.recs, (s) =>
@@ -77,6 +92,23 @@ ComponentRows.prototype.render = function () {
         ]),
       ])
     , __L2)),
+    new ViewNode('section', {}, __l(this, this, 3, __d.rows, (s) =>
+      new ViewNode(RowCard, {
+        key: s.k,
+        item: s.item,
+      }, [
+        new ViewNode('b', {}, [
+          new ViewNode('text', { value: __s(__d.mark, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'mark' : 0) }),
+        ]),
+      ])
+    , __L3)),
+    new ViewNode('section', {}, __l(this, this, 4, __d.recs, (s) =>
+      new ViewNode(RowItem, {
+        key: s.k,
+        item: s.item,
+        pick: (s.h0 ??= (event) => this.events.pick(s.item)),
+      }, [])
+    , __L4)),
   ]);
 };
 ComponentRows.__roots = ['mark'];

@@ -5,7 +5,7 @@
         <tr>
           <th>{ row.label }</th>
           {#for cell in row.cells}
-            <td class={ cell.text === highlight ? 'hl' : null } @click={ pick(row.id, cell.id) }>{ cell.text }:{ row.id }</td>
+            <td class={ cell.text === highlight ? 'hl' : null } @click={ pick(row, cell) }>{ cell.text }:{ row.label }</td>
           {/for}
         </tr>
       {/for}

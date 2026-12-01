@@ -1,0 +1,25 @@
+<puzzle-view>
+  <div>
+    {#if alt}
+      <Lister items={ rows }>
+        <Snippet item><b @click={ pickA(item) }>{ item.label }</b></Snippet>
+      </Lister>
+    {:else}
+      <Lister items={ rows }>
+        <Snippet item><b @click={ pickB(item) }>{ item.label }</b></Snippet>
+      </Lister>
+    {/if}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Lister from './Lister.compiled.js';
+import { record } from './log.js';
+
+// Two snippet declarations that take turns filling one marker: two <Lister>
+// call sites under {#if}, since a <Snippet> cannot sit under {#if} itself.
+export default class TurnRows extends PuzzleView {
+  events = { pickA: record('pickA'), pickB: record('pickB') };
+}
+</script>

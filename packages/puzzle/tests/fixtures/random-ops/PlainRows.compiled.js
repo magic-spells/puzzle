@@ -31,7 +31,7 @@ PlainRows.prototype.render = function () {
     new ViewNode('tr', {
       key: s.k,
       class: s.item?.id === __d.selected ? 'danger' : null,
-      '@click': (s.h0 ??= (event) => this.events.pick(s.item?.id)),
+      '@click': (s.h0 ??= (event) => this.events.pick(s.item)),
     }, [
       new ViewNode('td', {}, [
         new ViewNode('text', { value: __s(s.i, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'i' : 0) }),

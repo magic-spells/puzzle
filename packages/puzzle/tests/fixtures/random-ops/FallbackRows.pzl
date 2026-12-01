@@ -1,7 +1,7 @@
 <puzzle-view>
   <ul>
     {#for row in rows}
-      <li><Slot name="row" row={ row }><span>{ row.label }/{ suffix }</span></Slot></li>
+      <li><Slot name="row" label={ row.label }><span>{ row.label }/{ suffix }</span></Slot></li>
     {/for}
   </ul>
 </puzzle-view>
@@ -10,6 +10,7 @@
 import { PuzzleView } from '@magic-spells/puzzle';
 
 // Mounted with nothing filling the marker, so every row shows its fallback,
-// which reads view state.
+// which reads view state. The marker's argument is a primitive, so nothing
+// else in the row forces a rebuild.
 export default class FallbackRows extends PuzzleView {}
 </script>

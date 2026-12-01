@@ -1,7 +1,7 @@
 <puzzle-view>
   <table>
     {#for row in rows, i}
-      <tr class={ row.id === selected ? 'danger' : null } @click={ pick(row.id) }>
+      <tr class={ row.id === selected ? 'danger' : null } @click={ pick(row) }>
         <td>{ i }</td>
         <td>{ row.label }</td>
         <td><button @click={ remove(row, i) }>x</button></td>

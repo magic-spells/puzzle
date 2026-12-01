@@ -1,0 +1,18 @@
+<puzzle-view>
+  <ol>
+    {#for 1...count, n}
+      <li><Children n={ n }>{ n }</Children></li>
+    {/for}
+  </ol>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// A slot marker inside a range loop.
+export default class Ranger extends PuzzleView {
+  data({ props }) {
+    return { count: props.count };
+  }
+}
+</script>
