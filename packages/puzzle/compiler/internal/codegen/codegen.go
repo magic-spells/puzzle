@@ -993,6 +993,7 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 //	new ViewNode(SNIPPET_TAG, {
 //	  fits: 'row',
 //	  params: __P0,
+//	  o: this,
 //	  p: 1,
 //	  in: (s, v) => (v[0] = s.a.row, v[1] = __d.mode),
 //	  fn: (s) => ([ … ]),
@@ -1004,14 +1005,17 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 // body hands on, and `ctrl` says it holds a controlled form value, as a list
 // meta does.
 //
-// A snippet declared in a row also names that row's state, `o: s`. A handler
-// cached on the snippet's state reads the row through it, so the snippet's
-// state lasts no longer than the row's.
+// `o` is the snippet's owner: the state of the row it is declared in, or the
+// view. The handlers the body caches are bound to it, so what a marker keeps
+// of the snippet is kept for that owner only.
 //
 // A body that is not described has none of `o`, `p`, `ctrl` and `in`, and is
 // stamped on a new state every time.
 func (c *compiler) emitSnippet(n *parser.Snippet, ind int, scope scopeMap) (string, error) {
-	row := c.rowScope()
+	owner := "this"
+	if row := c.rowScope(); row != nil {
+		owner = row.scope
+	}
 	c.decline(declineSnippet)
 	// The state takes the next row scope name. An authored binding around the
 	// snippet that is spelled the same way keeps its name, and the state takes
@@ -1046,9 +1050,7 @@ func (c *compiler) emitSnippet(n *parser.Snippet, ind int, scope scopeMap) (stri
 		sp(ind+2) + "fits: " + jsString(n.Fits) + ",\n" +
 		sp(ind+2) + "params: __P" + strconv.Itoa(site.id) + ",\n"
 	if site.declined == "" {
-		if row != nil {
-			out += sp(ind+2) + "o: " + row.scope + ",\n"
-		}
+		out += sp(ind+2) + "o: " + owner + ",\n"
 		if len(site.handed) > 0 {
 			out += sp(ind+2) + "p: " + strconv.Itoa(len(site.handed)) + ",\n"
 		}

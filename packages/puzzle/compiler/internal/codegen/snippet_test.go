@@ -115,9 +115,10 @@ func TestSnippetInputsAreJavaScript(t *testing.T) {
 	nodeCheck(t, js.String())
 }
 
-// The whole vnode, as text: the hoisted parameter list, the inputs function,
-// and a render function that reads its arguments off the state. A handler in
-// the body is cached on that state.
+// The whole vnode, as text: the hoisted parameter list, the owner (the view,
+// for a snippet declared outside a row), the inputs function, and a render
+// function that reads its arguments off the state. A handler in the body is
+// cached on that state.
 func TestSnippetCompiledForm(t *testing.T) {
 	got := compileRows(t, "<Row><Snippet fits=\"cell\" row><b @click={ pick(row.id) }>{ row.label }</b></Snippet></Row>").JS
 	for _, want := range []string{
@@ -125,6 +126,7 @@ func TestSnippetCompiledForm(t *testing.T) {
 		"      new ViewNode(SNIPPET_TAG, {\n" +
 			"        fits: 'cell',\n" +
 			"        params: __P0,\n" +
+			"        o: this,\n" +
 			"        in: (s, v) => (v[0] = s.a.row?.label),\n" +
 			"        fn: (s) => ([\n",
 		"'@click': (s.h0 ??= (event) => this.events.pick(s.a.row?.id)) }, [",
