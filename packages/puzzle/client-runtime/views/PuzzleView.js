@@ -441,7 +441,7 @@ export class PuzzleView {
 	__c = [];
 
 	/**
-	 * Render counter (D170). Bumped once per render pass, in #computeDirty — the
+	 * Render counter (D170). Bumped once per render pass, in #renderNowInner — the
 	 * one place that sees every render() and renderSkeleton() this view performs.
 	 * A list block records it at each invocation: the root dirty mask is a
 	 * PER-RENDER delta, so a block that was not invoked in the immediately
@@ -471,13 +471,6 @@ export class PuzzleView {
 	 * INTERNAL, like `__rgen`; declared so every view keeps one hidden class.
 	 */
 	__walk = false;
-
-	// Previous values of `constructor.__roots` — the top-level data() keys some
-	// loop body in this template reads (D170, root dirty mask). Null until the
-	// first render, which reports every root dirty. Only a view whose compiled
-	// class carries __roots ever allocates it.
-	/** @type {unknown[] | null} */
-	#prevRoots = null;
 
 	/** @param {Record<string, any>} [ctx] { store, router, formatters, idle } (SPEC §10) */
 	constructor(ctx = {}) {
@@ -2898,12 +2891,7 @@ export class PuzzleView {
 		const isUpdate = this.#mounted;
 
 		if (isUpdate) this.beforeUpdate();
-		// Root dirty mask (D170) — computed AFTER beforeUpdate(), which is
-		// user code that may setState() into #data, and before render() reads it.
-		// `Class.__roots` is emitted only when some loop body in this template reads
-		// a top-level data() key, so a template without loops (or whose loops read
-		// nothing from the parent scope) skips all of this and leaves the mask 0.
-		this.#computeDirty();
+		this.__rgen++;
 		// Before the first loaded swap, a declared skeleton stands in for the real
 		// template (v1.8, D39) — only created()-seeded state is readable there.
 		// renderSkeleton is compiled from <puzzle-skeleton> and attached by
@@ -2947,54 +2935,6 @@ export class PuzzleView {
 			}));
 			if (isUpdate) this.afterUpdate(prev ?? next);
 		}
-	}
-
-	/**
-	 * Which of this template's loop-read roots changed since the last render
-	 * (D170, root dirty mask). Bit `i` is index `i` of `Class.__roots`; the list
-	 * blocks are the only consumers, through `(view.__dirty & meta.roots) !== 0`.
-	 *
-	 * Primitives compare by `!==`. Anything object-typed (or a function) counts as
-	 * dirty unconditionally: it can be mutated in place, and a loop body reading
-	 * `selected.id` off a rebuilt object must not be cached against a stale row.
-	 * The FIRST render reports every bit set (-1), because no row has been built
-	 * against any of these values yet.
-	 *
-	 * The compiler caps `__roots` at 31 entries (bits 0–30 of a signed 32-bit
-	 * AND); a site reading a root past the cap is compiled `volatile` — always
-	 * dirty — so no bit ever wraps onto another root's.
-	 */
-	#computeDirty() {
-		// One bump per render pass, BEFORE the `__roots` bail-out: a template whose
-		// loops read no parent root emits no `__roots` but still has blocks, and they
-		// need the counter to tell a render they missed from one they ran in.
-		this.__rgen++;
-		const roots = /** @type {{ __roots?: string[] }} */ (this.constructor).__roots;
-		if (!Array.isArray(roots)) {
-			this.__dirty = 0;
-			return;
-		}
-		const data = this.#data;
-		const prev = this.#prevRoots;
-		if (prev === null) {
-			const first = new Array(roots.length);
-			for (let i = 0; i < roots.length; i++) first[i] = data[roots[i]];
-			this.#prevRoots = first;
-			this.__dirty = -1;
-			return;
-		}
-		let mask = 0;
-		for (let i = 0; i < roots.length; i++) {
-			const value = data[roots[i]];
-			if (
-				value !== prev[i] ||
-				(value !== null && (typeof value === 'object' || typeof value === 'function'))
-			) {
-				mask |= 1 << i;
-			}
-			prev[i] = value;
-		}
-		this.__dirty = mask;
 	}
 
 	/**
