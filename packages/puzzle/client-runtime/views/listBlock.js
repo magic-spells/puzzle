@@ -598,10 +598,13 @@ function vnodeDiff(a, b, path) {
  *
  * - A value equals itself. `NaN` equals `NaN` and `+0` equals `-0`, the
  *   rule sameNode uses for keys. For an `exact` value that is the whole rule.
- * - A function equals any function. The throwaway row's handler is a new
- *   closure over the same code, so its identity says nothing. The exception
- *   is a function under an `@event:bind` key: `__bind` hands out one function
- *   per target, so a different function there is a row holding a stale target.
+ * - An arrow function equals any arrow function. Every closure the compiler
+ *   writes is one, and the throwaway row's handler is a new closure over the
+ *   same code, so its identity says nothing. Two kinds of function equal only
+ *   themselves. One has a `prototype` (a class, a constructor): it is a value
+ *   the row was handed, not a closure the row made. The other sits under an
+ *   `@event:bind` key: `__bind` hands out one function per target, so a
+ *   different function there is a row holding a stale target.
  * - Two arrays, or two plain objects, are equal when they have the same keys
  *   with equal values, and two arrays also the same length: slot arguments,
  *   an object literal passed as a prop, and a vnode's own attributes.
@@ -617,7 +620,7 @@ function vnodeDiff(a, b, path) {
 function valueDiff(a, b, path, exact) {
 	if (a === b || (a !== a && b !== b)) return '';
 	if (exact) return miss(path, a, b);
-	if (typeof a === 'function' && typeof b === 'function') return '';
+	if (typeof a === 'function' && typeof b === 'function' && !a.prototype && !b.prototype) return '';
 	const proto = a && typeof a === 'object' && Object.getPrototypeOf(a);
 	if (
 		(proto === Object.prototype || proto === Array.prototype) &&

@@ -230,7 +230,7 @@ describe('proof mode: what equal means', () => {
 		]);
 	});
 
-	it('a handler equals a handler', () => {
+	it('a handler equals a handler, and a class only itself', () => {
 		// A new closure on every build. An uncached handler is one, and so is a
 		// row-cached handler when the throwaway row builds its own.
 		const row = (s) => h('button', { key: s.k, '@click': () => s.item });
@@ -239,6 +239,15 @@ describe('proof mode: what equal means', () => {
 		// A handler that went away is still a difference.
 		const off = (s) => h('button', { key: s.k, '@click': null });
 		expect(prove(row, off)).toEqual([AT + 'button.@click: cached Function, fresh Null']);
+
+		// A class is a value the row was handed, not a closure the row made.
+		class Card extends PuzzleView {}
+		class Chart extends PuzzleView {}
+		const show = (renderer) => (s) => h('li', { key: s.k, renderer });
+		expect(prove(show(Card), show(Card))).toEqual([]);
+		expect(prove(show(Card), show(Chart))).toEqual([
+			AT + 'li.renderer: cached Function, fresh another Function',
+		]);
 	});
 
 	it('a bind attribute must be the same function', () => {
