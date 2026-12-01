@@ -220,7 +220,7 @@ func TestLoweringFacts(t *testing.T) {
 	row := scopeMap{"todo": "s.item", "i": "s.i"}
 	type want struct {
 		local bool // `todo` is read as the row's binding
-		roots string
+		data  bool // view data is read
 	}
 	cases := []struct {
 		src  string
@@ -230,20 +230,20 @@ func TestLoweringFacts(t *testing.T) {
 		{"todo?.text", want{local: true}},
 		{"(todo).text", want{local: true}},
 		{"todo.text.trim()", want{local: true}},
-		{"todo[k]", want{local: true, roots: "k"}},
+		{"todo[k]", want{local: true, data: true}},
 		{"todo", want{local: true}},
 		{"fmt(todo)", want{local: true}},
 		{"todo + 1", want{local: true}},
 		{"`${todo}`", want{local: true}},
 		{"[todo]", want{local: true}},
-		{"items.filter(t => t.id === todo.id)", want{local: true, roots: "items"}},
-		{"items.filter(todo => todo.done)", want{roots: "items"}},
-		{"a.b + c[d]", want{roots: "a,c,d"}},
+		{"items.filter(t => t.id === todo.id)", want{local: true, data: true}},
+		{"items.filter(todo => todo.done)", want{data: true}},
+		{"a.b + c[d]", want{data: true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.src, func(t *testing.T) {
 			f := lowerFacts(t, tc.src, row)
-			got := want{local: f.locals["todo"], roots: strings.Join(f.roots, ",")}
+			got := want{local: f.locals["todo"], data: f.dataRead}
 			if got != tc.want {
 				t.Errorf("facts(%q)\n  got  %+v\n  want %+v", tc.src, got, tc.want)
 			}

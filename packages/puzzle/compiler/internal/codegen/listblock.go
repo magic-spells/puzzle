@@ -99,7 +99,7 @@ func (c *compiler) absorb(f *exprFacts, scope scopeMap) {
 	if f == nil || len(c.loops) == 0 {
 		return
 	}
-	if c.fallbackDepth > 0 && len(f.roots) > 0 {
+	if c.fallbackDepth > 0 && f.dataRead {
 		c.decline(declineFallback)
 	}
 	for _, in := range f.inputs {
@@ -296,7 +296,7 @@ func (c *compiler) listKeyFn(f *parser.For, scope scopeMap) (fn string, lowerabl
 	default:
 		return "", false, nil
 	}
-	if len(facts.roots) > 0 || facts.libRead {
+	if facts.dataRead || facts.libRead {
 		return "", false, nil
 	}
 	params := f.Item
