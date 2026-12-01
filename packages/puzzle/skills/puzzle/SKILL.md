@@ -269,7 +269,7 @@ to the method, never to a same-named call. App functions register through the
 like the built-ins: `{ specialFormat(product.title) }`. Don't register one under a
 standard name (it wins, with a dev warning, and changes what the name means).
 Keep an app function a pure function of its arguments: a cached `{#for}` row
-does not re-run its calls, so one that reads the clock or other ambient state
+or a kept snippet does not re-run its calls, so one that reads the clock or other ambient state
 freezes. Compute such values in `data()`.
 
 ### Rendering HTML: `raw` and `newline_to_br` (puzzle ≥ 0.8.0) — security

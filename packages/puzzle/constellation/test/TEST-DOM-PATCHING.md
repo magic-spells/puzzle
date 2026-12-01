@@ -72,7 +72,7 @@ calls switches it off (`globalThis.__PUZZLE_PROVE_ROWS__ = undefined`, or
   live page must equal a fresh mount of the same state: the DOM, every form control's
   value, and the arguments every handler receives when it fires.
   `PUZZLE_RANDOM_OPS_SEED` replays a seed. The snippet fixtures cover bound controls in
-  a snippet body (`ControlRows`), a snippet declared in a row with no key
+  a snippet body (`ControlRows`), a snippet declared in a row whose key is null
   (`KeylessRows`), a body the compiler does not describe (`DeclinedRows`), markers that
   sit out renders while a wrapper is closed (`ShelfRows`), and a stamping component
   that leaves with an animation (`LeaveRows`, the leave operation). `CheckRecords` hands
@@ -118,8 +118,8 @@ calls switches it off (`globalThis.__PUZZLE_PROVE_ROWS__ = undefined`, or
   refresh and a router-preloaded replacement; a failed child under a reused element vnode
   is still reached by errorView retry or the next parent patch (`walkFrom`). With no
   errorView, a child that failed on its first mount, on an update, or in a takeover
-  preload is mounted again by the next parent patch, under a reused list row or a kept
-  snippet build.
+  preload is mounted again by the next parent patch under a reused list row, and one
+  that failed on an update also under a kept snippet build.
 - **Acceptance** (`virtual-scroll-example`): the DOM window stays bounded while the
   backing list does not ([[FEATURE-VIRTUAL-SCROLLING]]).
 

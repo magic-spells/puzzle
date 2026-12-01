@@ -24,13 +24,13 @@ compare to a snippet at a slot marker ([[DECISION-D166-SNIPPETS]]). Also
 exports the D173 loop guards `loopItems` and `loopRange`.
 
 **Reachability is part of the contract.** `listRows`, `loopItems` and
-`loopRange` are re-exported from the package root, and a compiled `.pzl`
-imports them (`listRows as __l`, `loopItems as __e`, `loopRange as __r`) only
-when it emits that loop shape. Inside `client-runtime/`, only
-`viewManager.js` imports from here, and only `stamp`, whose one call in slot
-expansion sits behind `__PUZZLE_HAS_SNIPPETS__`. So an app with no snippet and
-no marker argument bundles none of this file, and a loop-free app with
-snippets bundles only `stamp` and what it calls (`changed`,
+`loopRange` are re-exported from the package root (`index.js`), and a compiled
+`.pzl` imports them (`listRows as __l`, `loopItems as __e`, `loopRange as __r`)
+only when it emits that loop shape. Apart from the package root's re-export,
+only `viewManager.js` imports from this file, and only `stamp`, whose one call
+in slot expansion sits behind `__PUZZLE_HAS_SNIPPETS__`. So an app with no
+snippet and no marker argument bundles none of this file, and a loop-free app
+with snippets bundles only `stamp` and what it calls (`changed`,
 `collectControls`). `views/PuzzleView.js`, which every app pulls in, must
 never import this module. This file imports `propsEqual` and `isControlTag`
 from `viewManager.js`; the cycle is safe because neither side uses the other
@@ -50,16 +50,17 @@ while the modules load.
   the next pass.
 - **`stamp(snippet, marker)`** keeps a snippet's last build on the marker's
   slot (`marker.st`). The slot is both the row and the block `changed()`
-  takes: it holds the compared values, the current arguments (`a`) and the
-  last build (`s`). A build is one state, `{ a, c, params, o }` plus its nodes
-  `n`, and the compare never writes to it. A new state goes into the slot
-  before `fn` runs, so a body that throws is built again by the next stamp. A
-  change of declaration or owner clears the compared values with the same
-  expression that sets the slot up on the first stamp; without it, a
-  declaration that follows a longer one is built on every stamp, and no test
-  sees it, because the output stays right. A kept build allocates nothing.
-  A marker with no slot, or a snippet with no `in`, gets a new state per
-  stamp.
+  takes: it holds the compared values (`v`, `r`, `t`), the current arguments
+  (`a`) and the last build (`s`). A build is one state, `{ a, c, params, o }`
+  plus its nodes `n`, and the compare never writes to it. A kept build gets
+  the current arguments (`s.a = a`); a replaced build keeps its own. A new
+  state goes into the slot before `fn` runs, so a body that throws is built
+  again by the next stamp. A change of declaration (`params`) or owner (`o`)
+  starts a new build and clears the compared values with the same expression
+  that sets the slot up on the first stamp; without it, a declaration that
+  follows a longer one is built on every stamp, and no test sees it, because
+  the output stays right. A kept build allocates nothing. A marker with no
+  slot, or a snippet with no `in`, gets a new state per stamp.
 - **`collectControls`** (control-value replay into reused rows and kept
   builds) stops at an `island`'s children but still collects the island
   element's own `value`/`checked`; walks through `<Portal>` children (a reused
@@ -74,8 +75,9 @@ while the modules load.
   all behind the inline `__PUZZLE_DEV__` probe. `proveRow` builds a reused row
   again on a throwaway row from `newRow` and sets `view.__proving` while it
   runs, so nested passes skip the dev counters. `proveStamp` builds a kept
-  snippet body again on a throwaway state; it knows no view, so a bind in the
-  body is recorded a second time. `vnodeDiff` skips a marker's `st`.
+  snippet body again on a throwaway state; it knows no view, so its binds go
+  into the bind diagnostic as a real build's would. `vnodeDiff` skips a
+  marker's `st`.
 - `loopItems` returns an array as-is and one shared empty array for anything
   else (dev warns for a non-null non-array, once per object type or primitive
   value) — never push into what it returns. `listRows` runs its input through

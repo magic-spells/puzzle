@@ -156,9 +156,10 @@ runtime mirrors them in `STANDARD_FORMATTERS` + `PUZZLEKIT_FORMATTERS` ([[COMPON
 **The import line is built per file from what it uses** — the tree-shaking contract:
 `ViewNode` always; then, only when emitted and in this order, `SLOT_TAG`, `SNIPPET_TAG`,
 `PORTAL_TAG`, `displayValue as __s`, `listRows as __l`, `loopItems as __e`,
-`loopRange as __r`, `urlValue as __u`, `dynamicComponent as __dc`. So nothing inside
-`client-runtime/` may import `views/listBlock.js` except `viewManager.js`'s `stamp`, whose
-one call sits behind the snippet gate ([[FILE-LIST-BLOCK]]).
+`loopRange as __r`, `urlValue as __u`, `dynamicComponent as __dc`. So inside
+`client-runtime/`, apart from the package root's re-export of `listRows`, `loopItems` and
+`loopRange`, only `viewManager.js` imports `views/listBlock.js`, and only `stamp`, whose one
+call sits behind the snippet gate ([[FILE-LIST-BLOCK]]).
 
 - **Display coercion**: interpolations route through the runtime's `displayValue` as `__s(…)`
   ([[DECISION-D127-DISPLAY-COERCION-OWNER]]); text nodes give structural injection safety.

@@ -264,16 +264,16 @@ the same version.
   changed.** A marker with arguments (`<Children user={ user }/>`) keeps the
   nodes its snippet drew, so a row component under it renders only when its
   row changed. A snippet is still drawn on every stamp when its marker has no
-  arguments, when its body has one of the reasons in "Some rows are still
-  drawn on every render" below, when its body holds a `{#for}`, or when it is
-  declared in a `{#for}` row whose key is null. A child in a snippet body
+  arguments or sits inside a range `{#for}`, when the marker or the snippet is
+  in a `{#for}` row whose key is null, when its body loops over an array, or
+  when its body holds a handler, function call, `timeago`, `<Component>` or
+  `island` from "Some rows are still drawn on every render" below. A child in a snippet body
   given the same plain object does not see a field changed in place on it, as
   in a row.
-- **Components in a snippet body survive a change before the marker.** When
-  an unkeyed list before a marker changes length, the components in the
-  snippet body are no longer destroyed and created again, text typed into an
-  uncontrolled input in the body is kept, and portal content is no longer
-  reordered.
+- **Components in a kept snippet survive a change before the marker.** When
+  an unkeyed list before a marker changes length, a snippet the marker keeps
+  keeps its components, the text typed into an uncontrolled input in its body,
+  and the order of its portal content.
 - **Functions called in a row or a snippet are taken as pure.** A reused row,
   or a snippet that is not drawn again, does not call them again, so an app function that reads the clock, a module variable or the
   store shows a stale value. Compute such a value in `data()` and pass it in.
@@ -308,10 +308,11 @@ the same version.
   the element around `<Outlet/>` while the old one leaves still loses the routed
   page (D30).
 - **A child whose `data()` failed on an update was not mounted again.** With
-  no `errorView`, a child that failed inside a list row or a snippet that was
-  not drawn again stayed gone, because the next render of its parent skipped
-  the reused nodes above it. A view that fails now marks the views above it to
-  walk their tree on their next render, so that render mounts the child again.
+  no `errorView`, a child that failed inside a list row that was not drawn
+  again stayed gone, because the next render of its parent skipped the reused
+  nodes above it. A view that fails now marks the views above it to walk their
+  tree on their next render, so that render mounts the child again, under a
+  reused row or a kept snippet.
 
 ## 0.10.1 — 2026-11-30
 

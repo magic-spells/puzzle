@@ -163,8 +163,9 @@ All are reserved by [[DOC-SPEC-ANATOMY]] §4 and never spelled in templates.
   marker outside a list that hands over arguments, where the snippet that
   fills it keeps its last build ([[DECISION-D166-SNIPPETS]]). An island's
   children are cached only when the seed is static.
-- `__walk`: one-shot "walk, don't short-circuit" flag, set on the views above a
-  view that fails (`__showErrorView`, through `walkFrom`) and on the owner an
+- `__walk`: one-shot "walk, don't short-circuit" flag. It is set on the views
+  above a view that fails (`__showErrorView`, through `walkFrom`), on the owner
+  of a takeover-failed placeholder and the views above it, and on the owner an
   errorView retry refreshes; the next render consumes it.
 - `__propRevs`: record-prop render revisions, written as each refresh begins
   (`#refreshInner`, before `data()`); null when no prop has one.

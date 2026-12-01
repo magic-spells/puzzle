@@ -43,8 +43,8 @@ difference:
   `[puzzle] row cache proof: snippet "<fits>" (<params>) at <path>`. Both
   checks go through one comparison (`rebuilt`). A snippet body belongs to the
   view that declares it, which is not known where it is stamped, so no
-  `__proving` is set: a `bind` in a kept body is recorded twice in the dev
-  console.
+  `__proving` is set, and the proof build's binds go into the declaring
+  view's bind diagnostic as a real build's would.
 - **Development only, zero production bytes.** Every caller sits behind the
   inline `__PUZZLE_DEV__` probe. `TestBuildDevDefineDCE` checks that no
   production bundle holds `__proving`.
@@ -88,8 +88,8 @@ the arguments every handler receives must match a **fresh mount of the same
 state**. The fresh mount is the oracle, so no switch to turn caching off is
 needed. Snippet fixtures cover two declarations taking turns at one marker, a
 marker in a range loop, a control below a root of the body, a snippet declared
-in a row with no key, a body the compiler does not describe, markers that sit
-out renders, and a receiver that leaves with an animation. A fixture whose
+in a row whose key is null, a body the compiler does not describe, markers that
+sit out renders, and a receiver that leaves with an animation. A fixture whose
 plain items reach a child component, as a prop or through a snippet, sets
 `inPlace: false` and skips the in-place change, because a child handed the
 same object does not see it change
