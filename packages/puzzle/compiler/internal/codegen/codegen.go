@@ -157,6 +157,11 @@ type Result struct {
 	// ClassName is the class the render tail is attached to; puzzle check
 	// names the view type with it.
 	ClassName string
+
+	// sites are the lowered {#for} sites in source order, each with the list of
+	// what its row shows (rowinputs.go). Nothing emits the list yet; its tests
+	// read it here.
+	sites []*loopSite
 }
 
 // Warning is a positioned, non-fatal codegen diagnostic. See Result.Warnings.
@@ -494,6 +499,7 @@ func compile(sec *parser.Sections, opts Options, inlined *[]string, res *Result)
 		}
 	}
 	res.ClassName = className
+	res.sites = c.listSites
 	return b.String(), nil
 }
 
@@ -609,6 +615,12 @@ type compiler struct {
 	// at N DOM positions, or one list block serving N lists. Nothing inside one
 	// is cached, and no loop inside one is lowered, at any nesting depth.
 	mapDepth int
+	// guard is the conditions the position being emitted sits under inside the
+	// innermost row, written as the prefix a listed value takes:
+	// `(a) && !(b) && ` (rowinputs.go).
+	guard string
+	// fallback > 0 inside a marker's fallback body within the innermost row.
+	fallback int
 }
 
 // item is a processed child: either a coalesced text run (textOK), a structural
@@ -951,11 +963,14 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 		// renders. The runtime's fill() calls it at most once per marker vnode. The
 		// body is compiled in the enclosing scope exactly as before (row scopes,
 		// handler and static caches, list-block read tracking), only deferred.
+		c.fallback++
 		items, err := c.processChildren(n.Children, scope)
 		if err != nil {
+			c.fallback--
 			return "", err
 		}
 		body, err := c.emitArray(items, ind+2, scope)
+		c.fallback--
 		if err != nil {
 			return "", err
 		}
@@ -972,6 +987,7 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 // one destructured object and closes over the caller's render scope; every
 // declared parameter is added to the body scope and shadows outer bindings.
 func (c *compiler) emitSnippet(n *parser.Snippet, ind int, scope scopeMap) (string, error) {
+	c.decline(declineSnippet)
 	bodyScope := scope
 	// A parameter is destructured by its AUTHORED name (the marker-argument
 	// contract), but the identifier it binds locally is mangled when it would
@@ -1028,15 +1044,15 @@ func (c *compiler) emitIf(n *parser.If, ind int, scope scopeMap) (string, bool, 
 	f := c.factSink()
 	cond := c.cond(n.CondAST, scope, f)
 	c.absorb(f, scope)
-	set, err := c.branches(condBodies(n), scope)
+	set, err := c.branches(condBodies(n), c.condGuards(n.CondAST, scope), scope)
 	if err != nil {
 		return "", false, err
 	}
-	then, err := c.emitBranch(set.items[0], set.single, ind+4, scope)
+	then, err := c.emitBranch(set, 0, ind+4, scope)
 	if err != nil {
 		return "", false, err
 	}
-	els, err := c.emitBranch(set.items[1], set.single, ind+4, scope)
+	els, err := c.emitBranch(set, 1, ind+4, scope)
 	if err != nil {
 		return "", false, err
 	}
@@ -1049,14 +1065,18 @@ func (c *compiler) emitIf(n *parser.If, ind int, scope scopeMap) (string, bool, 
 	return "(" + out + ")", true, nil
 }
 
-// emitBranch emits one conditional branch starting at column ind: its one
-// vnode when every branch is a single vnode, else its array.
-func (c *compiler) emitBranch(items []item, single bool, ind int, scope scopeMap) (string, error) {
-	if single {
-		js, _, err := c.emitItem(items[0], ind, scope)
+// emitBranch emits branch i of a conditional starting at column ind, under
+// that branch's guard: its one vnode when every branch is a single vnode, else
+// its array.
+func (c *compiler) emitBranch(set branchSet, i, ind int, scope scopeMap) (string, error) {
+	outer := c.guard
+	c.guard = set.guards[i]
+	defer func() { c.guard = outer }()
+	if set.single {
+		js, _, err := c.emitItem(set.items[i][0], ind, scope)
 		return js, err
 	}
-	return c.emitArray(items, ind+2, scope)
+	return c.emitArray(set.items[i], ind+2, scope)
 }
 
 // condBodies lists an `{#if}`'s or `{#case}`'s branch bodies in emission order;
@@ -1078,6 +1098,7 @@ func condBodies(n parser.Node) [][]parser.Node {
 // branchSet is a conditional's processed branches (see branches).
 type branchSet struct {
 	items  [][]item // each branch, padded when stable
+	guards []string // the guard each branch's values are listed under
 	maxLen int      // the longest branch's static vnode count
 	stable bool     // every branch has provably fixed occupancy
 	single bool     // every branch is exactly one vnode
@@ -1087,14 +1108,21 @@ type branchSet struct {
 // (condStaticLen). When every branch has provably fixed occupancy, each shorter
 // one is padded with placeholders to the longest one's static count, so
 // toggling between branches cannot shift and remount trailing siblings.
-func (c *compiler) branches(bodies [][]parser.Node, scope scopeMap) (branchSet, error) {
-	set := branchSet{items: make([][]item, len(bodies)), stable: true}
+// guards holds the guard each branch is listed under (rowinputs.go); it is nil
+// for an arity look-ahead, which lists nothing.
+func (c *compiler) branches(bodies [][]parser.Node, guards []string, scope scopeMap) (branchSet, error) {
+	set := branchSet{items: make([][]item, len(bodies)), guards: guards, stable: true}
 	lens := make([]int, len(bodies))
 	// Padded to a longest branch of one vnode, a branch is one vnode when it
 	// already was or when it was empty and becomes a lone placeholder.
 	single := true
 	for i, body := range bodies {
+		outer := c.guard
+		if guards != nil {
+			c.guard = guards[i]
+		}
 		branch, err := c.processChildren(body, scope)
+		c.guard = outer
 		if err != nil {
 			return branchSet{}, err
 		}
@@ -1155,7 +1183,7 @@ func (c *compiler) condStaticLen(items []item, scope scopeMap) (n int, stable, o
 			// when they emit them, so this pass's facts are suppressed (see
 			// forBodyRoot).
 			c.analyzing++
-			set, err := c.branches(condBodies(node), scope)
+			set, err := c.branches(condBodies(node), nil, scope)
 			c.analyzing--
 			if err != nil {
 				return 0, false, false, err
@@ -1188,7 +1216,8 @@ func (c *compiler) emitCase(n *parser.Case, ind int, scope scopeMap) (string, bo
 	// Padding applies only when every branch has provably fixed occupancy; an
 	// item-form loop, explicit-key range loop, or slot marker makes the whole case
 	// emit unpadded. Nested conditionals still decide their own padding independently.
-	set, err := c.branches(condBodies(n), scope)
+	whens, arms := c.caseGuards(n, scope)
+	set, err := c.branches(condBodies(n), arms, scope)
 	if err != nil {
 		return "", false, err
 	}
@@ -1197,11 +1226,14 @@ func (c *compiler) emitCase(n *parser.Case, ind int, scope scopeMap) (string, bo
 	b.WriteString("((__c) =>\n")
 	for i, cl := range n.Clauses {
 		conds := make([]string, len(cl.ValuesAST))
+		outer := c.guard
 		for k, v := range cl.ValuesAST {
+			c.guard = whens[i][k]
 			conds[k] = "__c === (" + c.value(v, scope) + ")"
 		}
+		c.guard = outer
 		condStr := strings.Join(conds, " || ")
-		arm, err := c.emitBranch(set.items[i], set.single, ind+6, scope)
+		arm, err := c.emitBranch(set, i, ind+6, scope)
 		if err != nil {
 			return "", false, err
 		}
@@ -1212,7 +1244,7 @@ func (c *compiler) emitCase(n *parser.Case, ind int, scope scopeMap) (string, bo
 		}
 		b.WriteString(sp(ind+4) + "? " + arm + "\n")
 	}
-	arm, err := c.emitBranch(set.items[len(n.Clauses)], set.single, ind+6, scope)
+	arm, err := c.emitBranch(set, len(n.Clauses), ind+6, scope)
 	if err != nil {
 		return "", false, err
 	}
@@ -1572,7 +1604,7 @@ func (c *compiler) attrKVs(tag string, attrs []parser.Attr, scope scopeMap, isCo
 		kvs = append(kvs, kv)
 	}
 	if bind := detectAutoBind(tag, attrs, scope); bind != nil {
-		kvs = append(kvs, autoBindKV(bind, scope))
+		kvs = append(kvs, c.autoBindKV(bind, scope))
 	}
 	return kvs, nil
 }
@@ -1622,7 +1654,15 @@ func (c *compiler) attrKV(tag string, a parser.Attr, scope scopeMap, isComponent
 		if startsWithObjectLiteral(at.Expr) {
 			return "", c.cgErr(at.Pos, objectLiteralMsg)
 		}
-		return jsKey(at.Name) + ": " + c.urlAttr(tag, at.Name, c.value(at.ExprAST, scope), nil, isComponent), nil
+		f := c.factSink()
+		js := c.valueInto(at.ExprAST, scope, f)
+		if isComponent && f != nil {
+			// A row hands a prop's value on to the child, which compares it by
+			// identity (rowinputs.go).
+			f.inputs[len(f.inputs)-1].handed = true
+		}
+		c.absorb(f, scope)
+		return jsKey(at.Name) + ": " + c.urlAttr(tag, at.Name, js, nil, isComponent), nil
 	case *parser.SpreadAttr:
 		if startsWithObjectLiteral(at.Expr) {
 			return "", c.cgErr(at.Pos, objectLiteralMsg)
@@ -1661,6 +1701,11 @@ func (c *compiler) attrKV(tag string, a parser.Attr, scope scopeMap, isComponent
 			// every parent render.
 			val = fmt.Sprintf("(%s.h%d ??= %s)", site.scope, site.handlerSites, val)
 			site.handlerSites++
+		} else {
+			// A fresh closure keeps the view data of the render that built it, so
+			// a row holding one is not described (rowinputs.go). A cached handler
+			// reads its arguments when it fires and adds nothing to the list.
+			c.decline(declineHandler)
 		}
 		// DOM listener → '@name' key; component callback prop → bare `name`
 		// (D16, constellation/doc/DOC-EVENTS.md, "Component events: callbacks down, calls up").
@@ -1717,10 +1762,15 @@ func (c *compiler) emitMixedFacts(parts []parser.Part, scope scopeMap, facts *ex
 // inlineIf lowers an inline `{#if}` attribute part to `cond ? then : else`;
 // a missing else is the empty string. The operands are built left to right.
 func (c *compiler) inlineIf(pp *parser.InlineIfPart, scope scopeMap, facts *exprFacts) string {
-	out := c.cond(pp.CondAST, scope, facts) + " ? " + c.branchToStr(pp.Then, scope, facts) + " : "
+	out := c.cond(pp.CondAST, scope, facts) + " ? "
+	outer, guards := c.guard, c.condGuards(pp.CondAST, scope)
+	defer func() { c.guard = outer }()
+	c.guard = guards[0]
+	out += c.branchToStr(pp.Then, scope, facts) + " : "
 	if pp.Else == nil {
 		return out + "''"
 	}
+	c.guard = guards[1]
 	return out + c.branchToStr(pp.Else, scope, facts)
 }
 

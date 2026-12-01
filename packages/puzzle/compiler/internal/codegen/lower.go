@@ -102,7 +102,8 @@ func cloneScope(scope scopeMap) scopeMap {
 // list block needs three things from a loop body — which parent data roots it
 // reads (the `roots` dirty mask), which members it reads off the row item
 // (`fields`/`deep`), and whether it reads a value that can change with no data
-// mutation (`volatile`).
+// mutation (`volatile`). The list of what a row shows is built from the value
+// positions themselves (`inputs`).
 type exprFacts struct {
 	// roots are the data roots read (`__d.<name>`), in first-read order,
 	// distinct.
@@ -118,6 +119,9 @@ type exprFacts struct {
 	// data-independent (D62), and a loop key that calls one cannot be hoisted
 	// out of render().
 	libRead bool
+	// inputs are the value positions lowered into these facts, for the list of
+	// what the row shows (rowinputs.go).
+	inputs []rowInput
 }
 
 // localRead is how one template binding was used inside an expression.
@@ -956,6 +960,9 @@ func (c *compiler) valueInto(n expr.Node, scope scopeMap, facts *exprFacts) stri
 	l := c.renderLowerer(w, scope, facts)
 	l.value(n)
 	c.absorbFlags(l)
+	if facts != nil {
+		facts.inputs = append(facts.inputs, rowInput{n: n, guard: c.guard})
+	}
 	return w.String()
 }
 
