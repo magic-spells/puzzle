@@ -3,11 +3,13 @@ name: CI
 # Release branches are the working trunk: feature branches PR into
 # release/x.y.z, and main is only touched at launch. Gating on main alone would
 # leave every day-to-day branch and PR uncovered until the very last merge.
+# feat/render-inputs is the shared branch for the 0.11.0 render work; drop it
+# from both lists before that branch merges into release/0.11.0.
 on:
   push:
-    branches: [main, 'release/**']
+    branches: [main, 'release/**', feat/render-inputs]
   pull_request:
-    branches: [main, 'release/**']
+    branches: [main, 'release/**', feat/render-inputs]
 
 jobs:
   go:
