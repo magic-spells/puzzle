@@ -369,7 +369,7 @@ function newRow(k, item, i, gen) {
 /**
  * Collect the controlled form vnodes inside a freshly built row (§3.2).
  * Returns null when there are none, so the common row stores nothing and
- * `patch()`'s `newVnode.controls` test reads undefined.
+ * `reassertControls` finds no list on it.
  *
  * A COMPONENT vnode is walked through, never checked itself: its children are the
  * parent's slot content, which the child places by reference, and a cached row

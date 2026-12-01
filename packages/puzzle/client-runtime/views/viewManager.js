@@ -1399,7 +1399,7 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 		// A row that holds a slot marker arrives as a clone, never as the same
 		// object. Its controls sit in the child's slot content, which the child
 		// places by reference, so only the row's list reaches them.
-		if (newVnode.controls) reassertControls(newVnode, owner);
+		reassertControls(newVnode, owner);
 		return;
 	}
 
