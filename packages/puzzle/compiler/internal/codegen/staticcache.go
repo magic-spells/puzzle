@@ -105,10 +105,16 @@ func (c *compiler) nextCacheSlot() string {
 // A fully static island is wrapped as a whole element instead
 // (staticCachePrefix) — cachingAllowed() keeps the two from nesting.
 func (c *compiler) islandChildrenCache(attrs []parser.Attr, children []parser.Node, isComponent bool, scope scopeMap) string {
-	if isComponent || !c.cachingAllowed() || len(children) == 0 || !hasIslandAttr(attrs) {
+	if isComponent || len(children) == 0 || !hasIslandAttr(attrs) {
 		return ""
 	}
-	if ok, count := c.staticChildren(children, scope); !ok || count == 0 {
+	ok, count := c.staticChildren(children, scope)
+	if !ok {
+		// A reused row would hand a remount the seed of the render that built
+		// it, so a row holding a dynamic seed is not described (rowinputs.go).
+		c.decline(declineIsland)
+	}
+	if !ok || count == 0 || !c.cachingAllowed() {
 		return ""
 	}
 	return c.nextCacheSlot()

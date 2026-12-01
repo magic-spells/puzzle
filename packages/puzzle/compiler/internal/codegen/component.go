@@ -169,6 +169,7 @@ func (c *compiler) componentSelectorValue(attr *parser.DynamicAttr, scope scopeM
 				for _, site := range c.loops {
 					site.volatile = true
 				}
+				c.decline(declineSelector)
 				break
 			}
 		}
