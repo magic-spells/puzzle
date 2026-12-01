@@ -175,7 +175,7 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
 	}
 
 	if ((typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) && !view.__proving) {
-		devperfListRows(view, cached, built, 0);
+		devperfListRows(view, cached, built);
 	}
 	return out;
 }
