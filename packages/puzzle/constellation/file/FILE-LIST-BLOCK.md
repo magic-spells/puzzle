@@ -52,17 +52,19 @@ while the modules load.
   cell (`marker.st`, a `MarkerCell`). The cell is the row `changed()`
   compares, and the `<Snippet>` vnode's attributes are its block. The cell
   holds the compared values (`v`, `r`), the current arguments (`a`) and the
-  last build (`s`). The snippet holds the scratch array (`t`), so a render of
-  the caller allocates one array per declaration, and a render of the
+  last build (`s`). The scratch array (`t`) is on the `<Snippet>` vnode, and
+  a render of the caller makes that vnode new. So a render of the caller
+  allocates one array per `<Snippet>` vnode that a marker stamps (a snippet
+  declared in a list row is one vnode per built row), and a render of the
   receiving component alone allocates none. A build is one state,
   `{ a, c, params, o }` plus its nodes `n`, and the compare never writes to
   it. A kept build gets the current arguments (`s.a = a`); a replaced build
   keeps its own. A new state goes into the cell before `fn` runs, so a body
   that throws is built again by the next stamp. A change of declaration
   (`params`) or owner (`o`) starts a new build and drops the cell's compared
-  values (`cell.v = null`), so nothing of the other declaration is compared
-  with or recycled. A marker with no cell, or a snippet with no `in`, gets a
-  new state per stamp.
+  values and revisions (`cell.v = cell.r = null`), so no value and no
+  revision of the other declaration is compared with or recycled. A marker
+  with no cell, or a snippet with no `in`, gets a new state per stamp.
 - **`collectControls`** (control-value replay into reused rows and kept
   builds) lists the controls below a row's root, or below a root of a new
   build. The root is not in its own list: every vnode answers for itself

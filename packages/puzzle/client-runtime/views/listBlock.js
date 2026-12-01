@@ -303,8 +303,9 @@ export function stamp(snippet, marker) {
 	const cell = marker.st;
 	if (!cell || !snippet.in) return snippet.fn({ a, c: [] });
 	let s = cell.s;
-	// Another declaration's build, or another owner's, is not compared with.
-	if (!s || s.params !== snippet.params || s.o !== snippet.o) s = cell.v = null;
+	// Another declaration's build, or another owner's, is not compared with: the
+	// revisions go too, or one stands for an object the new build hands on.
+	if (!s || s.params !== snippet.params || s.o !== snippet.o) s = cell.v = cell.r = null;
 	cell.a = a;
 	if (changed(snippet, cell, snippet.in, snippet.p) || !s?.n) {
 		// In the cell before the body runs, so a body that throws is rendered
@@ -489,10 +490,10 @@ function collectInto(vnode, out) {
 
 // Two rows sharing a key within one render would share one row state: the second
 // would overwrite the first's item and both positions would render the same row.
-// The first occurrence keeps the row state (and its cache); every later one is
-// built uncached from a throwaway row. The block says so once per session —
-// dev-only, behind the inline probe, exactly like viewManager's
-// warnDuplicateKey, so production tree-shakes the helper and its once-state away.
+// The first occurrence keeps the row state; every later one is built on a
+// throwaway row. The block says so once per session — dev-only, behind the
+// inline probe, exactly like viewManager's warnDuplicateKey, so production
+// tree-shakes the helper and its once-state away.
 let warnedDuplicateListKey = false;
 /** @param {unknown} key */
 function warnDuplicateListKey(key) {
@@ -500,7 +501,7 @@ function warnDuplicateListKey(key) {
 	warnedDuplicateListKey = true;
 	console.warn(
 		`[puzzle] duplicate key ${JSON.stringify(key)} in one {#for} pass — keys must be unique ` +
-			'within a list; every repeat of the key renders uncached.'
+			'within a list; every repeat of the key is built on each render.'
 	);
 }
 

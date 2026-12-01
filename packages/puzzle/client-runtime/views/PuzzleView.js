@@ -748,7 +748,8 @@ export class PuzzleView {
 	 * @param {Map<ViewNode, ViewNode>} copies
 	 */
 	__own(copies) {
-		ownTree(this.#vm, copies);
+		// No manager: mount() threw before it made one (development reads `events` first).
+		if (this.#vm) ownTree(this.#vm, copies);
 	}
 
 	/**

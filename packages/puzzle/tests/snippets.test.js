@@ -5,6 +5,7 @@ import { ViewNode, SLOT_TAG, SNIPPET_TAG } from '../client-runtime/views/ViewNod
 import { expandSlots } from '../client-runtime/views/viewManager.js';
 import { stamp } from '../client-runtime/views/listBlock.js';
 import { serialize } from '../client-runtime/ssg/serialize.js';
+import { RENDER_REV } from '../client-runtime/renderRev.js';
 
 const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
 const text = (value) => new ViewNode('text', { value });
@@ -655,6 +656,22 @@ describe('snippets — the nodes a marker keeps', () => {
 		fail = false;
 
 		expect(at('b')[0].attrs.value).toBe('b');
+	});
+
+	// The revisions the cell stored go with the declaration that stored them.
+	// `late` stands for a proxy that starts to forward to a record: its first
+	// revision is the number the first declaration left at that place.
+	it('compares with nothing of another declaration when one takes the cell', () => {
+		const st = {};
+		const hands = () => ({ params: [], p: 1, in: (s, v) => (v[0] = s.a.item), fn: () => [text('x')] });
+		stamp(hands(), { args: { item: { [RENDER_REV]: 1 } }, st });
+
+		const late = {};
+		const next = hands();
+		const before = stamp(next, { args: { item: late }, st });
+		late[RENDER_REV] = 1;
+
+		expect(stamp(next, { args: { item: late }, st })).not.toBe(before);
 	});
 });
 
