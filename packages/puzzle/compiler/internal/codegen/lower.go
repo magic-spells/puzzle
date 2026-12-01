@@ -156,7 +156,7 @@ var libraryFunctions = func() map[string]bool {
 func IsLibraryFunction(name string) bool { return libraryFunctions[name] }
 
 // clockFunctions are the library functions whose output depends on the
-// current time rather than on their arguments alone, so a cached row using one
+// current time rather than on their arguments alone, so a reused row using one
 // would display a frozen value ("1 second ago", forever); a row calling one
 // is not described (rowinputs.go). The runtime manifest (builtins.json) lists
 // names only, so the one clock-reading built-in is named here. App-registered

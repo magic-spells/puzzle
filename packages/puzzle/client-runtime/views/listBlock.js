@@ -2,10 +2,9 @@
  * Persistent list blocks — the incremental half of the virtual DOM
  * (DECISION-D170-INCREMENTAL-VDOM-LISTS).
  *
- * An item-form `{#for}` no longer compiles to `items.map(item => new ViewNode(…))`.
- * It compiles to one call into a per-site block that keeps ONE row state per key
- * across renders and returns the SAME vnode subtree for a row whose values did
- * not change:
+ * An item-form `{#for}` compiles to one call into a per-site block. The block
+ * keeps ONE row state per key across renders and returns the SAME vnode subtree
+ * for a row whose values did not change:
  *
  *   import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
  *   const __L0 = { key: ViewNode.keyOf, p: 1 };
@@ -22,17 +21,17 @@
  * the way `displayValue as __s` is. A loop-free app pulls in only `stamp` and
  * what it calls, and only when it uses snippets.
  *
- * The returned array is spliced exactly where the `.map()` result was, so keyed
+ * The returned array is spliced in where a `.map()` result would stand, so keyed
  * reconciliation, mixed keyed/unkeyed pairing, leaving rows, FLIP and the shared
- * sibling key namespace all behave as they do today (D58, D85). The block only
- * decides WHICH vnode objects appear in that array — cached or freshly built —
- * and `patch()`'s identity short-circuit makes the cached ones free.
+ * sibling key namespace all behave as for any child array (D58, D85). The block
+ * only decides WHICH vnode objects appear in that array — reused or freshly
+ * built — and `patch()`'s identity short-circuit makes the reused ones free.
  *
  * The row state IS the scope object the factory receives, so a rebuilt row keeps
  * its handlers (`s.h0…`), its static subtrees (`s.c`) and its nested blocks
  * (`s.__lists`). Handlers are identity-stable and read `s.item` at FIRE time,
  * which is what stops a list's callback props from waking every child on every
- * parent render (D62's measured cost, now removed at the source).
+ * parent render (D62).
  */
 
 import { RENDER_REV } from '../renderRev.js';
@@ -101,14 +100,14 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
 		const k = key(item, i);
 		let row = k == null ? undefined : rows.get(k);
 
-		// Two uncached shapes, both of which keep today's semantics exactly:
+		// Two shapes are built on every pass, and both keep the patcher's semantics:
 		//
 		// - a NULL key drops this row to positional diffing (D58). ViewNode.keyOf
 		//   has already warned through its own once-guard, so nothing is said here.
 		// - a DUPLICATE key within one render would alias two logical rows onto one
 		//   row state (and one DOM node). The keyed patcher warns about the vnodes;
-		//   this warns about the caching, because the row that loses the race would
-		//   otherwise silently render its neighbour's item.
+		//   this warns about the row state, because the row that loses the race
+		//   would otherwise silently render its neighbour's item.
 		if (k == null || (row !== undefined && row.gen === gen)) {
 			if (
 				k != null &&
@@ -461,7 +460,7 @@ function newRow(k, item, i, gen) {
  * its mount-time value. The island ELEMENT's own `value`/`checked` still counts.
  *
  * PORTALS are walked through: their children are reconciled by patchPortal only
- * when the patch actually reaches the portal vnode, and a cached ancestor returns
+ * when the patch actually reaches the portal vnode, and a reused ancestor returns
  * before that ever happens. The portaled vnodes keep usable `el` links (they live
  * in the outlet), so re-asserting from here is the same work patchAttrs would do.
  *
@@ -509,12 +508,12 @@ function warnDuplicateListKey(key) {
 //
 // A reused row is a claim: building it again would give the same vnodes. Proof
 // mode checks the claim. While `globalThis.__PUZZLE_PROVE_ROWS__` is a function,
-// every row a pass returns from the cache is also built a second time, on a
-// throwaway row state, and the fresh vnodes are compared with the cached ones.
-// The function receives one line for each row that differs. A snippet's stamp
-// that is kept is the same claim, checked the same way.
+// every row a pass reuses is also built a second time, on a throwaway row
+// state, and the two builds are compared. The function receives one line for
+// each row that differs. A snippet's stamp that is kept is the same claim,
+// checked the same way.
 //
-// The row is not repaired: the pass still returns the cached vnode, so a
+// The row is not repaired: the pass still returns the reused vnode, so a
 // development render shows what a production render shows. Every caller sits
 // behind the inline probe, like warnDuplicateListKey, so production tree-shakes
 // all of this away.
@@ -532,7 +531,7 @@ function warnDuplicateListKey(key) {
 /**
  * @param {import('./PuzzleView.js').PuzzleView} view
  * @param {number} id the site id
- * @param {ListRow} row a row this pass returns from the cache
+ * @param {ListRow} row a row this pass reuses
  * @param {(row: object) => ViewNode} factory
  */
 function proveRow(view, id, row, factory) {
@@ -543,7 +542,7 @@ function proveRow(view, id, row, factory) {
 	view.__proving = false;
 	if (found) {
 		report(
-			`[puzzle] row cache proof: ${view.constructor.name} list #${id} key ${describe(row.k)} at ${found}`
+			`[puzzle] row proof: ${view.constructor.name} list #${id} key ${describe(row.k)} at ${found}`
 		);
 	}
 }
@@ -562,31 +561,32 @@ function proveStamp(snippet, s) {
 		() => new ViewNode(SNIPPET_TAG, {}, snippet.fn({ a: s.a, c: [] }))
 	);
 	if (found) {
-		report(`[puzzle] row cache proof: snippet "${snippet.fits}" (${snippet.params}) at ${found}`);
+		report(`[puzzle] row proof: snippet "${snippet.fits}" (${snippet.params}) at ${found}`);
 	}
 }
 
 /**
- * Where a kept vnode and a second build of it first differ, or ''. A throw
- * does not leave this function: it would abort a render that succeeds with
- * proof mode off.
+ * Where a reused or kept vnode and a second build of it first differ, or ''.
+ * A throw does not leave this function: it would abort a render that succeeds
+ * with proof mode off.
  *
- * @param {ViewNode} kept
+ * @param {ViewNode} vnode
  * @param {() => ViewNode} build
  * @returns {string}
  */
-function rebuilt(kept, build) {
-	const path = tagName(kept.tag);
+function rebuilt(vnode, build) {
+	const path = tagName(vnode.tag);
 	try {
-		return vnodeDiff(kept, build(), path);
+		return vnodeDiff(vnode, build(), path);
 	} catch (error) {
 		return `${path}: the fresh build threw ${error}`;
 	}
 }
 
 /**
- * Where a cached vnode and a freshly built one first differ, as
- * `<path>: cached X, fresh Y`, or '' when they are equal.
+ * Where a reused or kept vnode and a second build of it first differ, as
+ * `<path>: cached X, fresh Y`, or '' when they are equal. `cached` and `fresh`
+ * are the report's words for the two.
  *
  * Equal means the same tag, the same key (the very same value, as sameNode
  * matches it), the same attributes with equal values, and equal children. A
@@ -599,7 +599,7 @@ function rebuilt(kept, build) {
  * - A slot marker that showed its fallback holds the built body in `children`
  *   and no thunk (viewManager's `fill`). The fresh marker is filled the same
  *   way first, so the two bodies are compared. A fallback nothing showed is
- *   never built. A marker's slot (`st`) is where its stamps are kept, not
+ *   never built. A marker's cell (`st`) is where its stamps are kept, not
  *   something it shows, so the fresh marker is given the cached one's.
  * - A record prop changes in place, so it is the same value on both sides.
  *   patch() returns early for a reused vnode and never hands the record on, so

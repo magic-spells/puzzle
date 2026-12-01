@@ -19,9 +19,9 @@ import (
 //	(s, v) => (v[0] = s.item, v[1] = s.item?.id === __d.selected)
 //
 // The list is recorded where a row's render code is written: a value position
-// (valueInto), a handler (the caching verdict in attrKV) and a two-way bind
-// target (autoBindKV). A value cannot reach the render function without
-// passing one of the three.
+// (valueInto) and a two-way bind target (autoBindKV). A handler adds nothing
+// to it: it is cached and reads its arguments when it fires, or the row is not
+// described (attrKV). A value cannot reach the render function any other way.
 //
 // One rule decides what is listed. From each value position the row takes the
 // LARGEST sub-expressions it can evaluate by itself and compare: no call, no

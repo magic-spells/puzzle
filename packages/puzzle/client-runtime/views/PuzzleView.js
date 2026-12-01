@@ -416,8 +416,8 @@ export class PuzzleView {
 	 * its position, which for slot content is the component that renders the
 	 * slot, not the template that wrote it. Set by the ViewManager before the
 	 * child's first data() run (and by the prerender walks). share() (D197) walks
-	 * it to find sharing ancestors, and a failed mount walks it to mark every
-	 * view above for a re-walk (D170). Null for a root view.
+	 * it to find sharing ancestors, and a failure marks every view on it for a
+	 * walk (viewManager's walkFrom). Null for a root view.
 	 *
 	 * INTERNAL, like `__walk`; declared so every view keeps one hidden class.
 	 *
@@ -433,7 +433,7 @@ export class PuzzleView {
 	 * entirely. Declared as a field, not lazily, so every view keeps one hidden
 	 * class whether or not its template has cached sites.
 	 *
-	 * A slot marker outside a list that hands over arguments keeps its slot here
+	 * A slot marker outside a list that hands over arguments keeps its cell here
 	 * too (`st: (this.__c[n] ??= {})`, listBlock's `stamp`).
 	 *
 	 * INTERNAL, like `__ref`/`__bind`: part of the compiler-facing surface, never
@@ -444,16 +444,10 @@ export class PuzzleView {
 	__c = [];
 
 	/**
-	 * One-shot "walk, don't short-circuit" flag (D170). patch() returns at an
-	 * element vnode that is the SAME object on both sides — a cached list row, a
-	 * static subtree, or slot content a wrapper splices back in by reference — so
-	 * a child component that failed somewhere below it is never revisited. A view
-	 * that fails (__showErrorView) sets this on the view whose patch owns its
-	 * position and on every view above it; an errorView retry
-	 * (#makeRetry) sets it on the owner it refreshes. The view's next render
-	 * consumes it as it starts and walks every element vnode, re-rendering a live
-	 * child that is marked too, until the walk reaches the destroyed child and
-	 * patch() mounts a fresh one.
+	 * One-shot flag (D170): this view's next render walks the vnodes it would
+	 * reuse, down to a child that failed below one. viewManager's walkFrom sets
+	 * it and holds the account; an errorView retry (#makeRetry) sets it on the
+	 * owner it refreshes. The render takes it off as it starts.
 	 *
 	 * INTERNAL, like `__c`; declared so every view keeps one hidden class.
 	 */
@@ -1112,8 +1106,7 @@ export class PuzzleView {
 
 		const placeholder = this.#vm?.plantFailurePlaceholder();
 		this.ctx.router?.__failedView?.(this);
-		// The next patch that reaches this position mounts a fresh view, and it
-		// may get an element above the position as the same object (walkFrom).
+		// The position may sit below a vnode the next render reuses.
 		walkFrom(this.__parent);
 		this.destroy();
 		if (placeholder) this.__failedPlaceholder = placeholder;
@@ -1199,15 +1192,11 @@ export class PuzzleView {
 			this.#errorView = null;
 			face.destroy();
 			const owner = this.__parent;
-			// A failed child under a REUSED element vnode is unreachable by an
-			// ordinary refresh (D170): a cached list row, or slot content the owner
-			// (a wrapper) splices back in by reference, is the same object on both
-			// sides, the owner's patch takes the identity short-circuit at it, and the
-			// destroyed child underneath is never revisited — the face would vanish
-			// and data() would never re-run. Make the owner's next patch walk those
-			// elements for this one render. The owner alone: refresh() re-renders it
-			// directly, and the failed child is in the tree it patches, so no view
-			// above it needs to walk.
+			// An ordinary refresh does not reach a failed child below a vnode the
+			// owner reuses, so the owner's next render walks (viewManager's
+			// walkFrom). The owner alone: refresh() re-renders it directly, and the
+			// failed child is in the tree it patches, so no view above it needs to
+			// walk.
 			if (owner) owner.__walk = true;
 			try {
 				await owner?.refresh();
@@ -2944,7 +2933,7 @@ export class PuzzleView {
 	 * @param {[PuzzleView, ReadRecord][] | undefined} readers
 	 */
 	#renderSpan(preparedTree, showSkeleton, readers) {
-		// Static-cache accounting (D170 §3.3), dev-only: how many `__c` sites this
+		// Static-cache accounting (D170), dev-only: how many `__c` sites this
 		// instance held before the tree was built, so the span can report how many
 		// this render had to ALLOCATE. Both reads sit inside the probe, so
 		// production keeps neither.
