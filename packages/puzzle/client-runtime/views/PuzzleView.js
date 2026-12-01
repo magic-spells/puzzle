@@ -441,22 +441,6 @@ export class PuzzleView {
 	__c = [];
 
 	/**
-	 * Render counter (D170). Bumped once per render pass, in #renderNowInner — the
-	 * one place that sees every render() and renderSkeleton() this view performs.
-	 * A list block records it at each invocation: the root dirty mask is a
-	 * PER-RENDER delta, so a block that was not invoked in the immediately
-	 * preceding render (its `{#if}` was false, or its enclosing row was cached)
-	 * never saw the bits that flipped meanwhile and must rebuild every row on its
-	 * next invocation.
-	 *
-	 * INTERNAL, like `__c`. Declared as a field so every view keeps one hidden
-	 * class, and so a view that renders outside #renderNowInner (the prerender and
-	 * takeover passes, which build a tree directly) leaves it at 0 and changes
-	 * nothing for the blocks it runs.
-	 */
-	__rgen = 0;
-
-	/**
 	 * One-shot "walk, don't short-circuit" flag (D170). patch() returns at an
 	 * element vnode that is the SAME object on both sides — a cached list row, a
 	 * static subtree, or slot content a wrapper splices back in by reference — so
@@ -468,7 +452,7 @@ export class PuzzleView {
 	 * child that is marked too, until the walk reaches the destroyed child and
 	 * patch() mounts a fresh one.
 	 *
-	 * INTERNAL, like `__rgen`; declared so every view keeps one hidden class.
+	 * INTERNAL, like `__c`; declared so every view keeps one hidden class.
 	 */
 	__walk = false;
 
@@ -1208,9 +1192,7 @@ export class PuzzleView {
 			// and data() would never re-run. Make the owner's next patch walk those
 			// elements for this one render. The owner alone: refresh() re-renders it
 			// directly, and the failed child is in the tree it patches, so no view
-			// above it needs to walk. (Bumping the owner's render counter would
-			// rebuild only rows of blocks the OWNER runs; slot content belongs to the
-			// caller's blocks, or to none.)
+			// above it needs to walk.
 			if (owner) owner.__walk = true;
 			try {
 				await owner?.refresh();
@@ -2891,7 +2873,6 @@ export class PuzzleView {
 		const isUpdate = this.#mounted;
 
 		if (isUpdate) this.beforeUpdate();
-		this.__rgen++;
 		// Before the first loaded swap, a declared skeleton stands in for the real
 		// template (v1.8, D39) — only created()-seeded state is readable there.
 		// renderSkeleton is compiled from <puzzle-skeleton> and attached by

@@ -54,8 +54,7 @@ import { isControlTag, propsEqual } from './viewManager.js';
  * One loop site's block: the row states by key, and `t`, the spare values
  * array `changed` hands to the next row.
  *
- * @typedef {{ rows: Map<any, ListRow>, gen: number, seen: number,
- *   t: any[] | null }} ListBlock
+ * @typedef {{ rows: Map<any, ListRow>, gen: number, t: any[] | null }} ListBlock
  */
 
 /**
@@ -85,7 +84,7 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
 	// (D173 V12) — this is the one place a lowered site's collection is read.
 	items = loopItems(items);
 	const blocks = (owner.__lists ??= []);
-	const block = (blocks[id] ??= { rows: new Map(), gen: 0, seen: 0, t: null });
+	const block = (blocks[id] ??= { rows: new Map(), gen: 0, t: null });
 	const rows = block.rows;
 	const gen = ++block.gen;
 	const key = meta.key;
