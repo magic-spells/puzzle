@@ -1,0 +1,112 @@
+<puzzle-view class="plain-rows">
+  <h1 class="title">{ title }</h1>
+
+  <ul class="select">
+    {#for row in rows}
+      <li class={ row.id === selected ? 'on' : null } @click={ select(row.id) }>{ row.label }</li>
+    {/for}
+  </ul>
+
+  <ul class="edit">
+    {#for row in rows}
+      <li><input value={ row.label } /></li>
+    {/for}
+  </ul>
+
+  <ul class="tag">
+    {#for row in rows}
+      <li><button @click={ tag(row.id, modeTag) }>{ row.label }</button></li>
+    {/for}
+  </ul>
+
+  <ul class="owner">
+    {#for row in rows}
+      <li>{#if row.owner}{ row.ownerName }{:else}none{/if}</li>
+    {/for}
+  </ul>
+
+  <ul class="kind">
+    {#for row in rows}
+      <li>{#case row.kind}{:when 'a'}Alpha{:when 'b', 'c'}Beta{:else}Other{/case}</li>
+    {/for}
+  </ul>
+
+  <table class="grid">
+    {#for row in rows}
+      <tr>
+        {#for col in columns}
+          <td key={ col } class={ col === sortBy ? 'sorted' : null }>{ row[col] }</td>
+        {/for}
+      </tr>
+    {/for}
+  </table>
+
+  <ol class="order">
+    {#for row in rows, i}
+      <li @click={ at(i, row.id) }>{ i }:{ row.label }</li>
+    {/for}
+  </ol>
+
+  <ul class="locale">
+    {#for row in rows}
+      <li>{ t('rows.qty', { n: row.qty }) } / { number_with_delimiter(row.price) }</li>
+    {/for}
+  </ul>
+
+  <RowList items={ rows }>
+    <Snippet fits="row" item>
+      <button class="snip" @click={ pick(item.id) }>{ item.label }/{ suffix }</button>
+    </Snippet>
+  </RowList>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import RowList from './RowList.compiled.js';
+
+// Plain-object rows held in view state (plan 9.3). Each {#for} is one case on
+// its own site, so a row shape the new rule declines (a nested list, a handler
+// that reads view data) never declines the other cases.
+// tests/list-rows-contract.test.js drives it; RecordRows.pzl is the store twin
+// and seeds its records from SEED.
+export const SEED = [
+	{ id: 'r1', label: 'Ada', kind: 'a', owner: 'ann', price: 1234.5, qty: 1 },
+	{ id: 'r2', label: 'Bea', kind: 'b', owner: null, price: 20, qty: 2 },
+	{ id: 'r3', label: 'Cy', kind: 'z', owner: 'cal', price: 3000000, qty: 3 },
+];
+
+// The getter assumes the {#if row.owner} around it, as a model getter would.
+const row = (fields) => ({
+	...fields,
+	get ownerName() {
+		if (!this.owner) throw new Error(`row ${this.id} has no owner`);
+		return this.owner.toUpperCase();
+	},
+});
+
+export default class PlainRows extends PuzzleView {
+	created() {
+		this.seen = [];
+		this.setState({
+			rows: SEED.map(row),
+			selected: null,
+			title: 'Rows',
+			mode: 'a',
+			columns: ['label', 'kind'],
+			sortBy: 'label',
+			suffix: 'v1',
+		});
+	}
+
+	data() {
+		return { modeTag: this.getState().mode.toUpperCase() };
+	}
+
+	events = {
+		select: (id) => this.setState({ selected: id }),
+		tag: (id, mode) => this.seen.push(['tag', id, mode]),
+		at: (i, id) => this.seen.push(['at', i, id]),
+		pick: (id) => this.seen.push(['pick', id]),
+	};
+}
+</script>

@@ -1,0 +1,210 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        
+import { PuzzleView } from '@magic-spells/puzzle';
+import RowList from './RowList.compiled.js';
+
+// The store twin of PlainRows.pzl: the same cases over `row` records, plus the
+// `stamp` site, where the test registers an impure app function (plan 9.3).
+// The display order is view state, so a reorder writes to no record.
+export default class RecordRows extends PuzzleView {
+	created() {
+		this.seen = [];
+		this.setState({
+			reversed: false,
+			selected: null,
+			title: 'Rows',
+			mode: 'a',
+			columns: ['label', 'kind'],
+			sortBy: 'label',
+			suffix: 'v1',
+		});
+	}
+
+	data() {
+		const { reversed, mode } = this.getState();
+		const rows = this.ctx.store.findMany('row');
+		return { rows: reversed ? [...rows].reverse() : rows, modeTag: mode.toUpperCase() };
+	}
+
+	events = {
+		select: (id) => this.setState({ selected: id }),
+		tag: (id, mode) => this.seen.push(['tag', id, mode]),
+		at: (i, id) => this.seen.push(['at', i, id]),
+		pick: (id) => this.seen.push(['pick', id]),
+	};
+}
+
+import { ViewNode, SNIPPET_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
+
+const __L0 = { key: ViewNode.keyOf, roots: 1, fields: ['id', 'label'] };
+const __L1 = { key: ViewNode.keyOf, ctrl: true, fields: ['label'] };
+const __L2 = { key: ViewNode.keyOf, roots: 2, fields: ['label'] };
+const __L3 = { key: ViewNode.keyOf, fields: ['owner', 'ownerName'] };
+const __L4 = { key: ViewNode.keyOf, fields: ['kind'] };
+const __L5 = { key: ViewNode.keyOf, roots: 12, deep: true };
+const __L6 = { key: (col) => col, roots: 8, deep: true, volatile: true };
+const __L7 = { key: ViewNode.keyOf, counter: true, fields: ['label'] };
+const __L8 = { key: ViewNode.keyOf, fields: ['price', 'qty'] };
+const __L9 = { key: ViewNode.keyOf, fields: ['label'] };
+
+RecordRows.prototype.render = function () {
+  const __d = this.getData();
+  const __f = this.ctx.formatters;
+
+  return new ViewNode('puzzle-view', { class: 'record-rows' }, [
+    new ViewNode('h1', { class: 'title' }, [
+      new ViewNode('text', { value: __s(__d.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'title' : 0) }),
+    ]),
+    new ViewNode('ul', { class: 'select' }, __l(this, this, 0, __d.rows, (s) =>
+      new ViewNode('li', {
+        key: s.k,
+        class: s.item?.id === __d.selected ? 'on' : null,
+        '@click': (s.h0 ??= (event) => this.events.select(s.item?.id)),
+      }, [
+        new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) }),
+      ])
+    , __L0)),
+    new ViewNode('ul', { class: 'edit' }, __l(this, this, 1, __d.rows, (s) =>
+      new ViewNode('li', { key: s.k }, [
+        new ViewNode('input', {
+          value: s.item?.label,
+          '@input:bind': this.__bind(s.item ?? 0, 'label', 'v'),
+        }, []),
+      ])
+    , __L1)),
+    new ViewNode('ul', { class: 'tag' }, __l(this, this, 2, __d.rows, (s) =>
+      new ViewNode('li', { key: s.k }, [
+        new ViewNode('button', { '@click': (event) => this.events.tag(s.item?.id, __d.modeTag) }, [
+          new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) }),
+        ]),
+      ])
+    , __L2)),
+    new ViewNode('ul', { class: 'owner' }, __l(this, this, 3, __d.rows, (s) =>
+      new ViewNode('li', { key: s.k }, [
+        s.item?.owner
+          ? new ViewNode('text', { value: __s(s.item?.ownerName, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.ownerName' : 0) })
+          : new ViewNode('text', { value: 'none' }),
+      ])
+    , __L3)),
+    new ViewNode('ul', { class: 'kind' }, __l(this, this, 4, __d.rows, (s) =>
+      new ViewNode('li', { key: s.k }, [
+        ((__c) =>
+          __c === ('a')
+            ? new ViewNode('text', { value: 'Alpha' })
+            : __c === ('b') || __c === ('c')
+            ? new ViewNode('text', { value: 'Beta' })
+            : new ViewNode('text', { value: 'Other' }))(s.item?.kind),
+      ])
+    , __L4)),
+    new ViewNode('table', { class: 'grid' }, __l(this, this, 5, __d.rows, (s) =>
+      new ViewNode('tr', { key: s.k }, __l(this, s, 6, __d.columns, (s1) =>
+        new ViewNode('td', {
+          key: s1.k,
+          class: s1.item === __d.sortBy ? 'sorted' : null,
+        }, [
+          new ViewNode('text', { value: __s(s.item?.[s1.item], typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row[col]' : 0) }),
+        ])
+      , __L6))
+    , __L5)),
+    new ViewNode('ol', { class: 'order' }, __l(this, this, 7, __d.rows, (s) =>
+      new ViewNode('li', {
+        key: s.k,
+        '@click': (s.h0 ??= (event) => this.events.at(s.i, s.item?.id)),
+      }, [
+        new ViewNode('text', { value: __s(s.i, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'i' : 0) + ':' + __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) }),
+      ])
+    , __L7)),
+    new ViewNode('ul', { class: 'locale' }, __l(this, this, 8, __d.rows, (s) =>
+      new ViewNode('li', { key: s.k }, [
+        new ViewNode('text', { value: __s(__f.get("t")('rows.qty', { n: s.item?.qty }), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 't(\'rows.qty\', { n: row.qty })' : 0) + ' / ' + __s(__f.get("number_with_delimiter")(s.item?.price), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'number_with_delimiter(row.price)' : 0) }),
+      ])
+    , __L8)),
+    new ViewNode('ul', { class: 'stamp' }, __l(this, this, 9, __d.rows, (s) =>
+      new ViewNode('li', { key: s.k }, [
+        new ViewNode('text', { value: __s(__f.get("stamp")(s.item?.label), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'stamp(row.label)' : 0) }),
+      ])
+    , __L9)),
+    new ViewNode(RowList, { items: __d.rows }, [
+      new ViewNode(SNIPPET_TAG, {
+        fits: 'row',
+        params: ['item'],
+        fn: ({ item }) => ([
+            new ViewNode('button', {
+              class: 'snip',
+              '@click': (event) => this.events.pick(item?.id),
+            }, [
+              new ViewNode('text', { value: __s(item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) + '/' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
+            ]),
+          ]),
+      }),
+    ]),
+  ]);
+};
+RecordRows.__roots = ['selected', 'modeTag', 'columns', 'sortBy'];
