@@ -67,15 +67,15 @@ import RowList from './RowList.compiled.js';
 // Plain-object rows held in view state (plan 9.3). Each {#for} is one case on
 // its own site, so a row shape the new rule declines (a nested list, a handler
 // that reads view data) never declines the other cases.
-// tests/list-rows-contract.test.js drives it; RecordRows.pzl is the store twin
-// and seeds its records from SEED.
+// tests/list-rows-contract.test.js drives it; RecordRows.pzl is the store twin.
 export const SEED = [
 	{ id: 'r1', label: 'Ada', kind: 'a', owner: 'ann', price: 1234.5, qty: 1 },
 	{ id: 'r2', label: 'Bea', kind: 'b', owner: null, price: 20, qty: 2 },
 	{ id: 'r3', label: 'Cy', kind: 'z', owner: 'cal', price: 3000000, qty: 3 },
 ];
 
-// The getter assumes the {#if row.owner} around it, as a model getter would.
+// The getter assumes the {#if row.owner} or {#case} arm around it, as a model
+// getter would.
 const row = (fields) => ({
 	...fields,
 	get ownerName() {
@@ -116,7 +116,7 @@ const __L0 = { key: ViewNode.keyOf, roots: 1, fields: ['id', 'label'] };
 const __L1 = { key: ViewNode.keyOf, ctrl: true, fields: ['label'] };
 const __L2 = { key: ViewNode.keyOf, roots: 2, fields: ['label'] };
 const __L3 = { key: ViewNode.keyOf, fields: ['owner', 'ownerName'] };
-const __L4 = { key: ViewNode.keyOf, fields: ['kind'] };
+const __L4 = { key: ViewNode.keyOf, fields: ['kind', 'label', 'ownerName'] };
 const __L5 = { key: ViewNode.keyOf, roots: 12, deep: true };
 const __L6 = { key: (col) => col, roots: 8, deep: true, volatile: true };
 const __L7 = { key: ViewNode.keyOf, counter: true, fields: ['label'] };
@@ -165,10 +165,10 @@ PlainRows.prototype.render = function () {
       new ViewNode('li', { key: s.k }, [
         ((__c) =>
           __c === ('a')
-            ? new ViewNode('text', { value: 'Alpha' })
+            ? new ViewNode('text', { value: 'Alpha:' + __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) })
             : __c === ('b') || __c === ('c')
             ? new ViewNode('text', { value: 'Beta' })
-            : new ViewNode('text', { value: 'Other' }))(s.item?.kind),
+            : new ViewNode('text', { value: 'Other:' + __s(s.item?.ownerName, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.ownerName' : 0) }))(s.item?.kind),
       ])
     , __L4)),
     new ViewNode('table', { class: 'grid' }, __l(this, this, 5, __d.rows, (s) =>

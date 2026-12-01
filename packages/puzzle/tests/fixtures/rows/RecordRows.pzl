@@ -27,7 +27,7 @@
 
   <ul class="kind">
     {#for row in rows}
-      <li>{#case row.kind}{:when 'a'}Alpha{:when 'b', 'c'}Beta{:else}Other{/case}</li>
+      <li>{#case row.kind}{:when 'a'}Alpha:{ row.label }{:when 'b', 'c'}Beta{:else}Other:{ row.ownerName }{/case}</li>
     {/for}
   </ul>
 

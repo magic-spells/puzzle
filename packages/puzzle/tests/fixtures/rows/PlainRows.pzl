@@ -27,7 +27,7 @@
 
   <ul class="kind">
     {#for row in rows}
-      <li>{#case row.kind}{:when 'a'}Alpha{:when 'b', 'c'}Beta{:else}Other{/case}</li>
+      <li>{#case row.kind}{:when 'a'}Alpha:{ row.label }{:when 'b', 'c'}Beta{:else}Other:{ row.ownerName }{/case}</li>
     {/for}
   </ul>
 
@@ -67,15 +67,15 @@ import RowList from './RowList.compiled.js';
 // Plain-object rows held in view state (plan 9.3). Each {#for} is one case on
 // its own site, so a row shape the new rule declines (a nested list, a handler
 // that reads view data) never declines the other cases.
-// tests/list-rows-contract.test.js drives it; RecordRows.pzl is the store twin
-// and seeds its records from SEED.
+// tests/list-rows-contract.test.js drives it; RecordRows.pzl is the store twin.
 export const SEED = [
 	{ id: 'r1', label: 'Ada', kind: 'a', owner: 'ann', price: 1234.5, qty: 1 },
 	{ id: 'r2', label: 'Bea', kind: 'b', owner: null, price: 20, qty: 2 },
 	{ id: 'r3', label: 'Cy', kind: 'z', owner: 'cal', price: 3000000, qty: 3 },
 ];
 
-// The getter assumes the {#if row.owner} around it, as a model getter would.
+// The getter assumes the {#if row.owner} or {#case} arm around it, as a model
+// getter would.
 const row = (fields) => ({
 	...fields,
 	get ownerName() {

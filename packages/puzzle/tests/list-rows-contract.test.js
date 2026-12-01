@@ -39,7 +39,11 @@ const STRINGS = {
 
 // The impure app function of the purity pin: it reads `clock`, not only its argument.
 let clock = 1;
-const stamp = (label) => `${label}@${clock}`;
+const stamped = [];
+const stamp = (label) => {
+	stamped.push(label);
+	return `${label}@${clock}`;
+};
 
 const seedStore = (store) => SEED.forEach((fields) => store.createRecord('row', fields));
 // An equal plain object, getter included (a spread would run the getter).
@@ -86,12 +90,12 @@ const TWINS = [
 
 const handles = [];
 const texts = (root, selector) => [...root.querySelectorAll(selector)].map((node) => node.textContent.trim());
-const click = (node) => node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
 afterEach(() => {
 	handles.splice(0).forEach((handle) => handle.destroy());
 	localStorage.clear();
 	clock = 1;
+	stamped.length = 0;
 	vi.restoreAllMocks();
 });
 
@@ -130,6 +134,9 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 		expect(view.findAll('.edit input').map((input) => input.value)).toEqual(['Ada', 'Bee', 'Cy']);
 		expect(texts(view.element, '.order li')).toEqual(['0:Ada', '1:Bee', '2:Cy']);
 		expect(texts(view.element, '.locale li')[1]).toBe('Qty 7 / 20');
+
+		await settle(() => twin.change(view, 'r3', { price: 5 }));
+		expect(texts(view.element, '.locale li')[2]).toBe('Qty 3 / 5');
 	});
 
 	it('writes a bound input to the item that replaced an equal one', async () => {
@@ -178,14 +185,18 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 	});
 
 	it('picks the {#case} branch for the current value', async () => {
-		// §9.3 item 1: {#case} (§6.6: values under a case are guarded by it).
+		// §9.3 item 1: {#case} (§6.6: a value in an arm is listed under it; only the active arm is read).
+		// r2 has no owner, so reading the {:else} arm's getter for it would throw.
 		const view = await mount();
-		expect(texts(view.element, '.kind li')).toEqual(['Alpha', 'Beta', 'Other']);
+		expect(texts(view.element, '.kind li')).toEqual(['Alpha:Ada', 'Beta', 'Other:CAL']);
+
+		await settle(() => twin.change(view, 'r1', { label: 'Ann' }));
+		expect(texts(view.element, '.kind li')).toEqual(['Alpha:Ann', 'Beta', 'Other:CAL']);
 
 		await settle(() => twin.change(view, 'r3', { kind: 'c' }));
 		await settle(() => twin.change(view, 'r1', { kind: 'q' }));
 
-		expect(texts(view.element, '.kind li')).toEqual(['Other', 'Beta', 'Beta']);
+		expect(texts(view.element, '.kind li')).toEqual(['Other:ANN', 'Beta', 'Beta']);
 	});
 
 	it('updates a nested loop that reads the outer row and view state', async () => {
@@ -212,14 +223,20 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 		const view = await mount();
 		expect(texts(view.element, '.snip')).toEqual(['Ada/v1', 'Bea/v1', 'Cy/v1']);
 
+		// New item objects, so the wrapper row must follow its argument. This runs
+		// first because the record twin's replaceAll re-seeds from SEED.
+		await settle(() => twin.replaceAll(view));
+		await settle(() => twin.change(view, 'r1', { label: 'Ann' }));
+		expect(texts(view.element, '.snip')).toEqual(['Ann/v1', 'Bea/v1', 'Cy/v1']);
+
 		await settle(() => view.instance.setState({ suffix: 'v2' }));
-		expect(texts(view.element, '.snip')).toEqual(['Ada/v2', 'Bea/v2', 'Cy/v2']);
+		expect(texts(view.element, '.snip')).toEqual(['Ann/v2', 'Bea/v2', 'Cy/v2']);
 
 		await settle(() => twin.change(view, 'r2', { label: 'Bee' }));
-		expect(texts(view.element, '.snip')).toEqual(['Ada/v2', 'Bee/v2', 'Cy/v2']);
+		expect(texts(view.element, '.snip')).toEqual(['Ann/v2', 'Bee/v2', 'Cy/v2']);
 
 		await settle(() => twin.reverse(view));
-		expect(texts(view.element, '.snip')).toEqual(['Cy/v2', 'Bee/v2', 'Ada/v2']);
+		expect(texts(view.element, '.snip')).toEqual(['Cy/v2', 'Bee/v2', 'Ann/v2']);
 		await view.click(view.findAll('.snip')[0]);
 		expect(view.instance.seen).toEqual([['pick', 'r3']]);
 	});
@@ -232,8 +249,8 @@ describe.each(TWINS)('row contract — $name', (twin) => {
 		await settle(() => twin.reverse(view));
 		expect(texts(view.element, '.order li')).toEqual(['0:Cy', '1:Bea', '2:Ada']);
 
-		click(view.findAll('.order li')[0]);
-		click(view.findAll('.order li')[2]);
+		await view.click(view.findAll('.order li')[0]);
+		await view.click(view.findAll('.order li')[2]);
 		expect(view.instance.seen).toEqual([
 			['at', 0, 'r3'],
 			['at', 2, 'r1'],
@@ -276,15 +293,18 @@ describe('row contract — purity of app functions in a reused record row', () =
 		});
 		handles.push(view);
 		expect(texts(view.element, '.stamp li')).toEqual(['Ada@1', 'Bea@1', 'Cy@1']);
+		stamped.length = 0;
 
 		clock = 2;
 		view.instance.setState({ title: 'Renamed' });
 		await settled();
 		expect(view.find('.title').textContent).toBe('Renamed');
 		expect(texts(view.element, '.stamp li')).toEqual(['Ada@1', 'Bea@1', 'Cy@1']);
+		expect(stamped).toEqual([]);
 
 		view.store.findOne('row', 'r2').update({ label: 'Bee' });
 		await settled();
 		expect(texts(view.element, '.stamp li')).toEqual(['Ada@1', 'Bee@2', 'Cy@1']);
+		expect(stamped).toEqual(['Bee']);
 	});
 });

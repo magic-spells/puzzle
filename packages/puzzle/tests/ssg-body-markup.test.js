@@ -2,8 +2,8 @@
 // locale-prefix builds write, pinned byte for byte (plan New-Render-Pipeline
 // §9.3 item 4, §6.11: "Not changed: prerendered HTML bytes"). The builds are
 // pretest's: build:static-docs, build:i18n (its last build is --hybrid) and
-// build:locale-prefix. Content-hashed file names and the build id change with
-// any runtime edit, so they are normalised first; everything else must match.
+// build:locale-prefix. Content-hashed file names change with any runtime edit,
+// so they are normalised first; everything else must match.
 //
 // A deliberate markup change updates the snapshot with `npx vitest run -u
 // tests/ssg-body-markup.test.js` after the pretest builds.
@@ -20,20 +20,16 @@ const BUILDS = [
 	'tests/fixtures/locale-prefix-hybrid/dist',
 ];
 
-const body = (html) =>
-	/<body[^>]*>([\s\S]*)<\/body>/
-		.exec(html)[1]
-		.replace(/-[A-Z2-7]{8}\.(js|css)\b/g, '-[hash].$1')
-		.replace(/(name="puzzle-build" content=")[^"]*/g, '$1[build]');
+const body = (html) => /<body[^>]*>[\s\S]*<\/body>/.exec(html)[0].replace(/-[A-Z2-7]{8}\.(js|css)\b/g, '-[hash].$1');
 
 describe('prerendered body markup', () => {
 	it.each(BUILDS)('%s', (dist) => {
-		// §9.3 item 4: the bytes of every prerendered page, with hashed names and the build id normalised.
+		// §9.3 item 4: the bytes of every prerendered page, with hashed names normalised.
 		const pages = fs
 			.readdirSync(path.join(ROOT, dist), { recursive: true })
 			.filter((name) => name.endsWith('.html'))
 			.sort();
-		expect(pages.length).toBeGreaterThan(1);
+		expect(pages).toMatchSnapshot('pages');
 		for (const page of pages) {
 			expect(body(fs.readFileSync(path.join(ROOT, dist, page), 'utf8'))).toMatchSnapshot(page);
 		}
