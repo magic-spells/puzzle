@@ -1750,6 +1750,9 @@ export function propsEqual(a, b, child) {
  * teardown reads the copies. A view's root is never shared: only the view that
  * rendered it mounts it.
  *
+ * The copies cover what is mounted now. A view inside the tree that renders
+ * again before the leave ends takes its slot content from its caller again.
+ *
  * @param {ViewNode} vnode a component vnode, or a copy inside the leaving tree
  * @returns {ViewNode} `vnode`
  */
