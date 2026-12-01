@@ -6,13 +6,13 @@ language: go
 summary: AST-to-ViewNode render emission, handlers, loops, slots, Component selection and arity padding.
 connections:
   - COMPONENT-CODEGEN
-verified_at: '2026-11-24T18:02:16.140Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:24:22.658Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 notes:
   - kind: state
     text: >-
       The `SLOT_TAG`/`SNIPPET_TAG`/`PORTAL_TAG` imports are emission flags
-      (`usesSlot`/`usesSnippet`/`usesPortal`, set in `emitNode`) like the other helper imports;
+      (`usesSlot`/`usesSnippet`/`usesPortal`, set in `emitVnode`) like the other helper imports;
       there is no pre-walk. The `<script>`-import collision warning is raised by the lowerer at the
       read's own position (`noteImport`). The `Class.__pzlModule` stamp is emitted only when
       `Options.ModulePath` is set, so a production SPA build, pzlc output and the codegen goldens

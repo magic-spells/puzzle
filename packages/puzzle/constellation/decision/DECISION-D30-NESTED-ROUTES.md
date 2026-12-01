@@ -1,7 +1,7 @@
 ---
 name: 'D30 — Nested routes: children arrays, chain-prefix reuse, root-only layouts'
 status: verified
-verified_at: '2026-11-24T18:05:31.213Z'
+verified_at: '2026-11-30T22:20:04.042Z'
 connections:
   - COMPONENT-ROUTER
   - DOC-ROUTER
@@ -13,7 +13,7 @@ connections:
   - DECISION-D146-TRANSACTIONAL-ANCESTOR-REFRESH
 code_refs:
   - client-runtime/router/router.js
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 # D30 — Nested routes: children arrays, chain-prefix reuse, root-only layouts

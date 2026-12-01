@@ -12,8 +12,8 @@ connections:
   - FILE-COMPONENT-SLOT
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
   - DECISION-D180-COMPONENT-SLOT
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 notes:
   - kind: state
     text: >-
@@ -37,37 +37,85 @@ the views can read it without importing each other.
 
 ## Reconciliation
 
-- **Keyed** children reconcile with moves. Identity is the (tag, key) pair
-  compared by SameValueZero through tag-partitioned nested Maps (`oldKeyed`), so
-  `1` vs `"1"`, `NaN` and class tags never alias. The duplicate-key detector
-  (`seenNewKeys`) is dev-only.
+- **Keyed** children reconcile with moves. Identity is the (tag, key) pair. A
+  keyed child is first checked against the old child at its own index plus the
+  offset of the last keyed pair, where an unmoved row is; only a miss builds the
+  tag-partitioned nested Maps (`keyIndex`: tag → key → old index), which compare
+  by SameValueZero, so `1` vs `"1"`, `NaN` and class tags never alias. The
+  position check's `===` agrees with the maps on key equality (a `NaN` key just
+  falls through to them); with a duplicate key it takes the twin at that index,
+  where the map holds the last. Pairing yields `pos`, each new child's old index
+  (-1: none): `inPlace` and the patch loop read old indices, and FLIP's
+  `[old, new]` pairs are built from `pos` after the claims below. The
+  duplicate-key detector (`seenNewKeys`) is dev-only.
+- **Each old child is claimed by at most one new row.** Keyed children of one
+  element share one key space, so two sibling `{#for}` loops whose rows share a
+  tag and a key (range rows all key 1, 2, 3…) can pair two new rows with one old
+  child. The first claim keeps the element; a repeat mounts fresh. The rule is
+  enforced where the leave set (`gone`) is marked, right after the final pairing
+  and before FLIP's First measure: a claim on a slot already cleared is a repeat.
+  What stays in `gone` unmounts after that measure. The DOM is right after every
+  render; identity is not stable for rows sharing a key: they can trade
+  elements, component state and focus, and since the map keeps the last twin, a
+  row that stayed can be unmounted and mounted fresh
+  ([[DECISION-D58-LIST-KEYING]]).
 - **Unkeyed** pairing is positional: keep a shell's child list stable and swap
   `{#if}` branches inside a stable wrapper. Codegen pads unequal branches with
   `PLACEHOLDER_TAG` comments. Exception: a vnode object present in both lists (a
   cached subtree shifted behind a variable-length run) always pairs with itself;
-  `patchIndexedChildren` detects that and delegates to `patchKeyedChildren`.
+  `patchChildren` decides in one loop over both lists, sending the list to
+  `patchKeyedChildren` when either side has a key or a new child already has an
+  element but is not the old child at its index, else to `patchIndexedChildren`.
 - **`sameNode`** = same tag, SameValueZero key, same `island` presence, same
   children shape (string `{#svg}` seed vs array), same `isText`. Anything else is
   a replacement. `isText` is `tag === 'text' && 'value' in attrs`, because an
   authored SVG `<text>` compiles to the same tag.
-- **Leaving nodes** (mid out-animation, in `leavingEls`) stay in the DOM; the move
-  guard uses `nextPersistentSibling`, so a fade-out never reorders survivors.
+- **Moves are decided from old positions, never DOM neighbours** (`inPlace`).
+  The kept children on the longest run still in their old order stay; only the
+  rest are re-inserted. When nothing moved (the common render) one forward scan
+  returns `null`; otherwise a longest increasing subsequence of old positions,
+  by binary search. The scan runs right to left, so a tie keeps the child later
+  in the OLD order: a one-place move, a drop and a full reverse re-insert the
+  same row a neighbour check would, while a multi-place lift, a distant swap or
+  a shuffle re-inserts the row that moved (it loses focus and running CSS
+  transitions; every other row keeps them). A swap across other rows costs two
+  moves; an adjacent swap or a lift any distance costs one.
+- **Invariant the move rule relies on: kept children's DOM order equals their
+  old vnode order.** Nothing re-reads the DOM to repair it, so a mid-leave node
+  never causes a move, an injected foreign sibling is left in place, and rows
+  outside code reordered stay reordered ([[DOC-THIRD-PARTY-DOM]]). It also means
+  a vnode's range must be its LIVE range: `ViewManager.element` follows a
+  component root to the instance's live element (a nested component can swap
+  its root after the row's vnode was cached), and `PuzzleView.elementEnd` ends a
+  failed position at its recovery marker, which mounts after the error view. A
+  stale start or a short end makes a move or a replacement splice the wrong
+  nodes: a detached root back into the list, a marker left at the old spot, or
+  a throwing `insertBefore` that empties the list. Rejected: the per-row
+  neighbour guard (re-insert any kept row whose next sibling was not the next
+  new row); it re-inserted every row between a swap's ends, pushed foreign
+  siblings to the front, and needed a registry of mid-leave elements to skip so
+  a fade-out did not reorder the survivors.
 - **The replace arm unmounts before it mounts.** A cached row or `__c[n]` subtree
   is the SAME object in both trees, so mounting first would let the outgoing
   unmount destroy the new child. The insertion ref is the first old-range node
   still in the parent afterward, else the sibling captured after the range.
   Reused vnodes also go through `keepOutgoing`/`outgoingOf`: when the new tree
   overwrites a shared vnode's links first, the old side reads a snapshot.
-- **Invariant: `newChild.el` is never null at the keyed move guard.** `mount()`
-  creates a node for every non-component kind, `unmount()` never clears `el`, a
-  component vnode takes `child.element` (its anchor comment exists before the first
-  await), and a destroyed instance is routed to a recovery arm before
-  `patchComponent`. `tests/keyed-move-el.test.js` pins this.
+- **Invariant: `newChild.el` is never null in the keyed pass.** It is both the
+  start of the range a move re-inserts and the next child's insertion ref.
+  `mount()` creates a node for every non-component kind, `unmount()` never
+  clears `el`, a component vnode takes `child.element` (its anchor comment
+  exists before the first await), and a destroyed instance is routed to a
+  recovery arm before `patchComponent`. `tests/keyed-move-el.test.js` pins this
+  and the live-range cases above.
 - Controlled `value`/`checked` re-sync from the new value on every patch,
-  including browser-drifted values (`syncControl`, shared with `patchAttrs` and
-  `reassertSelectValue`), and are re-asserted once more after an element's attrs
-  and children are in, at mount and on patch, because a `<select>`'s options and
-  a range's `min`/`max`/`step` can land after its `value`.
+  including browser-drifted values: `patchAttrs` writes an input's or textarea's
+  against the live DOM, and `syncControl` (which checks `isControlTag(vnode.tag)`
+  itself) re-asserts them once more after an element's attrs and children are
+  in, at mount and on patch, because a `<select>`'s options and a range's
+  `min`/`max`/`step` can land after its `value`. A `<select>`'s `value` takes the
+  generic attr path and reaches `syncControlValue` only after its children are
+  patched.
 
 ## Identity short-circuit ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]])
 
@@ -109,9 +157,19 @@ changed props rerun `data()`, slot-only changes only rerender.
   destroys it and refreshes the parent, reaching the same recovery arm.
 - **Unmount leave gate** is `child.__isMounted && (animations.out || __hasHideHooks)`.
   Keep `__isMounted` first: a never-mounted child takes the synchronous `destroy()`.
-- **`treeUnknown`**: when a patch throws partway, later diffs against that tree are
-  forbidden; `renderFresh` releases both aborted trees (instances, refs,
-  `outside` listeners, portals), clears only the manager's range and mounts fresh.
+- **`aborted`** (`{ range, trees } | null`): when a patch or a first mount throws
+  partway, the manager records the bracketed range and the trees it can no longer
+  trust, and later diffs against them are forbidden; `renderFresh` releases those
+  trees through `releaseNode` (instances, refs, `outside` listeners, portals),
+  clears only the recorded range and mounts fresh.
+- **Renders nest**: a child re-rendered inside its parent's patch runs a
+  `render()` of its own. The module-level `passes` counts the `render()` calls
+  on the stack, for every view; it is decremented in `render()`'s `finally`, so
+  a mount or patch that throws cannot leave it raised, and the outermost call
+  drops the pass's `outgoing` snapshots and routed-pin record. It is exported
+  because [[COMPONENT-PUZZLE-VIEW]]'s bind write reads it: a bound write that
+  arrives while it is non-zero waits for the next frame instead of rendering
+  inside the patch in progress ([[DECISION-D147-IMPLICIT-TWO-WAY-BINDING]]).
 
 ## Runtime component selection ([[DECISION-D180-COMPONENT-SLOT]])
 

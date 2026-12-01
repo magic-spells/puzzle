@@ -16,8 +16,8 @@ connections:
   - COMPONENT-PUZZLE-MODEL
   - FLOW-REACTIVITY
   - DOC-VIEW-LIFECYCLE
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T02:58:48.779Z'
+verified_sha: 6ecdcf4cdb57457c646566168c3f54b8b5dcded2
 ---
 
 # D170 — Persistent list blocks and an incremental virtual DOM
@@ -57,8 +57,11 @@ templates rebuild thousands of vnodes for zero DOM writes.
    `clockFunctions`: `timeago`) or reads a loop local of an enclosing site.
    Sites reading a relation, computed getter or deep path are
    **conservative** (checked once per model class against the schema) and
-   never cache record rows. A null or duplicate key builds uncached
-   (duplicate warns once in dev). A nested block's owner is the enclosing
+   never cache record rows. A null key builds uncached; so does each repeat
+   of a key within one pass, while the key's first occurrence keeps the row
+   state (a repeat warns once in dev). The repeats keep their key, so the
+   patcher's duplicate-key rule applies to them
+   ([[DECISION-D58-LIST-KEYING]]). A nested block's owner is the enclosing
    row, so inner blocks die with it.
 2. **`patch()` short-circuits when old and new are the same object**, except:
    a live component's `el` is refreshed from the instance, a component vnode
@@ -71,7 +74,11 @@ templates rebuild thousands of vnodes for zero DOM writes.
    children and walks through `<Portal>` children.
 3. **Static subtrees are built once** per instance (`this.__c[n]`) or per row
    (`s.c[n]`): a maximal fully-static subtree of ≥3 vnodes, or a fully static
-   `island` element's children at any size. A **dynamic** island seed is never
+   `island` element's children at any size. A handler the emitter caches, on
+   the instance ([[DECISION-D62-HANDLER-CACHING]]) or on the row (item 5),
+   counts as static, so a cell holding a row-cached handler
+   (`<td><a @click={ remove(row.id) }>…</a></td>`) is cached on the row with
+   it. A **dynamic** island seed is never
    cached — [[DECISION-D44-DOM-ISLANDS]] re-seeds on key-reset and hide/show
    remount, and a cache would replay the first render's values. Never cached:
    inside a snippet body, inside a non-lowered loop body, a subtree holding
@@ -89,8 +96,11 @@ templates rebuild thousands of vnodes for zero DOM writes.
    the current item at fire time (`remove(todo.id)` →
    `this.events.remove(s.item?.id)`). A handler reading a data root (`__d`) or
    calling a library function (`__f`) gets a fresh closure per render, and its
-   roots join the mask. Handler arguments add no other row facts:
-   `listRows` reassigns `s.item`/`s.i` every pass.
+   roots join the mask, so its cell stays dynamic. Handler arguments add no
+   other row facts: `listRows` reassigns `s.item`/`s.i` every pass. One rule
+   decides "stable for the row" (`rowStable` in `codegen/listblock.go`), asked
+   by both the handler emitter and the static-subtree classifier, so the two
+   cannot disagree about a cell.
 6. **One flush, one `data()` run** for a child that both receives a record
    prop and queries it, in either delivery order. A refresh reads
    `Store._notifySeq` and the prop revisions before `data()` runs, and
@@ -121,9 +131,9 @@ counter, fallback loop local, snippet parameter, arrow parameter) becomes
 
 - A vnode present in both old and new unkeyed lists pairs with itself (a
   cached vnode can shift index behind a variable-length unkeyed run).
-  `patchIndexedChildren` pre-scans for a reused vnode (`el != null`) not at its
-  positional partner and hands the list to `patchKeyedChildren`, which
-  re-pairs with an identity Set.
+  `patchChildren`'s one loop over both lists sees a reused vnode (`el != null`)
+  not at its positional partner and hands the list to `patchKeyedChildren`,
+  which re-pairs with an identity Set.
 - A cached vnode inside a fresh, shifted parent is reached by the incoming
   tree first; `keepOutgoing`/`outgoingOf` snapshot its links (el, component,
   instance, html nodes, portal range) so the old position releases or patches

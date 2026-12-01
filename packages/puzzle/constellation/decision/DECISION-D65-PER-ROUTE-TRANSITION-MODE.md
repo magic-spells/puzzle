@@ -1,7 +1,7 @@
 ---
 name: D65 — Per-route/per-view transitionMode, resolved destination-only
 status: verified
-verified_at: '2026-11-24T18:13:21.008Z'
+verified_at: '2026-11-30T22:20:04.042Z'
 connections:
   - DECISION-D56-OVERLAP-TRANSITIONS
   - DECISION-D30-NESTED-ROUTES
@@ -13,7 +13,7 @@ connections:
   - DOC-SPEC
 code_refs:
   - client-runtime/router/router.js
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 # D65 — Per-route/per-view `transitionMode`, resolved destination-only

@@ -7,8 +7,8 @@ summary: Module bindings in Component is, helper emission and shared component p
 connections:
   - COMPONENT-CODEGEN
   - DECISION-D180-COMPONENT-SLOT
-verified_at: '2026-11-21T18:49:58.010Z'
-verified_sha: 2166a6dbdbd6d290441b38f41a12245f62b12980
+verified_at: '2026-11-29T03:24:22.658Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # component.go

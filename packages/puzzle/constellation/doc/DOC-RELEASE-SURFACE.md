@@ -26,8 +26,8 @@ connections:
   - DECISION-D181-HASHED-OUTPUT-NAMES-AND-MODULEPRELOAD
   - DECISION-D184-STORE-OBSERVE
   - DECISION-D194-VITEST-PLUGIN
-verified_at: '2026-11-24T18:02:16.140Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:26:43.066Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # Puzzle release surface
@@ -126,6 +126,7 @@ Contract: §3–§6, §17, §18, §24, §28, §31, §43, §47, §57, §64–§67
 - Production: ES2022, minified, console stripped by default, tree-shaken function manifest, collected CSS. A usage scan ([[DECISION-D89-FEATURE-USAGE-TREESHAKE]]) over the app's `.pzl`/`.js`/`.ts` and installed packages' `.pzl` gates optional runtime behind defines: `__PUZZLE_HAS_FLIP__`, `_PORTAL__`, `_RAW_AT__`, `_RAW_HTML__`, `_RAW_SANITIZE__`, `_LAZY__`, `_SNIPPETS__`, `_COMPONENT_SLOT__`, `_CONDITIONAL_SLOT__`, `_LISTENER_OPTIONS__`, plus the config facts `_I18N__` and `_LOCALE_ROUTING__`. A compiled `.pzl` the scan never read that needs a compiled-out feature fails the build.
 - `build.splitting` puts each dynamic `import()` in `dist/chunks/`; `output: 'static'` ignores it.
 - `build.hashNames` ([[DECISION-D181-HASHED-OUTPUT-NAMES-AND-MODULEPRELOAD]]): on by default in production, `false` opts out. Unset, a file the shell does not reference keeps its fixed name with a warning; an explicit `true` fails instead. Static-import chunks get modulepreloads.
+- SPA and hybrid builds write `dist/puzzle-build.json` (`{ id, builtAt }`) and the shell's `<meta name="puzzle-build">` ([[DECISION-D203-BUILD-FILE]]); `puzzle-build.json` is a reserved public name.
 - The size banner reports per-dependency bytes and warns past 200 KB for one dependency.
 - Tailwind-first styles; public assets copy with case-insensitive collision checks; one-shot builds stage and atomically swap `dist/`.
 - Output modes (no SSR server, no hydration): SPA by default; `output: 'hybrid'` prerenders pages the SPA takes over (path routing required); `output: 'static'` ships no router or `app.js`, one module per page under `dist/_puzzle/`. Both write directory-style pages and `404.html`, honor `prerender: false` and `staticPaths` ([[DECISION-D179-STATIC-PATHS]]), write per-locale pages under prefix routing, and write `dist/sitemap.xml` when `site` is set.
@@ -135,7 +136,7 @@ Contract: §3–§6, §17, §18, §24, §28, §31, §43, §47, §57, §64–§67
 
 Commands live in `compiler/cmd/puzzle`. Global: `--no-color`; `puzzle version` = `--version` = `-v`. `build`, `dev`, `check`, `generate` and `add piece` stop when the project's installed `@magic-spells/puzzle` is across a breaking release from the CLI, naming both versions; `doctor` reports it ([[DECISION-D202-CLI-RUNTIME-VERSION-PAIR]]).
 
-- `puzzle init [app-name|path]` — `-t/--template default|static`, `-y/--yes`, `--typescript`. `default` is a single-page app; `static` is an `output: 'static'` site. Every template includes `tests/`, `vitest.config.js`, and `npm test` and `npm run preview` scripts.
+- `puzzle init|create [app-name|path]` — `-t/--template default|static`, `-y/--yes`, `--typescript`. `default` is a single-page app; `static` is an `output: 'static'` site. Every template includes `tests/`, `vitest.config.js`, and `npm test` and `npm run preview` scripts.
 - `puzzle dev [dir]` — `-p/--port` (3000), `--strict-port`, `--host`, `-o/--open`, `--fixtures`, `--profile-build`.
 - `puzzle build [dir]` — `-m/--mode production|development`, `--static`, `--hybrid`, `--fixtures` (not with prerender), `-q/--quiet` (skips the summary, page report and update notice), `--profile-build` (or `PUZZLE_PROFILE_BUILD=1`). Entry is `app/app.ts` else `app/app.js`; both is an error.
 - `puzzle preview [dir]` — `-p/--port` (4000), `--strict-port`, `--host`.

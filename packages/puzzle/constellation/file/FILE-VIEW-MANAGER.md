@@ -9,8 +9,8 @@ summary: >-
 connections:
   - COMPONENT-VIEW-MANAGER
   - DECISION-D180-COMPONENT-SLOT
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # viewManager.js
@@ -21,3 +21,4 @@ Render → diff → patch for ViewNode trees ([[COMPONENT-VIEW-MANAGER]]): DOM m
 - **Ranges, not nodes.** A vnode may span several DOM nodes (a `<Component>` selection, live HTML, a component whose root is either). Keyed moves, insertion refs and conditional replacement all use the vnode's complete range, resolved recursively through component roots (`PuzzleView.elementEnd` delegates to its own manager). Conditional replacement captures the old range before unmount and anchors on its first node still in the parent afterward.
 - **`<Component>` swaps unmount immediately** ([[DECISION-D180-COMPONENT-SLOT]]): a constructor swap tears the old instance down synchronously, bypassing hide hooks and leave animations, even through a nested component root, so the old instance is gone before the new one mounts.
 - Every `<Component>` path sits behind `__PUZZLE_HAS_COMPONENT_SLOT__`, so an app that never writes `<Component>` ships none of it.
+- **`passes` is the file's one exported mutable binding** (`export let`): the count of `render()` calls on the stack. `PuzzleView.js` reads it through the import each time a bound write lands, so it works only as a live ESM binding, not as a value copied out once.

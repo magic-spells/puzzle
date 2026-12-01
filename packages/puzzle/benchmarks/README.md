@@ -333,7 +333,7 @@ Nothing is truncated silently.
 
 Machine of record: Apple M1 Pro (10 cores, 32 GB), darwin-arm64, headless
 Chromium 151.0.7922.34, Node v25.1.0, production build (241.6 KB), 15
-iterations, medians. This is the committed `baseline.json` for 0.9.0, frozen as
+iterations, medians. This was the committed `baseline.json` for 0.9.0, frozen as
 `history/0.9.0.json`.
 
 Only the three D170 gate ops (`keyed-list/update-one`, `update-all`,

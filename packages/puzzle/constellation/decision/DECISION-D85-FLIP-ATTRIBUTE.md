@@ -11,8 +11,8 @@ connections:
   - FILE-VIEW-MANAGER
   - FILE-ANIMATE
   - FILE-SSG-SERIALIZER
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # D85 — FLIP keyed-reorder animation via a `flip` directive attribute
@@ -38,7 +38,8 @@ their own enter/leave paths. Spec: [[DOC-SPEC-VIEW]] §46.
   `cubic-bezier(0.2, 0, 0, 1)`; malformed options fall back. State is released
   on settle so author CSS stays authoritative.
 - `prefers-reduced-motion` or no WAAPI → no measurement; a list without `flip`
-  costs one scan of the pair list.
+  costs one `'flip' in attrs` check per child while pairing, and never reaches
+  `flip.js`.
 - **Inclusion is per app (D89):** the usage scan detects `flip` on elements,
   component invocations (a component vnode's props are its attrs, so
   `<PostCard … flip>` is a real flip row) and slot children, and sets

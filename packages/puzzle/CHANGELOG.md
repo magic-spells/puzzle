@@ -218,6 +218,135 @@ the capitalized `<Slot/>`, so change a lowercase `<slot>` by hand.
 `'static'` now produces a genuinely static site — no router, no `app.js`. This
 one is *not* a compile error; it silently builds a different product.
 
+## 0.10.1 — 2026-11-30
+
+Production sizes: hello-world **23.8 KB gzip** (23.9 in 0.10.0), todos
+**27.7 KB gzip** (27.8).
+
+### Changed
+
+- **A keyed reorder moves only the rows that changed position.** A keyed
+  `{#for}` keeps the longest run of rows that are still in their old order and
+  re-inserts only the others, so a swap of two distant rows re-inserts 2 rows
+  and a row lifted any distance re-inserts 1, where every row in between used
+  to be re-inserted. A one-place move, a drop and a full reverse re-insert the
+  same row as before. On a lift of more than one place, a distant swap or a
+  shuffle, the row that moved is now the one re-inserted: it loses focus, its
+  running CSS transitions stop and its keyframe animations restart, so a "move
+  to top" button inside the row loses its own focus. Every other row now keeps
+  its focus, transitions and scroll position, which it used to lose. Rows that
+  outside code reordered in the DOM without updating app state are no longer
+  put back on the next render, and a node injected among keyed rows stays
+  where it is instead of moving to the front; code that rearranges a view's
+  DOM needs `island`.
+- **A keyed re-render matches rows by position first.** Each keyed row is
+  first checked against the old row in its place, and the key maps are built
+  only when that check misses, so updating, selecting or swapping rows in a
+  long keyed list does less work. With unique keys the DOM operations are the
+  same as before.
+- **Each model schema is normalized once.** A model's fields, relationships,
+  primary key and `date()` fields are worked out the first time they are asked
+  for and shared after that, so default-keyed lists and record
+  create/update/destroy do less work per row.
+- **Form-control syncing is decided from the template's tag.** Whether an
+  element's `value` or `checked` is kept in step with the live DOM now follows
+  the tag the template wrote (`input`, `textarea`, `select`) instead of reading
+  the element's `nodeName` back from the DOM.
+- **Smaller compiled templates.** A library call compiles to
+  `__f.get("name")(…)` on the registry, a conditional whose branches are each
+  one node emits that node instead of a one-item list, and a lone list-valued
+  child is the children list itself. Across 341 templates the compiled output
+  is about half a percent smaller (−0.52% min+gzip).
+- **A row cell that holds a row-cached handler is cached with the row.** In a
+  `{#for}` row, a cell such as
+  `<td><a @click={ remove(row.id) }>…</a></td>`, whose handler reads only
+  loop variables, is now built once for the row and skipped on later renders,
+  as a cell with a view-level handler already was. A handler that also reads
+  render data keeps its cell dynamic. In a row with an unkeyed inner loop
+  (which warns in development), the cell beside that loop is now kept when the
+  inner list grows, where it used to be recreated.
+- **Internal simplifications** in the router (one record for the navigation in
+  flight), the model, the store, views and the view manager, with no behavior
+  change beyond the fixes below.
+- **Fewer allocations when a record validates, a component mounts and a view
+  is destroyed.** Field errors collect into one array, a component's enter
+  animation no longer feeds an unread `.then`, and `destroy()` clears refs
+  without first copying their keys.
+- **Testing: a hand-built `ctx.formatters` needs `get(name)`.** Compiled render
+  code now calls the registry's `get(name)` instead of reading `getAll()`. The
+  `/testing` context builds a real registry, so tests that use it are
+  unaffected; a test that passes its own `ctx.formatters` double must give it
+  a `get(name)` method.
+
+### Fixed
+
+- **A tab opened before a deploy can still navigate to a lazy route.** The
+  deploy removed the chunk files the old tab's route table names, so the
+  host answered 404 (or index.html, which the import refuses), the router
+  reported `onError` and the click did nothing. Every SPA and hybrid build now
+  writes `puzzle-build.json` (`{ "id", "builtAt" }`) beside `index.html` and
+  the same id into the shell as `<meta name="puzzle-build">`. The id is a hash
+  of the emitted files, so the same output gives the same id. When a
+  `lazy()` view or layout fails to load, the navigation still fails as before
+  (`onError` hears it, `push()` and `replace()` resolve `'error'` at the same
+  moment), and the router also fetches `puzzle-build.json`, bypassing the HTTP
+  cache. If the file names another build and nothing has navigated since, the
+  router writes the target URL as the navigation would have (a push adds an
+  entry, a replace or a pop rewrites the current one, and a guard redirect
+  does as its navigation does) and reloads it, which loads the new build at
+  that page. Everything else stays on the page as before: the same build (a
+  chunk missing from this deploy, or a mistake in the app), offline, a failed
+  request, a response that is not the build file, a shell without the meta.
+  A tab never reloads a document whose build id is the one it just reloaded
+  away from (it keeps that id in `sessionStorage`), so a host serving a stale
+  cached shell costs one wasted reload, not a loop. Memory mode, prefetch,
+  `output: 'static'` and `puzzle dev` (whose live reload already reloads open
+  tabs) are unchanged. The fix depends on the host serving a fresh
+  `index.html` after a deploy, and on it not caching `puzzle-build.json` any
+  more than `index.html`; the `puzzle add deploy` templates and `puzzle
+  preview` do both. A tab that reloads into a stale shell stays on the old
+  build until the user reloads. A root-level `public/puzzle-build.json` now
+  fails the build, as `public/app.js` does. Apps that use `lazy()` grow 183
+  bytes of JS gzip (`examples/blog`); apps that do not are unchanged in JS,
+  but every SPA and hybrid shell gains the build meta (46 bytes raw;
+  `index.html` +21 to +24 B gzip in the examples).
+- **A `data()` key named like an `Object.prototype` member is dropped when
+  `data()` stops returning it.** A key such as `toString` or `constructor`
+  stayed visible to the template after a later `data()` run left it out.
+- **`router.stop()` clears the navigation in flight.** Under locale prefix
+  routing, a locale switch after `stop()` interrupted a navigation reloads the
+  page in the address bar, not the stopped navigation's destination.
+- **A moved or replaced keyed row carries its live DOM.** When a row's root is
+  a component that later swaps its own root element (a nested view that
+  finishes async data, leaves its skeleton or shows an error view), the row
+  kept pointing at the old, detached node: a later reorder could put that node
+  back in the list or leave the live one behind, and a prepend or a same-order
+  render could throw and empty the list. A row showing the app's `errorView`
+  also ended its range before its recovery marker, so a move left the marker
+  at the old position. A row now moves, recovers and is replaced as its whole
+  live range, error view and marker included.
+- **Two `{#for}` loops side by side in one element render the right rows**
+  (broken in 0.9.0 and 0.10.0). Keyed children of one element share one key
+  space, so when the two loops' rows share a tag and a key (a star rating made
+  of two range loops of `<span>`, whose rows both key 1, 2, 3…), one element
+  was patched into two rows: the list showed the wrong rows, then threw
+  `NotFoundError`. Each old element now goes to at most one new row, and a
+  repeat of a key mounts fresh. Rows that share a key can still trade
+  elements, component state and focus, or be unmounted and mounted again
+  (exit animation, `destroyed()`/`mounted()`, local state lost); the
+  development warning says to give one loop its own keys or wrap each loop in
+  its own element.
+- **A focused, edited number field no longer destroys its view when a render
+  removes it (Chromium).** Chromium commits the typed text with a
+  `change` event as the field is removed, and the two-way bound field (D147)
+  re-rendered its view inside the render that was removing it, which threw
+  `NotFoundError` and left an empty spot where the view was. Ordinary paths hit
+  it: an inline editor closed with Escape, a list row removed while its number
+  field was focused, and a dialog closing over a field its parent owns (there
+  the dialog was lost). A bound write made during a render now renders with the
+  next frame, which also covers a render that moves or disables the field and a
+  hook that calls `focus()` inside a render. Broken since 0.5.0.
+
 ## 0.10.0 — 2026-11-20
 
 Production sizes: hello-world **23.9 KB gzip** (23.0 in 0.9.0), todos

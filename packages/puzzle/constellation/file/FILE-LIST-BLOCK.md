@@ -8,8 +8,8 @@ connections:
   - COMPONENT-VIEW-MANAGER
   - COMPONENT-PUZZLE-VIEW
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:12:29.786Z'
+verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
 ---
 
 # listBlock.js
@@ -46,10 +46,11 @@ Row-cache rules beyond the D170 dirtiness list:
   `stripSlotAttr`, so the parent's vnode never gets an `el`); a control nested
   inside a named-slot fill element is reached.
 - `loopItems` returns an array as-is and one shared empty array for anything
-  else (dev warns once per shape for a non-null non-array) — never push into what
-  it returns. `listRows` runs its input through it, so a loop over a missing
-  collection renders zero rows. `loopRange` truncates finite bounds and yields
-  nothing for a missing or non-finite bound (dev warns).
+  else (dev warns for a non-null non-array, once per object type or primitive
+  value) — never push into what it returns. `listRows` runs its input through
+  it, so a loop over a missing collection renders zero rows. `loopRange`
+  truncates a fractional bound and yields nothing for a missing or non-finite
+  bound; dev warns for a fractional or non-finite bound, never a missing one.
 
 Tests: `tests/list-block`, `list-cache-invalidation`, `list-control-replay`,
 `list-control-slot`, `list-row-identity`, `list-counters`.

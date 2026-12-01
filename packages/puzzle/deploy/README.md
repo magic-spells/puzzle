@@ -153,9 +153,17 @@ overrides for that folder (`AllowOverride All`, or at least `FileInfo`).
 - **Lazy chunks across a deploy:** with `build.splitting`, a tab opened before
   a deploy asks for the old chunk names. Do not count on the host to keep
   them: Vercel and Netlify serve the site from the newest deploy only, and
-  Cloudflare Pages makes no promise. That navigation fails until the tab
-  reloads. On your own server, keep the previous `dist/chunks/` for a while
-  after uploading the new build.
+  Cloudflare Pages makes no promise. The router recovers by itself: after a
+  failed chunk load it fetches `puzzle-build.json` (the SPA and hybrid builds
+  write it beside `index.html`) and reloads the page when the file names
+  another build. That file must never be cached, like the HTML: every template
+  here leaves it on the host's revalidating default or sends `no-cache` (the
+  Apache one names it), and none of the year-long rules match it. A
+  hand-written config must do the same, and must serve a fresh `index.html`
+  after a deploy: a tab that reloads into a stale shell stays on the old
+  build until the user reloads. On your own server, keeping the
+  previous `dist/chunks/` for a while after uploading the new build still
+  spares the open tabs a reload.
 - **Hash routing** (`routerMode: hashRouter()`) needs no fallback at all, since
   the route lives after the `#`; the caching rules still help.
 - **Magic Spells Sites** has no template yet: its config format is not

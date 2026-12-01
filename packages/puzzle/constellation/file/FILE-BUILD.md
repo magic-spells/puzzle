@@ -10,14 +10,25 @@ connections:
   - DECISION-D160-SPA-CODE-SPLITTING
   - DECISION-D181-HASHED-OUTPUT-NAMES-AND-MODULEPRELOAD
   - DECISION-D153-PUZZLE-SCRATCH-DIR
-verified_at: '2026-11-24T18:02:16.140Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-30T22:20:04.042Z'
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 notes:
   - kind: state
     text: >-
       `cfg.Env` ([[DECISION-D190-CONFIG-ENV]]) rides `passContext.env` into both prerender passes
       and static pages, and `bundleFlags.Env` into the SPA pass, the same way `i18n` is threaded;
       every pass reaches `bundleDefines`.
+  - kind: state
+    text: >-
+      0.10.1 (DECISION-D203-BUILD-FILE): `Build` calls `stampBuild(staging)` (buildfile.go) right
+      after the rewriteShell block and before the hybrid prerender, whenever mode != "static", in
+      production and --mode development alike. It hashes every staged file (path +
+      fsutil.ContentHash, WalkDir lexical order) into an 8-char id, writes `puzzle-build.json` ({id,
+      builtAt RFC 3339 UTC}) and inserts `<meta name="puzzle-build">` into the shell through
+      `insertHead` (shell.go; skipped silently with no `</head>`). Prerendered pages are therefore
+      not part of the hash and inherit the meta. `BuildFile` is in `reservedOutputNames` for every
+      mode. The dev incremental WatchBuilder never calls it; dev's one-shot fallback build does
+      (harmless). Tests: buildfile_test.go.
 ---
 
 # build.go

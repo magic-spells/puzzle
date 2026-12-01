@@ -637,9 +637,9 @@ describe('ViewManager — leave animation on component removal', () => {
 		expect([...el.querySelectorAll('li')].map((n) => n.dataset.id)).toEqual(['c', 'a']);
 	});
 
-	// The leaver must not be bubbled to the top by the move-guard: with the
-	// leaving element excluded from sibling comparisons, a pure removal produces
-	// ZERO moves, so the fading item stays exactly in its slot.
+	// The leaver must not be bubbled to the top: keyed moves are decided from old
+	// positions, never DOM neighbours, so a pure removal produces ZERO moves and
+	// the fading item stays exactly in its slot.
 	it('deleting a middle keyed item leaves it in place while it animates out', async () => {
 		class Host extends PuzzleView {
 			created() { this.setState({ order: ['a', 'b', 'c', 'd', 'e'] }); }

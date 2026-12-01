@@ -16,8 +16,8 @@ connections:
   - DOC-ROUTER
   - DOC-RELEASE-SURFACE
   - DECISION-D196-NAMED-ROUTES
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-30T22:20:04.042Z'
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 ## Context
@@ -26,7 +26,7 @@ D163 made route views lazy: a `lazy()` section downloads on first navigation, an
 
 ## Decision
 
-**Code only, through the navigation resolver.** Prefetch matches the link's path and calls `resolveRouteViews(entry)` — the same memoized resolver `#navigate` uses. No guard, constructor, `data()`, history or tree change. Dedupe is free: D163's memo shares an in-flight load and caches a fulfilled one; a rejection is not cached, so a failed prefetch is silent and the click retries and reports as a D163 failed push. Data prefetch is out of scope until route data has a server story.
+**Code only, through the navigation resolver.** Prefetch matches the link's path and calls `resolveRouteViews(entry)` — the same memoized resolver `#navigate` uses. No guard, constructor, `data()`, history or tree change. Dedupe is free: D163's memo shares an in-flight load and caches a fulfilled one; a rejection is not cached, so a failed prefetch is silent (no `onError`, no build check) and the click retries and reports as a D163 failed push. Data prefetch is out of scope until route data has a server story.
 
 **Intent, on by default.** Document-level passive listeners: `pointerover` arms a 60 ms timer for mouse and pen (cancelled by `pointerout` unless the pointer moved to one of the link's own children); `pointerType === 'touch'` and `focusin` load at once. Default-on because the cost is bounded (a chunk the user is about to ask for) and the win is in exactly the apps that chose `lazy()`.
 

@@ -1,7 +1,7 @@
 ---
 name: 'D47 — Per-navigation route snapshot: `this.route` rides the D19 gate'
 status: verified
-verified_at: '2026-11-24T18:05:31.213Z'
+verified_at: '2026-11-30T22:20:04.042Z'
 connections:
   - DECISION-D19-NAVIGATION-COMMIT
   - DECISION-D30-NESTED-ROUTES
@@ -15,7 +15,7 @@ connections:
 code_refs:
   - client-runtime/router/router.js
   - client-runtime/views/PuzzleView.js
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 # D47 — Per-navigation route snapshot: `this.route`
@@ -23,7 +23,8 @@ verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 A gating `data()` needs a route source that describes **the navigation it is gating**. Reused ancestors re-run `data()` before the commit ([[DECISION-D19-NAVIGATION-COMMIT]], [[DECISION-D30-NESTED-ROUTES]]), so `router.current` and `location` still show the old route there — an active-tab underline computed from them lags one navigation (and `location.pathname` is wrong in hash mode and meaningless in memory mode). See [[DOC-SPEC-ROUTER]] §19.
 
 ## Decision
-- The router builds one frozen `to = { path, pathname, query, hash, route (leaf node), params, chain }` per navigation, before the load phase ([[DECISION-D83-QUERY-REPLACE]] owns `query`/`hash`), and passes it to every gated `preload({ params, props, route })` / `refresh({ params, route })` — fresh views, reused ancestors, the params-only branch, and a reused layout's post-commit refresh.
+
+- The router builds one frozen `to = { path, pathname, query, hash, route (leaf node), params, chain }` per navigation, before the load phase ([[DECISION-D83-QUERY-REPLACE]] owns `query`/`hash`), and passes it to every gated load — `preload({ params, props, route })` for fresh views, `prepareRefresh({ params, route })` for reused ancestors (the params-only branch included) — and to a reused layout's post-commit `refresh({ params, route })`.
 - `PuzzleView` stores it and exposes `get route()`. An argless `refresh()` (a store change) keeps the stored snapshot. Off-router it is `null`; non-routed components take route state as props.
 - It rides the **same channel as params**, so snapshot and params always describe the same navigation, in every mode, on push, pop and initial load. Per-call state — nothing global to clear on failure.
 - Inside a prepared reused-ancestor `data()` run, `this.route` reads the **destination** snapshot while the committed one still names the live route; a render that lands mid-gate reads committed state. A reused ancestor whose sibling's load rejects keeps its committed params and snapshot ([[DECISION-D146-TRANSACTIONAL-ANCESTOR-REFRESH]]).

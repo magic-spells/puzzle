@@ -848,6 +848,18 @@ describe('PuzzleView — two-layer data()/setState semantics (Change C, SPEC §4
 		expect(v.getData().b).toBe(99);
 	});
 
+	it('1b. an omitted key named like an Object.prototype member disappears too', async () => {
+		let phase = 1;
+		const v = makeView(() => (phase === 1 ? { a: 1, toString: 'own' } : { a: 1 }));
+		await v.mount(container());
+		const before = v.getData();
+
+		phase = 2;
+		v.refresh();
+		expect(Object.hasOwn(v.getData(), 'toString')).toBe(false);
+		expect(before).toEqual({ a: 1, toString: 'own' }); // an earlier copy is unaffected
+	});
+
 	it('2. local setState state survives data() re-runs when the model omits the key', async () => {
 		const v = makeView(() => ({ n: 1 }));
 		await v.mount(container());
@@ -1022,6 +1034,35 @@ describe('PuzzleView — store reactivity (the full loop)', () => {
 		const fast = v.refresh({ params: { id: 'fresh' } }); // 1ms, newer token
 		await Promise.all([slow, fast]);
 		expect(el.textContent).toBe('fresh (after 1ms)'); // stale result discarded
+	});
+
+	it('a parent that selects the next record, then deletes the shown one, keeps its child and its local state', async () => {
+		// The parent reads no record; the child looks its own up by prop. The
+		// parent's render lands first, so the child re-runs with the new id and the
+		// store delivery for the deleted record finds it no longer subscribed.
+		const store = new Store({ todo: Todo });
+		store.createRecord('todo', { id: 't1', text: 'one' });
+		store.createRecord('todo', { id: 't2', text: 'two' });
+		const details = [];
+		class Detail extends PuzzleView {
+			created() { details.push(this); }
+			data({ props }) { return { label: this.ctx.store.findOne('todo', props.id).text }; }
+			render() { return h('p', {}, [text(`${this.getData().label}:${this.getData().draft}`)]); }
+		}
+		class Page extends PuzzleView {
+			render() { return h('main', {}, [comp(Detail, { id: this.getData().selected ?? 't1' })]); }
+		}
+		const el = container();
+		const page = await new Page(ctxWith(store)).mount(el);
+		details[0].setState('draft', 'unsaved');
+		await page.renderTick();
+
+		page.setState('selected', 't2');
+		store.findOne('todo', 't1').destroy();
+		await page.renderTick();
+
+		expect(details).toHaveLength(1);
+		expect(el.textContent).toBe('two:unsaved');
 	});
 });
 

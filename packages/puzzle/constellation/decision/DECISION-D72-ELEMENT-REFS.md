@@ -11,12 +11,12 @@ connections:
   - DOC-SPEC-VIEW
   - DECISION-D44-DOM-ISLANDS
   - DECISION-D62-HANDLER-CACHING
-verified_at: '2026-11-24T18:13:21.008Z'
+verified_at: '2026-11-29T20:34:23.789Z'
 code_refs:
   - client-runtime/views/PuzzleView.js
   - client-runtime/views/viewManager.js
   - client-runtime/ssg/serialize.js
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # D72 — Element refs: static `ref="name"` → `this.refs.name`

@@ -1,10 +1,12 @@
 ---
 name: Wrapping third-party DOM libraries — island vs shared subtree
 kind: guide
-status: built
+status: verified
 connections:
   - DECISION-D44-DOM-ISLANDS
   - COMPONENT-VIEW-MANAGER
+verified_at: '2026-11-28T20:03:00.640Z'
+verified_sha: 452186a7514abd10e5e041c96f02a605801a3ba0
 ---
 
 # Wrapping third-party DOM libraries — island vs shared subtree
@@ -24,8 +26,11 @@ The subtree stays fully reactive:
   writes survive every patch ([[COMPONENT-VIEW-MANAGER]]).
 - Reconciliation anchors on `vnode.el`, not child positions, so injected siblings
   are tolerated, **provided the framework-owned child list at that level is
-  static**. A dynamic list appends new children after injected nodes, and
-  keyed-move guards compare against foreign siblings.
+  static**. A dynamic list appends new children after injected nodes. Keyed
+  moves are decided from the rows' old order, never from DOM neighbours, so an
+  injected sibling stays where it is, and rows that outside code reordered in
+  the DOM are not put back on the next render: a library that reorders
+  framework-owned rows is restructuring, and needs `island`.
 - Don't bind a dynamic `style`/`class` on an element the library also styles; a
   change would clobber the library's writes.
 

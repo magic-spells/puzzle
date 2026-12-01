@@ -10,8 +10,8 @@ connections:
   - COMPONENT-VIEW-MANAGER
   - COMPONENT-STORE
   - DOC-SPEC-BUILD
-verified_at: '2026-11-23T03:17:08.026Z'
-verified_sha: f90f22201ff6b00245f353d5f5f90bb7634bb963
+verified_at: '2026-11-29T03:26:43.066Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # devperf.js

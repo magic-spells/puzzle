@@ -13,14 +13,15 @@ notes:
       Sibling nodes: a component may set attributes and inline styles on itself or its slotted
       children, and may create ONE node the template can pre-author (dialog-panel's
       <dialog-backdrop>). A component that inserts, moves or removes nodes among template-rendered
-      siblings is unsafe under a KEYED child list: patchKeyedChildren's move guard
-      (nextPersistentSibling) skips only leaving elements, not foreign nodes, so it re-inserts on
-      every patch. Unkeyed fixed lists survive, which is why ScrollStack works. (2) Attribute
-      drivability: many components observe few or no attributes, so the wrapper drives them from
-      mounted()/afterUpdate() (show()/hide()/setActiveTab()). That is fine for a few methods, and
-      more glue than the port when the whole API is imperative. A wrapper can only expose callbacks
-      the component actually emits. (3) Published upstream: piece.json dependencies resolve from
-      npm, so an unpublished component cannot be wrapped.
+      siblings is unsafe under a KEYED child list: keyed moves are decided from the rows' old order
+      and never re-read the DOM (framework COMPONENT-VIEW-MANAGER), so rows the component reordered
+      are not put back, a row it removed breaks the next insertion, and new rows land after any node
+      it injected at the end. Unkeyed fixed lists survive, which is why ScrollStack works. (2)
+      Attribute drivability: many components observe few or no attributes, so the wrapper drives
+      them from mounted()/afterUpdate() (show()/hide()/setActiveTab()). That is fine for a few
+      methods, and more glue than the port when the whole API is imperative. A wrapper can only
+      expose callbacks the component actually emits. (3) Published upstream: piece.json dependencies
+      resolve from npm, so an unpublished component cannot be wrapped.
   - kind: state
     text: >-
       BottomSheet: the bottom-sheet ESM bundle does not import its dialog-panel peer (sheet's does),
@@ -74,8 +75,8 @@ notes:
       present snap attribute other than center/proximity as `start`, so it would turn snapping ON.
       Upstream does NOT warn on an unknown `effect`, so a typo means no effect.
     sha: 0c470749
-verified_at: '2026-11-24T18:13:21.786Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-28T20:03:00.950Z'
+verified_sha: 452186a7514abd10e5e041c96f02a605801a3ba0
 ---
 
 # Wrap @magic-spells web components; port only when wrapping can't work

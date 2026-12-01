@@ -10,12 +10,12 @@ connections:
   - DOC-ROUTER
   - DOC-SPEC
   - DOC-SPEC-ROUTER
-verified_at: '2026-11-24T18:13:21.008Z'
+verified_at: '2026-11-30T22:20:04.042Z'
 code_refs:
   - client-runtime/router/router.js
   - client-runtime/router/modes.js
   - client-runtime/app.js
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 # D51 — One `routerBase`, applied at the path-shape boundary

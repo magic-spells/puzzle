@@ -8,7 +8,7 @@
  * not change:
  *
  *   import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
- *   const __L0 = { key: (todo) => ViewNode.keyOf(todo) };
+ *   const __L0 = { key: ViewNode.keyOf };
  *   …
  *   __l(this, this, 0, __d.filteredTodos, (s) =>
  *     new ViewNode(TodoItem, { key: s.k, todo: s.item,
@@ -34,6 +34,7 @@
 
 import { RENDER_REV } from '../renderRev.js';
 import { devperfListRows } from '../devperf.js';
+import { isControlTag } from './viewManager.js';
 
 /** @import { ViewNode } from './ViewNode.js' */
 
@@ -371,7 +372,7 @@ function revisionOf(item) {
  * caller (it holds for every class); here every field is checked against the
  * model's own schema and relationship names, ONCE per (block, constructor) — the
  * verdict is a property of the class, not of the record, and a list of 1,000
- * todos must not pay 1,000 schema walks. Formatters are display-pure by SPEC
+ * todos must not repeat the check 1,000 times. Formatters are display-pure by SPEC
  * contract and do not count.
  *
  * @param {ListBlock} block
@@ -456,11 +457,8 @@ function collectControls(vnode) {
  * @param {ViewNode[]} out
  */
 function collectInto(vnode, out) {
-	const tag = vnode.tag;
 	const attrs = vnode.attrs;
-	if (tag === 'input' || tag === 'textarea' || tag === 'select') {
-		if ('value' in attrs || 'checked' in attrs) out.push(vnode);
-	}
+	if (isControlTag(vnode.tag) && ('value' in attrs || 'checked' in attrs)) out.push(vnode);
 	if ('island' in attrs) return;
 	const children = vnode.children;
 	if (typeof children === 'string') return;
@@ -469,10 +467,10 @@ function collectInto(vnode, out) {
 
 // Two rows sharing a key within one render would share one row state: the second
 // would overwrite the first's item and both positions would render the same row.
-// The block builds both uncached instead (today's semantics, unchanged), and says
-// so once per session — dev-only, behind the inline probe, exactly like
-// viewManager's warnDuplicateKey, so production tree-shakes the helper and its
-// once-state away.
+// The first occurrence keeps the row state (and its cache); every later one is
+// built uncached from a throwaway row. The block says so once per session —
+// dev-only, behind the inline probe, exactly like viewManager's
+// warnDuplicateKey, so production tree-shakes the helper and its once-state away.
 let warnedDuplicateListKey = false;
 /** @param {unknown} key */
 function warnDuplicateListKey(key) {
@@ -480,6 +478,6 @@ function warnDuplicateListKey(key) {
 	warnedDuplicateListKey = true;
 	console.warn(
 		`[puzzle] duplicate key ${JSON.stringify(key)} in one {#for} pass — keys must be unique ` +
-			'within a list; the duplicate rows render uncached and reconcile positionally.'
+			'within a list; every repeat of the key renders uncached.'
 	);
 }

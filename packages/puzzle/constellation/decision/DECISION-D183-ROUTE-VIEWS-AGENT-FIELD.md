@@ -12,8 +12,8 @@ connections:
   - DECISION-D87-ROUTE-GUARDS
   - DECISION-D84-HEAD-MANAGEMENT
   - DECISION-D177-LOCALE-URL-PREFIXES
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-30T22:20:04.042Z'
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
 
 # D183 — router.views and the agent route field

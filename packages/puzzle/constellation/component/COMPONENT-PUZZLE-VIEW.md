@@ -17,8 +17,8 @@ connections:
   - DECISION-D188-TICK
   - DECISION-D191-SET-STATE-GET-STATE
   - DECISION-D197-SHARE
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 notes:
   - kind: state
     text: >-
@@ -120,10 +120,13 @@ page's place.
 
 A hand-written `render()` returning null clears its tree and holds the position
 with a comment, anchored after `elementEnd` (the end of the component's complete
-DOM range, through `<Component>` roots); `element` is the first node. `__moveTo`
-relocates a live instance when a conditional routed outlet parks or adopts it.
-Destruction releases pinned routed children even for a preloaded owner with no
-manager.
+DOM range, through `<Component>` roots); `element` is the first node. A failed
+position's range runs from the error view's first node to its recovery marker
+(`__failedPlaceholder`), which the error view mounts before, so `elementEnd` is
+the marker and a keyed move or a replacement carries the two together as the
+row's range. `__moveTo` relocates a live instance when a conditional routed
+outlet parks or adopts it. Destruction releases pinned routed children even for
+a preloaded owner with no manager.
 
 ## Refs and two-way binding
 
@@ -133,9 +136,15 @@ manager.
 coerces (`v` string, `vn` number with `''` → `null` and NaN skipped, `c` boolean),
 then writes: local → `setState` + `refresh`; record (duck-typed `update` + string
 `_type`; this file never imports model.js) → validated `update()`; plain object →
-mutate + repaint. Failures report as `phase: 'bind'`. Two dev-only diagnostics:
-a `data()` commit reverting a bound local key, and a bound plain object replaced
-without the value (checked only after the next completed render).
+mutate + repaint. The local and plain-object refresh is synchronous unless a
+render is on the stack: while the view manager's exported `passes` is non-zero,
+`#bindWrite` sets `#rerunData` and calls `#scheduleRender()` instead, so the
+re-run happens in the next frame's `flushUpdates()`. A rejected write and a
+synchronous refresh's `data()` failure report as `phase: 'bind'`; a `data()`
+failure in that frame's re-run reports as `phase: 'refresh'`. Two dev-only
+diagnostics: a `data()` commit reverting a bound local key, and a bound plain
+object replaced without the value (checked only after the next completed
+render).
 
 ## Internal members
 

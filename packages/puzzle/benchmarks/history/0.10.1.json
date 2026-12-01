@@ -1,0 +1,1519 @@
+{
+	"meta": {
+		"version": "0.10.1",
+		"machine": "Apple M1 Pro, 10 cores, 32 GB",
+		"builtAt": "2026-11-29T20:51:49.170Z",
+		"platform": "darwin-arm64",
+		"nodeVersion": "v26.12.0",
+		"browserVersion": "151.0.7922.34",
+		"buildMode": "production",
+		"bundleKb": 245.5,
+		"commit": "3bbc10a1",
+		"dirty": false
+	},
+	"ops": {
+		"keyed-list/create/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 17.5,
+			"paintMs": 49.6,
+			"cdpTaskMs": 53.89,
+			"cdpLayoutMs": 16.163,
+			"cdpStyleMs": 7.059,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 1000,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/update-every-10th/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 1.5,
+			"paintMs": 8,
+			"cdpTaskMs": 9.178,
+			"cdpLayoutMs": 1.433,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 100,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/swap-rows/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 0.7,
+			"paintMs": 7.4,
+			"cdpTaskMs": 8.575,
+			"cdpLayoutMs": 0.573,
+			"cdpStyleMs": 0.179,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 0,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/clear/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 5.4,
+			"paintMs": 6.3,
+			"cdpTaskMs": 7.269,
+			"cdpLayoutMs": 0.123,
+			"cdpStyleMs": 0.038,
+			"counters": {
+				"mountedNodes": 0,
+				"views": 1,
+				"records": 0,
+				"childDataRuns": 0,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/update-one/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 0.5,
+			"paintMs": 6.6,
+			"cdpTaskMs": 7.643,
+			"cdpLayoutMs": 0.63,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 1,
+				"handlers": "inline",
+				"klDomMutations": 2,
+				"klRowsTouched": 1
+			}
+		},
+		"keyed-list/update-all/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 8.1,
+			"paintMs": 24,
+			"cdpTaskMs": 30.463,
+			"cdpLayoutMs": 8.132,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 1000,
+				"handlers": "inline",
+				"klDomMutations": 2000,
+				"klRowsTouched": 1000
+			}
+		},
+		"keyed-list/reorder/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 4.6,
+			"paintMs": 37.1,
+			"cdpTaskMs": 41.974,
+			"cdpLayoutMs": 15.09,
+			"cdpStyleMs": 7.459,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 0,
+				"handlers": "inline",
+				"klDomMutations": 1998,
+				"klRowsTouched": 0
+			}
+		},
+		"keyed-list/create/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 148.5,
+			"paintMs": 425.2,
+			"cdpTaskMs": 427.478,
+			"cdpLayoutMs": 133.087,
+			"cdpStyleMs": 79.987,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 10000,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/update-every-10th/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 13.9,
+			"paintMs": 46.8,
+			"cdpTaskMs": 48.876,
+			"cdpLayoutMs": 14.896,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 1000,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/swap-rows/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 7.6,
+			"paintMs": 40,
+			"cdpTaskMs": 41.774,
+			"cdpLayoutMs": 6.619,
+			"cdpStyleMs": 1.626,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 0,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/clear/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 44.6,
+			"paintMs": 45.7,
+			"cdpTaskMs": 47.222,
+			"cdpLayoutMs": 0.116,
+			"cdpStyleMs": 0.037,
+			"counters": {
+				"mountedNodes": 0,
+				"views": 1,
+				"records": 0,
+				"childDataRuns": 0,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/create/50000": {
+			"scenario": "keyed-list",
+			"size": 50000,
+			"iterations": 15,
+			"scriptMs": 709.9,
+			"paintMs": 2094.3,
+			"cdpTaskMs": 2103.921,
+			"cdpLayoutMs": 621.68,
+			"cdpStyleMs": 435.105,
+			"counters": {
+				"mountedNodes": 350000,
+				"views": 50001,
+				"records": 50000,
+				"childDataRuns": 50000,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/update-every-10th/50000": {
+			"scenario": "keyed-list",
+			"size": 50000,
+			"iterations": 15,
+			"scriptMs": 67.6,
+			"paintMs": 232.4,
+			"cdpTaskMs": 239.995,
+			"cdpLayoutMs": 78.747,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 350000,
+				"views": 50001,
+				"records": 50000,
+				"childDataRuns": 5000,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/swap-rows/50000": {
+			"scenario": "keyed-list",
+			"size": 50000,
+			"iterations": 15,
+			"scriptMs": 28.4,
+			"paintMs": 205.5,
+			"cdpTaskMs": 212.439,
+			"cdpLayoutMs": 39.433,
+			"cdpStyleMs": 10.048,
+			"counters": {
+				"mountedNodes": 350000,
+				"views": 50001,
+				"records": 50000,
+				"childDataRuns": 0,
+				"handlers": "inline"
+			}
+		},
+		"keyed-list/clear/50000": {
+			"scenario": "keyed-list",
+			"size": 50000,
+			"iterations": 15,
+			"scriptMs": 261.8,
+			"paintMs": 262.9,
+			"cdpTaskMs": 272.526,
+			"cdpLayoutMs": 0.14,
+			"cdpStyleMs": 0.039,
+			"counters": {
+				"mountedNodes": 0,
+				"views": 1,
+				"records": 0,
+				"childDataRuns": 0,
+				"handlers": "inline"
+			}
+		},
+		"virtual-list/create/1000": {
+			"scenario": "virtual-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 5,
+			"paintMs": 7,
+			"cdpTaskMs": 8.175,
+			"cdpLayoutMs": 0.461,
+			"cdpStyleMs": 0.271,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 1000
+			}
+		},
+		"virtual-list/update-every-10th/1000": {
+			"scenario": "virtual-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 0.3,
+			"paintMs": 1.1,
+			"cdpTaskMs": 2.444,
+			"cdpLayoutMs": 0.137,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 1000
+			}
+		},
+		"virtual-list/swap-rows/1000": {
+			"scenario": "virtual-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 0.3,
+			"paintMs": 1.2,
+			"cdpTaskMs": 2.548,
+			"cdpLayoutMs": 0.119,
+			"cdpStyleMs": 0.067,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 1000
+			}
+		},
+		"virtual-list/clear/1000": {
+			"scenario": "virtual-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 0.7,
+			"paintMs": 1.5,
+			"cdpTaskMs": 2.583,
+			"cdpLayoutMs": 0.141,
+			"cdpStyleMs": 0.058,
+			"counters": {
+				"mountedNodes": 2,
+				"views": 1,
+				"records": 0
+			}
+		},
+		"virtual-list/create/10000": {
+			"scenario": "virtual-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 32.9,
+			"paintMs": 34.7,
+			"cdpTaskMs": 39.174,
+			"cdpLayoutMs": 0.413,
+			"cdpStyleMs": 0.245,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 10000
+			}
+		},
+		"virtual-list/update-every-10th/10000": {
+			"scenario": "virtual-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 1.3,
+			"paintMs": 2.2,
+			"cdpTaskMs": 3.412,
+			"cdpLayoutMs": 0.132,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 10000
+			}
+		},
+		"virtual-list/swap-rows/10000": {
+			"scenario": "virtual-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 0.5,
+			"paintMs": 1.5,
+			"cdpTaskMs": 2.354,
+			"cdpLayoutMs": 0.113,
+			"cdpStyleMs": 0.064,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 10000
+			}
+		},
+		"virtual-list/clear/10000": {
+			"scenario": "virtual-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 8.3,
+			"paintMs": 9.3,
+			"cdpTaskMs": 10.53,
+			"cdpLayoutMs": 0.138,
+			"cdpStyleMs": 0.059,
+			"counters": {
+				"mountedNodes": 2,
+				"views": 1,
+				"records": 0
+			}
+		},
+		"virtual-list/create/50000": {
+			"scenario": "virtual-list",
+			"size": 50000,
+			"iterations": 15,
+			"scriptMs": 170.5,
+			"paintMs": 172.5,
+			"cdpTaskMs": 174.206,
+			"cdpLayoutMs": 0.417,
+			"cdpStyleMs": 0.255,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 50000
+			}
+		},
+		"virtual-list/update-every-10th/50000": {
+			"scenario": "virtual-list",
+			"size": 50000,
+			"iterations": 15,
+			"scriptMs": 6.1,
+			"paintMs": 7.1,
+			"cdpTaskMs": 9.666,
+			"cdpLayoutMs": 0.138,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 50000
+			}
+		},
+		"virtual-list/swap-rows/50000": {
+			"scenario": "virtual-list",
+			"size": 50000,
+			"iterations": 15,
+			"scriptMs": 1.2,
+			"paintMs": 2.3,
+			"cdpTaskMs": 4.965,
+			"cdpLayoutMs": 0.114,
+			"cdpStyleMs": 0.063,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 50000
+			}
+		},
+		"virtual-list/clear/50000": {
+			"scenario": "virtual-list",
+			"size": 50000,
+			"iterations": 15,
+			"scriptMs": 48.3,
+			"paintMs": 49.2,
+			"cdpTaskMs": 51.841,
+			"cdpLayoutMs": 0.13,
+			"cdpStyleMs": 0.054,
+			"counters": {
+				"mountedNodes": 2,
+				"views": 1,
+				"records": 0
+			}
+		},
+		"virtual-list/fast-scroll/50000": {
+			"scenario": "virtual-list",
+			"size": 50000,
+			"iterations": 15,
+			"scriptMs": 73.2,
+			"paintMs": 81.5,
+			"cdpTaskMs": 28.102,
+			"cdpLayoutMs": 3.686,
+			"cdpStyleMs": 2.196,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 50000
+			}
+		},
+		"virtual-list/native-scroll/50000": {
+			"scenario": "virtual-list",
+			"size": 50000,
+			"iterations": 1,
+			"scriptMs": 74.9,
+			"paintMs": 74.9,
+			"cdpTaskMs": 24.113,
+			"cdpLayoutMs": 3.516,
+			"cdpStyleMs": 2.076,
+			"counters": {
+				"mountedNodes": 177,
+				"views": 26,
+				"records": 50000,
+				"vlGeometryOk": 1,
+				"vlWindowMatchesScroll": 1
+			}
+		},
+		"subscriptions/update-one/precision": {
+			"scenario": "subscriptions",
+			"size": 100,
+			"iterations": 15,
+			"scriptMs": 0,
+			"paintMs": 0.2,
+			"cdpTaskMs": 1.814,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 509,
+				"views": 101,
+				"records": 10000,
+				"notified": 0,
+				"watchers": 100,
+				"expectedNotified": 0
+			}
+		},
+		"subscriptions/update-one/fanout": {
+			"scenario": "subscriptions",
+			"size": 100,
+			"iterations": 15,
+			"scriptMs": 3.1,
+			"paintMs": 4.9,
+			"cdpTaskMs": 6.484,
+			"cdpLayoutMs": 0.635,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 509,
+				"views": 101,
+				"records": 10000,
+				"notified": 100,
+				"watchers": 100,
+				"expectedNotified": 100
+			}
+		},
+		"async-waterfall/remount/20": {
+			"scenario": "async-waterfall",
+			"size": 20,
+			"iterations": 15,
+			"scriptMs": null,
+			"paintMs": 758.3,
+			"cdpTaskMs": 51.028,
+			"cdpLayoutMs": 10.707,
+			"cdpStyleMs": 2.675,
+			"counters": {
+				"mountedNodes": 69,
+				"views": 21,
+				"records": 0,
+				"maxInFlight": 1,
+				"cells": 20,
+				"verdict": "SERIALIZED"
+			}
+		},
+		"handlers-inline/click-select/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 1,
+			"scriptMs": 1,
+			"paintMs": 5.1,
+			"cdpTaskMs": 6.316,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0.101,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 1,
+				"handlers": "inline"
+			}
+		},
+		"handlers-inline/click-remove/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 1,
+			"scriptMs": 1,
+			"paintMs": 8.9,
+			"cdpTaskMs": 9.752,
+			"cdpLayoutMs": 0.501,
+			"cdpStyleMs": 0.07,
+			"counters": {
+				"mountedNodes": 6993,
+				"views": 1000,
+				"records": 999,
+				"childDataRuns": 0,
+				"handlers": "inline"
+			}
+		},
+		"handlers-inline/create/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 16.5,
+			"paintMs": 48.1,
+			"cdpTaskMs": 52.646,
+			"cdpLayoutMs": 15.726,
+			"cdpStyleMs": 6.947,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 1000,
+				"handlers": "inline"
+			}
+		},
+		"handlers-inline/update-every-10th/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 1.5,
+			"paintMs": 7.5,
+			"cdpTaskMs": 8.264,
+			"cdpLayoutMs": 1.234,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 100,
+				"handlers": "inline"
+			}
+		},
+		"handlers-inline/swap-rows/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 0.8,
+			"paintMs": 6.4,
+			"cdpTaskMs": 7.463,
+			"cdpLayoutMs": 0.521,
+			"cdpStyleMs": 0.155,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 0,
+				"handlers": "inline"
+			}
+		},
+		"handlers-inline/select-row/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 0.7,
+			"paintMs": 4.9,
+			"cdpTaskMs": 5.84,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0.038,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 1,
+				"handlers": "inline"
+			}
+		},
+		"handlers-stable/click-select/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 1,
+			"scriptMs": 1,
+			"paintMs": 5.1,
+			"cdpTaskMs": 6.122,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0.035,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 1,
+				"handlers": "stable"
+			}
+		},
+		"handlers-stable/click-remove/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 1,
+			"scriptMs": 0.8,
+			"paintMs": 9,
+			"cdpTaskMs": 9.999,
+			"cdpLayoutMs": 0.485,
+			"cdpStyleMs": 0.082,
+			"counters": {
+				"mountedNodes": 6993,
+				"views": 1000,
+				"records": 999,
+				"childDataRuns": 0,
+				"handlers": "stable"
+			}
+		},
+		"handlers-stable/create/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 17,
+			"paintMs": 49.4,
+			"cdpTaskMs": 54.247,
+			"cdpLayoutMs": 15.77,
+			"cdpStyleMs": 7.279,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 1000,
+				"handlers": "stable"
+			}
+		},
+		"handlers-stable/update-every-10th/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 1.5,
+			"paintMs": 7.5,
+			"cdpTaskMs": 8.321,
+			"cdpLayoutMs": 1.27,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 100,
+				"handlers": "stable"
+			}
+		},
+		"handlers-stable/swap-rows/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 0.8,
+			"paintMs": 6.2,
+			"cdpTaskMs": 7.246,
+			"cdpLayoutMs": 0.476,
+			"cdpStyleMs": 0.149,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 0,
+				"handlers": "stable"
+			}
+		},
+		"handlers-stable/select-row/1000": {
+			"scenario": "keyed-list",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 0.7,
+			"paintMs": 5,
+			"cdpTaskMs": 5.988,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0.037,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1001,
+				"records": 1000,
+				"childDataRuns": 1,
+				"handlers": "stable"
+			}
+		},
+		"handlers-inline/create/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 154,
+			"paintMs": 431.7,
+			"cdpTaskMs": 433.486,
+			"cdpLayoutMs": 138.111,
+			"cdpStyleMs": 74.23,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 10000,
+				"handlers": "inline"
+			}
+		},
+		"handlers-inline/update-every-10th/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 13.7,
+			"paintMs": 47.1,
+			"cdpTaskMs": 49.064,
+			"cdpLayoutMs": 14.982,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 1000,
+				"handlers": "inline"
+			}
+		},
+		"handlers-inline/swap-rows/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 8,
+			"paintMs": 41.1,
+			"cdpTaskMs": 42.1,
+			"cdpLayoutMs": 6.828,
+			"cdpStyleMs": 1.664,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 0,
+				"handlers": "inline"
+			}
+		},
+		"handlers-inline/select-row/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 4.4,
+			"paintMs": 12.8,
+			"cdpTaskMs": 14.411,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0.037,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 1,
+				"handlers": "inline"
+			}
+		},
+		"handlers-stable/create/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 154.3,
+			"paintMs": 432.8,
+			"cdpTaskMs": 436.861,
+			"cdpLayoutMs": 138.83,
+			"cdpStyleMs": 72.5,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 10000,
+				"handlers": "stable"
+			}
+		},
+		"handlers-stable/update-every-10th/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 14.2,
+			"paintMs": 47.8,
+			"cdpTaskMs": 50.422,
+			"cdpLayoutMs": 15.15,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 1000,
+				"handlers": "stable"
+			}
+		},
+		"handlers-stable/swap-rows/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 8,
+			"paintMs": 40.4,
+			"cdpTaskMs": 42.041,
+			"cdpLayoutMs": 6.573,
+			"cdpStyleMs": 1.583,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 0,
+				"handlers": "stable"
+			}
+		},
+		"handlers-stable/select-row/10000": {
+			"scenario": "keyed-list",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 4.5,
+			"paintMs": 12.7,
+			"cdpTaskMs": 14.299,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0.036,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 10001,
+				"records": 10000,
+				"childDataRuns": 1,
+				"handlers": "stable"
+			}
+		},
+		"deep-nest/update-leaf/1536": {
+			"scenario": "deep-nest",
+			"size": 1536,
+			"iterations": 15,
+			"scriptMs": 0.1,
+			"paintMs": 1.9,
+			"cdpTaskMs": 3.722,
+			"cdpLayoutMs": 0.181,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 4608,
+				"views": 1537,
+				"records": 1537,
+				"nodeDataRuns": 1,
+				"nodes": 1536,
+				"nestDepth": 24,
+				"nestBranches": 64
+			}
+		},
+		"deep-nest/update-branch-root/1536": {
+			"scenario": "deep-nest",
+			"size": 1536,
+			"iterations": 15,
+			"scriptMs": 0.1,
+			"paintMs": 1.9,
+			"cdpTaskMs": 5.136,
+			"cdpLayoutMs": 0.243,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 4608,
+				"views": 1537,
+				"records": 1537,
+				"nodeDataRuns": 1,
+				"nodes": 1536,
+				"nestDepth": 24,
+				"nestBranches": 64
+			}
+		},
+		"deep-nest/update-global/1536": {
+			"scenario": "deep-nest",
+			"size": 1536,
+			"iterations": 15,
+			"scriptMs": 9.1,
+			"paintMs": 17.6,
+			"cdpTaskMs": 19.991,
+			"cdpLayoutMs": 5.501,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 4608,
+				"views": 1537,
+				"records": 1537,
+				"nodeDataRuns": 1536,
+				"nodes": 1536,
+				"nestDepth": 24,
+				"nestBranches": 64
+			}
+		},
+		"write-storm/burst/10000": {
+			"scenario": "write-storm",
+			"size": 5000,
+			"iterations": 15,
+			"scriptMs": 3.9,
+			"paintMs": 16.1,
+			"cdpTaskMs": 6.236,
+			"cdpLayoutMs": 0.119,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 19,
+				"views": 1,
+				"records": 10000,
+				"stormWrites": 5000,
+				"stormFlushes": 1,
+				"stormDirtyFlushes": 1,
+				"stormWakeups": 1,
+				"stormPersistCalls": 0
+			}
+		},
+		"write-storm/burst-persist/10000": {
+			"scenario": "write-storm",
+			"size": 5000,
+			"iterations": 15,
+			"scriptMs": 3.9,
+			"paintMs": 19.3,
+			"cdpTaskMs": 17.734,
+			"cdpLayoutMs": 0.147,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 19,
+				"views": 1,
+				"records": 10000,
+				"stormWrites": 5000,
+				"stormFlushes": 1,
+				"stormDirtyFlushes": 1,
+				"stormWakeups": 1,
+				"stormPersistCalls": 1
+			}
+		},
+		"islands/shell-renders/20000": {
+			"scenario": "islands",
+			"size": 20000,
+			"iterations": 15,
+			"scriptMs": 690.2,
+			"paintMs": 690.2,
+			"cdpTaskMs": 673.76,
+			"cdpLayoutMs": 5.477,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 20100,
+				"views": 1,
+				"records": 0,
+				"islandCount": 100,
+				"islandDescendants": 200,
+				"islandNodes": 20000,
+				"islandViolations": 0,
+				"islandChildVnodesPerRender": 20000,
+				"shellDidMutate": 1
+			}
+		},
+		"formatters/rerender/10000": {
+			"scenario": "formatters",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 36.4,
+			"paintMs": 36.4,
+			"cdpTaskMs": 150.331,
+			"cdpLayoutMs": 48.871,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 40000,
+				"views": 1,
+				"records": 10000,
+				"fmtRows": 10000,
+				"fmtFormatted": 1,
+				"fmtDateTimeFormats": 0,
+				"fmtRelativeTimeFormats": 0,
+				"fmtFormatterCalls": 0
+			}
+		},
+		"formatters/rerender-raw/10000": {
+			"scenario": "formatters",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 27.7,
+			"paintMs": 27.7,
+			"cdpTaskMs": 130.456,
+			"cdpLayoutMs": 50.102,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 40000,
+				"views": 1,
+				"records": 10000,
+				"fmtRows": 10000,
+				"fmtFormatted": 0,
+				"fmtDateTimeFormats": 0,
+				"fmtRelativeTimeFormats": 0,
+				"fmtFormatterCalls": 0
+			}
+		},
+		"formatters/count-intl/10000": {
+			"scenario": "formatters",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 42.9,
+			"paintMs": 42.9,
+			"cdpTaskMs": 156.558,
+			"cdpLayoutMs": 50.192,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 40000,
+				"views": 1,
+				"records": 10000,
+				"fmtRows": 10000,
+				"fmtFormatted": 1,
+				"fmtDateTimeFormats": 0,
+				"fmtRelativeTimeFormats": 0,
+				"fmtFormatterCalls": 20000
+			}
+		},
+		"route-churn/navigate-burst/100": {
+			"scenario": "route-churn",
+			"size": 100,
+			"iterations": 15,
+			"scriptMs": null,
+			"paintMs": 32.2,
+			"cdpTaskMs": 35.257,
+			"cdpLayoutMs": 4.287,
+			"cdpStyleMs": 2.587,
+			"counters": {
+				"mountedNodes": 20,
+				"views": 7,
+				"records": 0,
+				"rcCommits": 100,
+				"rcLeafMounts": 100,
+				"rcLeafDataRuns": 100,
+				"rcLayoutRenders": 200,
+				"rcLayoutDataRuns": 100,
+				"rcAncestorRenders": 1200,
+				"rcAncestorDataRuns": 600,
+				"rcAncestorMutations": 700,
+				"rcChromeMutations": 300,
+				"rcLeafMutations": 0
+			}
+		},
+		"route-churn/params-burst/100": {
+			"scenario": "route-churn",
+			"size": 100,
+			"iterations": 15,
+			"scriptMs": null,
+			"paintMs": 17.4,
+			"cdpTaskMs": 21.308,
+			"cdpLayoutMs": 3.265,
+			"cdpStyleMs": 0.281,
+			"counters": {
+				"mountedNodes": 20,
+				"views": 7,
+				"records": 0,
+				"rcCommits": 100,
+				"rcLeafMounts": 0,
+				"rcLeafDataRuns": 100,
+				"rcLayoutRenders": 100,
+				"rcLayoutDataRuns": 100,
+				"rcAncestorRenders": 600,
+				"rcAncestorDataRuns": 600,
+				"rcAncestorMutations": 0,
+				"rcChromeMutations": 0,
+				"rcLeafMutations": 200
+			}
+		},
+		"listener-churn/rerender/1000/churn": {
+			"scenario": "listener-churn",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 43.5,
+			"paintMs": 44.4,
+			"cdpTaskMs": 53.328,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1,
+				"records": 0,
+				"handlers": "churn",
+				"lcRows": 1000,
+				"lcRenders": 20
+			}
+		},
+		"listener-churn/rerender/1000/stable": {
+			"scenario": "listener-churn",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 42.7,
+			"paintMs": 43.3,
+			"cdpTaskMs": 51.126,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1,
+				"records": 0,
+				"handlers": "stable",
+				"lcRows": 1000,
+				"lcRenders": 20
+			}
+		},
+		"listener-churn/rerender/1000/none": {
+			"scenario": "listener-churn",
+			"size": 1000,
+			"iterations": 15,
+			"scriptMs": 42.4,
+			"paintMs": 43,
+			"cdpTaskMs": 50.769,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1,
+				"records": 0,
+				"handlers": "none",
+				"lcRows": 1000,
+				"lcRenders": 20
+			}
+		},
+		"listener-churn/rerender/10000/churn": {
+			"scenario": "listener-churn",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 449.5,
+			"paintMs": 450.7,
+			"cdpTaskMs": 453.686,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 1,
+				"records": 0,
+				"handlers": "churn",
+				"lcRows": 10000,
+				"lcRenders": 20
+			}
+		},
+		"listener-churn/count-listeners/10000/churn": {
+			"scenario": "listener-churn",
+			"size": 10000,
+			"iterations": 3,
+			"scriptMs": 445.3,
+			"paintMs": 446.3,
+			"cdpTaskMs": 450.007,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 1,
+				"records": 0,
+				"handlers": "churn",
+				"lcRows": 10000,
+				"lcRenders": 20,
+				"lcAddListener": 0,
+				"lcRemoveListener": 0,
+				"lcListenerCallsPerRender": 0
+			}
+		},
+		"listener-churn/rerender/10000/stable": {
+			"scenario": "listener-churn",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 455.8,
+			"paintMs": 457.9,
+			"cdpTaskMs": 459.117,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 1,
+				"records": 0,
+				"handlers": "stable",
+				"lcRows": 10000,
+				"lcRenders": 20
+			}
+		},
+		"listener-churn/count-listeners/10000/stable": {
+			"scenario": "listener-churn",
+			"size": 10000,
+			"iterations": 3,
+			"scriptMs": 455.4,
+			"paintMs": 457.5,
+			"cdpTaskMs": 460.696,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 1,
+				"records": 0,
+				"handlers": "stable",
+				"lcRows": 10000,
+				"lcRenders": 20,
+				"lcAddListener": 0,
+				"lcRemoveListener": 0,
+				"lcListenerCallsPerRender": 0
+			}
+		},
+		"listener-churn/rerender/10000/none": {
+			"scenario": "listener-churn",
+			"size": 10000,
+			"iterations": 15,
+			"scriptMs": 452.1,
+			"paintMs": 453.1,
+			"cdpTaskMs": 456.175,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 1,
+				"records": 0,
+				"handlers": "none",
+				"lcRows": 10000,
+				"lcRenders": 20
+			}
+		},
+		"listener-churn/count-listeners/10000/none": {
+			"scenario": "listener-churn",
+			"size": 10000,
+			"iterations": 3,
+			"scriptMs": 452.8,
+			"paintMs": 453.8,
+			"cdpTaskMs": 454.933,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 70000,
+				"views": 1,
+				"records": 0,
+				"handlers": "none",
+				"lcRows": 10000,
+				"lcRenders": 20,
+				"lcAddListener": 0,
+				"lcRemoveListener": 0,
+				"lcListenerCallsPerRender": 0
+			}
+		},
+		"listener-churn/click-select/churn": {
+			"scenario": "listener-churn",
+			"size": 1000,
+			"iterations": 1,
+			"scriptMs": 0,
+			"paintMs": 0,
+			"cdpTaskMs": 9.832,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0.035,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1,
+				"records": 0,
+				"handlers": "churn",
+				"lcRows": 1000,
+				"lcRenders": 20
+			}
+		},
+		"listener-churn/click-select/stable": {
+			"scenario": "listener-churn",
+			"size": 1000,
+			"iterations": 1,
+			"scriptMs": 0,
+			"paintMs": 0,
+			"cdpTaskMs": 8.373,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0.037,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1,
+				"records": 0,
+				"handlers": "stable",
+				"lcRows": 1000,
+				"lcRenders": 20
+			}
+		},
+		"listener-churn/click-select/none": {
+			"scenario": "listener-churn",
+			"size": 1000,
+			"iterations": 1,
+			"scriptMs": 0,
+			"paintMs": 0,
+			"cdpTaskMs": 1.317,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 7000,
+				"views": 1,
+				"records": 0,
+				"handlers": "none",
+				"lcRows": 1000,
+				"lcRenders": 20
+			}
+		},
+		"form-state/rerender/200": {
+			"scenario": "form-state",
+			"size": 200,
+			"iterations": 15,
+			"scriptMs": 16.4,
+			"paintMs": 16.9,
+			"cdpTaskMs": 19.337,
+			"cdpLayoutMs": 0,
+			"cdpStyleMs": 0,
+			"counters": {
+				"mountedNodes": 2400,
+				"views": 1,
+				"records": 1,
+				"fsFields": 200,
+				"fsSelectOptions": 8,
+				"fsSchemaFields": 24,
+				"fsKeystrokes": 0,
+				"fsRenders": 20,
+				"fsDataRuns": 20,
+				"fsInputValueWrites": 0,
+				"fsSelectValueWrites": 0,
+				"fsSchemaNormalizations": 0
+			}
+		},
+		"form-state/rerender-dirty/200": {
+			"scenario": "form-state",
+			"size": 200,
+			"iterations": 15,
+			"scriptMs": 23.7,
+			"paintMs": 29,
+			"cdpTaskMs": 31.789,
+			"cdpLayoutMs": 1.908,
+			"cdpStyleMs": 1.172,
+			"counters": {
+				"mountedNodes": 2400,
+				"views": 1,
+				"records": 1,
+				"fsFields": 200,
+				"fsSelectOptions": 8,
+				"fsSchemaFields": 24,
+				"fsKeystrokes": 0,
+				"fsRenders": 20,
+				"fsDataRuns": 20,
+				"fsInputValueWrites": 4000,
+				"fsSelectValueWrites": 4000,
+				"fsSchemaNormalizations": 0
+			}
+		},
+		"form-state/type-local/200": {
+			"scenario": "form-state",
+			"size": 200,
+			"iterations": 15,
+			"scriptMs": 145.9,
+			"paintMs": 147.9,
+			"cdpTaskMs": 155.643,
+			"cdpLayoutMs": 0.213,
+			"cdpStyleMs": 0.021,
+			"counters": {
+				"mountedNodes": 2400,
+				"views": 1,
+				"records": 1,
+				"fsFields": 200,
+				"fsSelectOptions": 8,
+				"fsSchemaFields": 24,
+				"fsKeystrokes": 200,
+				"fsRenders": 200,
+				"fsDataRuns": 0,
+				"fsInputValueWrites": 0,
+				"fsSelectValueWrites": 0,
+				"fsSchemaNormalizations": 0
+			}
+		},
+		"form-state/type-store/200": {
+			"scenario": "form-state",
+			"size": 200,
+			"iterations": 15,
+			"scriptMs": 148,
+			"paintMs": 150.2,
+			"cdpTaskMs": 157.982,
+			"cdpLayoutMs": 0.22,
+			"cdpStyleMs": 0.023,
+			"counters": {
+				"mountedNodes": 2400,
+				"views": 1,
+				"records": 1,
+				"fsFields": 200,
+				"fsSelectOptions": 8,
+				"fsSchemaFields": 24,
+				"fsKeystrokes": 200,
+				"fsRenders": 200,
+				"fsDataRuns": 200,
+				"fsInputValueWrites": 0,
+				"fsSelectValueWrites": 0,
+				"fsSchemaNormalizations": 200
+			}
+		},
+		"form-state/type-event/200": {
+			"scenario": "form-state",
+			"size": 200,
+			"iterations": 1,
+			"scriptMs": 2,
+			"paintMs": 4.4,
+			"cdpTaskMs": 8.66,
+			"cdpLayoutMs": 0.448,
+			"cdpStyleMs": 0.027,
+			"counters": {
+				"mountedNodes": 2400,
+				"views": 1,
+				"records": 1,
+				"fsFields": 200,
+				"fsSelectOptions": 8,
+				"fsSchemaFields": 24,
+				"fsKeystrokes": 2,
+				"fsRenders": 2,
+				"fsDataRuns": 1,
+				"fsInputValueWrites": 0,
+				"fsSelectValueWrites": 0,
+				"fsSchemaNormalizations": 1
+			}
+		},
+		"flip-churn/shuffle/500": {
+			"scenario": "flip-churn",
+			"size": 500,
+			"iterations": 15,
+			"scriptMs": 70.5,
+			"paintMs": 70.5,
+			"cdpTaskMs": 212.51,
+			"cdpLayoutMs": 98.264,
+			"cdpStyleMs": 63.275,
+			"counters": {
+				"mountedNodes": 1500,
+				"views": 1,
+				"records": 0,
+				"flipRows": 500,
+				"flipArm": 1,
+				"flipMeasured": 500,
+				"flipAnimated": 500,
+				"flipSkipped": 0,
+				"flipCancelled": 0
+			}
+		},
+		"flip-churn/shuffle-noflip/500": {
+			"scenario": "flip-churn",
+			"size": 500,
+			"iterations": 15,
+			"scriptMs": 0.9,
+			"paintMs": 0.9,
+			"cdpTaskMs": 6.163,
+			"cdpLayoutMs": 0.322,
+			"cdpStyleMs": 0.075,
+			"counters": {
+				"mountedNodes": 1500,
+				"views": 1,
+				"records": 0,
+				"flipRows": 500,
+				"flipArm": 0,
+				"flipMeasured": 0,
+				"flipAnimated": 0,
+				"flipSkipped": 0,
+				"flipCancelled": 0
+			}
+		},
+		"flip-churn/interrupt/500": {
+			"scenario": "flip-churn",
+			"size": 500,
+			"iterations": 15,
+			"scriptMs": 474.1,
+			"paintMs": 474.1,
+			"cdpTaskMs": 609.821,
+			"cdpLayoutMs": 256.553,
+			"cdpStyleMs": 267.266,
+			"counters": {
+				"mountedNodes": 1500,
+				"views": 1,
+				"records": 0,
+				"flipRows": 500,
+				"flipArm": 1,
+				"flipMeasured": 2000,
+				"flipAnimated": 2000,
+				"flipSkipped": 0,
+				"flipCancelled": 1500
+			}
+		}
+	}
+}

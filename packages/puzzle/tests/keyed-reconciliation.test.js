@@ -11,6 +11,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ViewManager } from '../client-runtime/views/viewManager.js';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
 import { ViewNode } from '../client-runtime/views/ViewNode.js';
+import { listRows as __l, loopRange as __r } from '../client-runtime/views/listBlock.js';
+import { Store } from '../client-runtime/datastore/store.js';
+import { PuzzleModel, Puzzle } from '../client-runtime/model.js';
 
 const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
 const text = (value) => new ViewNode('text', { value });
@@ -111,12 +114,172 @@ describe('keyed identity — type-preserving (tag, key) pairs', () => {
 		expect(warn).not.toHaveBeenCalled();
 	});
 
+	it('siblings sharing a key under different tags keep their own nodes when they swap', () => {
+		const tree = (tags) => h('ul', {}, tags.map((tag) => h(tag, { key: 'k' }, [text(tag)])));
+		const { vm, container } = mount(tree(['li', 'p']));
+		const [li, p] = container.querySelector('ul').children;
+		vm.render(tree(['p', 'li']));
+		const after = container.querySelector('ul').children;
+		expect(after[0]).toBe(p);
+		expect(after[1]).toBe(li);
+	});
+
+	it('a re-render with every keyed row in place builds no key map', () => {
+		// A row key reaching Map#set can only be keyIndex's set(key, index): the dev
+		// duplicate-key check keeps keys in a Set. The unkeyed head must not put the
+		// rows out of step.
+		const keys = ['k1', 'k2', 'k3'];
+		const row = (k) => h('li', { key: k }, [text(k)]);
+		const tree = () => h('ul', {}, [h('li', {}, [text('head')]), ...keys.map(row)]);
+		const { vm } = mount(tree());
+		const set = vi.spyOn(Map.prototype, 'set');
+		vm.render(tree());
+		expect(set.mock.calls.filter(([k]) => keys.includes(k))).toEqual([]);
+	});
+
 	it('a genuine duplicate (same tag AND same key) still warns', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const { vm } = mount(list(['dup', 'dup']));
 		vm.render(list(['dup', 'dup'])); // keyed patch pass detects the real duplicate
 		expect(warn).toHaveBeenCalledTimes(1);
 		expect(warn.mock.calls[0][0]).toContain('duplicate key');
+	});
+});
+
+describe('keyed moves — only rows off the longest in-order run move', () => {
+	const keys = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+	/** Render `next` over `keys` and list the rows already in the list it re-inserts. */
+	function moves(next) {
+		const { vm, container } = mount(list(keys));
+		const ul = container.querySelector('ul');
+		const insert = ul.insertBefore;
+		const moved = [];
+		ul.insertBefore = function (node, ref) {
+			if (node.parentNode === this) moved.push(node.textContent);
+			return insert.call(this, node, ref);
+		};
+		vm.render(list(next));
+		expect([...ul.children].map((li) => li.textContent)).toEqual(next.map(stamp));
+		return moved;
+	}
+
+	it('an adjacent swap re-inserts the row that moves down', () => {
+		expect(moves([0, 1, 2, 4, 3, 5, 6, 7, 8, 9])).toEqual([stamp(3)]);
+	});
+
+	it('a swap of two distant rows moves those two, not the rows between them', () => {
+		expect(moves([0, 8, 2, 3, 4, 5, 6, 7, 1, 9])).toHaveLength(2);
+	});
+
+	it('lifting a row to the top moves that one row', () => {
+		expect(moves([5, 0, 1, 2, 3, 4, 6, 7, 8, 9])).toHaveLength(1);
+	});
+
+	it('removals and inserts that keep the order move nothing', () => {
+		expect(moves([0, 2, 10, 3, 4, 5, 6, 7, 9, 11])).toHaveLength(0);
+	});
+});
+
+// Two `{#for}` loops side by side spread their rows into one children list, and
+// keyed children of one element share one key space, so two new rows can pair
+// with the same old child. Each old child is claimed once: the first claim keeps
+// the element and a repeat mounts fresh. The trees transcribe pzlc output.
+describe('two {#for} loops in one element — each old child is claimed once', () => {
+	/** Every child of `parent` is the same element as before, index by index. */
+	const expectSame = (parent, before) => {
+		expect(parent.children).toHaveLength(before.length);
+		before.forEach((el, i) => expect(parent.children[i]).toBe(el));
+	};
+
+	// <p>{#for 1...on}<span class="on">★</span>{/for}{#for 1...(5 - on)}<span class="off">☆</span>{/for}</p>,
+	// and with `<b>|</b>` between the loops when `bar` is '|'
+	const stars = (on, bar) =>
+		h('p', {}, [
+			...__r(1, on).map((__i) => h('span', { key: __i, class: 'on' }, [text('★')])),
+			...(bar ? [h('b', {}, [text(bar)])] : []),
+			...__r(1, 5 - on).map((__i) => h('span', { key: __i, class: 'off' }, [text('☆')])),
+		]);
+
+	/** Mount at 3, re-render unchanged, then walk the rating, checking every step. */
+	function rate(bar) {
+		vi.spyOn(console, 'warn').mockImplementation(() => {}); // the dev duplicate-key warning
+		const { vm, container } = mount(stars(3, bar));
+		const p = container.querySelector('p');
+		const shows = (on) => '★'.repeat(on) + bar + '☆'.repeat(5 - on);
+		expect(p.textContent).toBe(shows(3));
+
+		const before = [...p.children];
+		vm.render(stars(3, bar));
+		expectSame(p, before);
+
+		for (const on of [4, 2, 5, 0, 3, 1, 4]) {
+			vm.render(stars(on, bar));
+			expect(p.textContent, `on = ${on}`).toBe(shows(on));
+			const classes = [...p.querySelectorAll('span')].map((s) => s.className);
+			expect(classes, `on = ${on}`).toEqual([...Array(on).fill('on'), ...Array(5 - on).fill('off')]);
+		}
+	}
+
+	it('a star rating: two range loops of <span>', () => rate(''));
+
+	it('a star rating with an unkeyed sibling between the loops', () => rate('|'));
+
+	it('[span:1] → [span:1, span:1] keeps the first element and mounts the second', () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const { vm, container } = mount(h('p', {}, [h('span', { key: 1 }, [text('a')])]));
+		const p = container.querySelector('p');
+		const [first] = p.children;
+		vm.render(h('p', {}, [h('span', { key: 1 }, [text('a')]), h('span', { key: 1 }, [text('b')])]));
+		expect(p.textContent).toBe('ab');
+		expect(p.children[0]).toBe(first);
+	});
+
+	it('two record loops whose ids overlap, rows cached by listRows', () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		class Admin extends PuzzleModel {
+			static schema = { id: Puzzle.number().primary(), name: Puzzle.string() };
+		}
+		class User extends PuzzleModel {
+			static schema = { id: Puzzle.number().primary(), name: Puzzle.string() };
+		}
+		const store = new Store({ admin: Admin, user: User });
+		const record = (type) => (id) => store.findOne(type, id) ?? store.createRecord(type, { id, name: `${type}${id}` });
+
+		// <ul>
+		//   {#for a in admins}<li class="admin">{ a.name }</li>{/for}
+		//   {#for u in users}<li class="user">{ u.name }</li>{/for}
+		// </ul>
+		// `view` stands in for the compiled view's `this`, which holds the row blocks.
+		const view = {};
+		const META = { key: ViewNode.keyOf, fields: ['name'] };
+		const people = (admins, users) =>
+			h('ul', {}, [
+				...__l(view, view, 0, admins, (s) => h('li', { key: s.k, class: 'admin' }, [text(s.item.name)]), META),
+				...__l(view, view, 1, users, (s) => h('li', { key: s.k, class: 'user' }, [text(s.item.name)]), META),
+			]);
+
+		// [admin ids, user ids] per render; the second render changes nothing.
+		const STEPS = [
+			[[1, 2, 3], [2, 3, 4]],
+			[[1, 2, 3], [2, 3, 4]],
+			[[1, 3], [1, 2, 3, 4]],
+			[[], [3, 2, 1]],
+			[[2, 3, 4], [4]],
+			[[3, 2], [2, 3]],
+			[[1, 2, 3], []],
+		];
+		const { vm, container } = mount(people([], []));
+		const ul = container.querySelector('ul');
+		let before;
+		for (const [step, [a, u]] of STEPS.entries()) {
+			const admins = a.map(record('admin'));
+			const users = u.map(record('user'));
+			vm.render(people(admins, users));
+			if (step === 1) expectSame(ul, before);
+			const names = [...ul.children].map((li) => li.textContent);
+			expect(names, `step ${step}`).toEqual([...admins, ...users].map((r) => r.name));
+			before = [...ul.children];
+		}
 	});
 });
 

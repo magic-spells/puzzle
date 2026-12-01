@@ -24,8 +24,9 @@ transitions:
   - from: idle
     to: matching
     guard: >-
-      not a committed same-path no-op (resolves ok at once), not a duplicate of the in-flight target
-      (joins its promise), and not inside the commit window (deferred)
+      not a committed same-path no-op (resolves ok at once), not a push to an in-flight push's
+      target or a replace of the committed path while a push rebuilds it (both join that push's
+      promise), and not inside the commit window (deferred)
     action: a request from push(), replace(), an intercepted link click, popstate/go(), or navigation zero
   - from: matching
     to: unmatched
@@ -40,7 +41,10 @@ transitions:
   - from: matching
     to: loading
     guard: matched with an empty guard chain
-    action: claim the token and stay synchronous through view construction — no await, no microtask
+    action: >-
+      claim the token; a chain with no lazy() marker stays synchronous through view construction —
+      no await, no microtask — while one with markers awaits their resolver (one microtask even when
+      the code is already loaded)
   - from: guarding
     to: loading
     guard: every guard returned undefined or true
@@ -139,8 +143,20 @@ connections:
   - DECISION-D159-ROUTER-MODE-FACTORIES
   - DECISION-D182-NAVIGATION-RESULT
   - DECISION-D196-NAMED-ROUTES
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-30T22:20:04.042Z'
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
+notes:
+  - kind: state
+    text: >-
+      0.10.1 (D203): a lazy() rejection still takes loading → failed, and push()/replace() resolve
+      'error' at the same moment as before. Afterwards, outside memory mode and unless the page's
+      build id is the one this tab last reloaded away from (sessionStorage.puzzleBuild), the router
+      fetches puzzle-build.json; when its id differs from the shell's puzzle-build meta and no
+      navigation has started since, it commits the location only (URL, title, departure scroll save;
+      no tree, no router.current), records the page's id and reloads the document. Navigation #0
+      included. The same id, a failed request, a body without an id, storage that throws or a
+      superseded navigation leave the machine in 'failed'. See DOC-SPEC-ROUTER §62 and
+      DECISION-D203-BUILD-FILE.
 ---
 
 # Navigation state machine

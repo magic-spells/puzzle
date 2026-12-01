@@ -2,10 +2,10 @@
 
 A SPA-first JavaScript framework with single-file components, reactive data binding, and Go-based compilation.
 
-**[▶ Live demo](https://puzzle-music-demo.vercel.app/)** — the [music example app](examples/music) built with Puzzle.
+**[▶ Live demo](https://puzzle-music-demo.magicspells.io/)** — the [music example app](examples/music) built with Puzzle.
 
 - **~200 ms production builds** — compile, bundle, Tailwind, and minify, end to end (todos example, Apple Silicon)
-- **Small apps, honestly measured** — a minimal app is 23.9 KB gzip with the router, store, and validation included, not just a view layer; the complete todos example ships at 27.8 KB gzip. Regenerated every release by `npm run measure:size`
+- **Small apps, honestly measured** — a minimal app is 23.8 KB gzip with the router, store, and validation included, not just a view layer; the complete todos example ships at 27.7 KB gzip. Regenerated every release by `npm run measure:size`
 - **Zero JavaScript toolchain** — the CLI is one prebuilt Go binary; no Babel, no bundler config, no postinstall scripts
 
 ## Quick start
@@ -43,7 +43,7 @@ client runtime and the CLI:
 npm install -D @magic-spells/puzzle
 ```
 
-> **Status: 0.10.0** — the current release. The browser runtime, Go
+> **Status: 0.10.1** — the current release. The browser runtime, Go
 > compiler, static generator, and CLI are implemented and covered by Go,
 > Vitest/jsdom, type, package, example, and browser-focused checks.
 >
@@ -76,7 +76,7 @@ npm install -D @magic-spells/puzzle
 - **Prerendered `:param` routes** — `staticPaths` lists a route's pages at build time (`/blog/:slug` becomes one page per post, per language), as an array, a function, or a model name
 - **Runtime component selection** — `<Component is={ cards[embed.type] }>` picks one of the constructors the file imports; no registry, no runtime module lookup
 - **Hooks for tests and tools** — `router.push()` resolves a `NavigationResult` instead of rejecting, `router.views` lists every page (with an optional `agent` description per route), `store.observe()` watches records from outside a view, and `await app.idle()` waits for the app to go quiet
-- **On-demand route views** — `view: lazy(() => import('./views/Admin.pzl'))` in the route table downloads a view or layout on demand, guards first. A link to an unguarded lazy route starts the download when the pointer rests on it, a finger touches it or keyboard focus reaches it; `data-prefetch="off"` on a link or `prefetch: false` in the app config turns that off
+- **On-demand route views** — `view: lazy(() => import('./views/Admin.pzl'))` in the route table downloads a view or layout on demand under `build: { splitting: true }`, guards first. A link to an unguarded lazy route starts the download when the pointer rests on it, a finger touches it or keyboard focus reaches it; `data-prefetch="off"` on a link or `prefetch: false` in the app config turns that off
 - **Virtual DOM** with efficient diffing, pk-aware list keying, and `{#for}` rows and static markup cached between renders
 - **Built-in view & component animations** (Web Animations API), including visibility-triggered enters and app lifecycle hooks
 - **Route transitions**: sequential by default; overlapping cross-fades and shared-element morphs *(experimental — see below)*
@@ -321,7 +321,7 @@ See [constellation/doc/DOC-TEMPLATE-SYNTAX.md](constellation/doc/DOC-TEMPLATE-SY
 
 **Event modifiers** (`prevent`, `stop`, `once`, and key filters like `:enter`/`:escape`) stack; the canonical order is key-gate → once-spend → preventDefault → stopPropagation → handler. `passive` and `capture` set the native listener options (D187); `passive` with `prevent` is a compile error.
 
-**Dynamic URL attributes** (`href={ url }`, `src="{ path }"`, …) never carry `javascript:` or `vbscript:`, and `data:` only in image positions: a blocked value leaves the attribute off, in the browser and in prerendered HTML alike, with a warning in development (D186). Static attributes you write yourself are left as written. See [constellation/doc/DOC-SPEC.md](constellation/doc/DOC-SPEC.md) §5.
+**Dynamic URL attributes** (`href={ url }`, `src="{ path }"`, …) never carry `javascript:` or `vbscript:`, and `data:` only in image positions: a blocked value leaves the attribute off, in the browser and in prerendered HTML alike, with a warning in development (D186). Static attributes you write yourself are left as written. See [constellation/doc/DOC-SPEC.md](constellation/doc/DOC-SPEC.md) §6.
 
 ### Slots & Nested Routing
 
@@ -817,11 +817,32 @@ new deploy writes new ones, and a tab still holding the previous entry will
 ask for the chunk names that entry graph was built with. Keep the previous
 `dist/chunks/` files available for a support window after a deploy, or deploy
 immutably (each build to its own directory, with the old one still served). If a
-lazy chunk does 404, the failure is contained the way any other pre-commit route
-failure is: nothing commits, the page the user is on stays put, and the loader
-rejection reports through `onError` as the `navigation` phase. A rejected import
-is never cached, so the next attempt loads again — and once the client reloads,
-it asks for the chunk names the current build wrote.
+lazy chunk is gone anyway (a 404, or an index.html fallback the import refuses),
+the router reports the failure through `onError` as the `navigation` phase and
+fails in place as any pre-commit failure does. It also checks whether a new
+build replaced the open one, and when it has, writes the target URL and reloads
+it, so the tab lands on the page it asked for in the current build.
+
+That check is the build file. An SPA or hybrid build writes
+`dist/puzzle-build.json`, `{ "id": "…", "builtAt": "<ISO 8601 UTC>" }`, and the
+same id into the shell as `<meta name="puzzle-build" content="…">`; the id is a
+hash of the emitted files. After a failed lazy load the router fetches the file
+from the app's base, bypassing the HTTP cache, and reloads only when its id
+differs from the page's. The same build (a chunk this deploy is itself
+missing, or an error in the app), a failed request, a response that is not the
+file and a page with no meta all stay put. A tab never reloads a document whose
+build id is the one it just reloaded away from (kept in `sessionStorage`), so a
+host serving a stale cached shell costs one wasted reload, not a loop. A rolling
+deploy that serves two builds by turns can still bounce a tab between them. The fix
+depends on the host serving a fresh `index.html` after a deploy: a tab that
+reloads into a stale shell stays on the old build until the user reloads.
+**Hosts must serve `puzzle-build.json` uncached, like `index.html`**:
+`no-cache` or a revalidating default, never a long `max-age`, or a cached copy
+hides the deploy from open tabs. The `puzzle add deploy` templates and `puzzle
+preview` already do; a hand-written host config must keep the file out of its
+long-lived cache rules. Static output writes no build file, `puzzle dev` relies
+on its live reload instead, and `public/puzzle-build.json` is a reserved name.
+A rejected import is never cached, so the next attempt loads again.
 
 On an interactive terminal, `build` and `dev` also mention newer Puzzle releases.
 The notice is printed from a cached answer and **never waits on the network** —
@@ -910,7 +931,7 @@ one and stops with an error. `puzzle check --fix` rewrites them in `app/` and
 `tests/`, then type-checks. A site it cannot rewrite safely is listed for you
 to finish by hand.
 
-The full CLI surface (see [constellation/doc/DOC-SPEC.md](constellation/doc/DOC-SPEC.md) §13): `init`, `generate`, `add`, `check`, `doctor`, and `info` join `dev` and `build`.
+The full CLI surface (see [constellation/doc/DOC-SPEC.md](constellation/doc/DOC-SPEC.md) §13): `init`, `generate`, `add`, `check`, `preview`, `upgrade`, `version`, `doctor`, and `info` join `dev` and `build`.
 
 ```bash
 # Scaffold a project; omitting the name prompts only in an interactive terminal.

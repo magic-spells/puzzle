@@ -15,8 +15,8 @@ connections:
   - DOC-RELEASE-SURFACE
   - COMPONENT-COMPILER-CLI
   - FLOW-BUILD
-verified_at: '2026-11-25T22:11:29.047Z'
-verified_sha: f3e1bd53c1ece77a3d5f9c14c44f234531faa7cb
+verified_at: '2026-11-29T03:26:43.066Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 ---
 
 # Release flow

@@ -1792,11 +1792,12 @@ func TestPublicChunksDirAllowedWithoutSplitting(t *testing.T) {
 }
 
 // TestBuildRejectsReservedPublicNames proves a root-level public asset whose
-// name collides with a compiler output (app.js / app.js.map / styles.css) fails
-// the build — the copy would otherwise silently overwrite the bundle/stylesheet.
-// Nested occurrences and other assets (index.html) stay allowed.
+// name collides with a compiler output (app.js / app.js.map / styles.css /
+// puzzle-build.json) fails the build — the copy would otherwise silently
+// overwrite the bundle, stylesheet or build file. Nested occurrences and other
+// assets (index.html) stay allowed.
 func TestBuildRejectsReservedPublicNames(t *testing.T) {
-	for _, name := range []string{"app.js", "app.js.map", "styles.css"} {
+	for _, name := range []string{"app.js", "app.js.map", "styles.css", "puzzle-build.json"} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			publicDir := filepath.Join(root, "app", "public")
@@ -2013,8 +2014,8 @@ export default [
 	}
 	publicShell := readFile(t, filepath.Join(root, "app", "public", "index.html"))
 	distShell := readFile(t, filepath.Join(root, "dist", "index.html"))
-	if distShell != publicShell {
-		t.Error("prerender:false root route should rewrite the public index shell byte-for-byte")
+	if strings.Replace(distShell, buildMeta(t, root)+"\n", "", 1) != publicShell {
+		t.Error("prerender:false root route should rewrite the public index shell byte-for-byte, the build id aside")
 	}
 }
 
@@ -2398,8 +2399,8 @@ globalThis.__loadLazy = () => import('./lib/lazy.js');`,
 					}
 				}
 			} else if !tt.hashed {
-				if want := readFile(t, filepath.Join(root, "app", "public", "index.html")); source != want {
-					t.Fatal("fixed-name shell bytes changed")
+				if want := readFile(t, filepath.Join(root, "app", "public", "index.html")); strings.Replace(source, buildMeta(t, root)+"\n", "", 1) != want {
+					t.Fatal("fixed-name shell bytes changed beyond the build id")
 				}
 			}
 		})
@@ -2806,7 +2807,9 @@ func TestSplitShellWithoutRecognizedEntrySkipsPreloads(t *testing.T) {
 	if err := Build(root, Options{}); err != nil {
 		t.Fatal(err)
 	}
-	if got := readFile(t, filepath.Join(root, "dist", "index.html")); got != shell {
+	// Only the build id joins it, on its own line before </head>.
+	want := strings.Replace(shell, "</head>", "\n"+buildMeta(t, root)+"\n</head>", 1)
+	if got := readFile(t, filepath.Join(root, "dist", "index.html")); got != want {
 		t.Fatalf("shell without a recognized entry changed: %s", got)
 	}
 }

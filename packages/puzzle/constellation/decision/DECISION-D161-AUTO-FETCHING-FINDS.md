@@ -15,8 +15,8 @@ connections:
   - DOC-DATASTORE
   - DOC-SPEC-DATA
   - DECISION-D193-SERVER-QUERIES
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 code_refs:
   - client-runtime/datastore/adapter.js
   - client-runtime/datastore/store.js

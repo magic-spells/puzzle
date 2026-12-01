@@ -13,8 +13,8 @@ connections:
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
   - DECISION-D62-HANDLER-CACHING
   - TEST-COMPILER-CODEGEN
-verified_at: '2026-11-21T18:49:58.010Z'
-verified_sha: 2166a6dbdbd6d290441b38f41a12245f62b12980
+verified_at: '2026-11-29T03:24:22.658Z'
+verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 notes:
   - kind: state
     text: >-
@@ -39,7 +39,7 @@ the file:
   threaded through emission.
 - **Every member step, index step and method call is guarded** (`?.`), handler
   arguments included. A library call lowers to
-  `(__f["name"] || __f.__missing("name"))(…)` (the D43 guard); a method stays the
+  `__f.get("name")(…)` (the D43 guard); a method stays the
   same JavaScript method; `Math.*` and the other allowed globals stay verbatim,
   except `Object.keys`/`values`/`entries` take their first argument as
   `(<arg> ?? {})` (`objectGlobalArgs`) so a missing value yields `[]`; a free

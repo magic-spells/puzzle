@@ -15,6 +15,20 @@ connections:
   - DECISION-D196-NAMED-ROUTES
 verified_at: '2026-11-01T19:25:13.521Z'
 verified_sha: eec9ac3752f9949b92e3d63609700f34a3ae241f
+notes:
+  - kind: state
+    text: >-
+      Open tab after a deploy (0.10.1, D203): a deploy that renames or removes lazy chunks leaves
+      already-open tabs pointing at files that are gone. When a lazy route view fails to load, the
+      router fetches puzzle-build.json (written by puzzle build beside index.html) and, when it
+      names a newer build than the page's puzzle-build meta, finishes the navigation as a document
+      load of the target (URL written as the navigation would, then location.reload()), so the user
+      lands on the page they asked for in the new build. Otherwise the navigation fails in place as
+      before. onError always hears the failure. A tab never reloads a document whose build id is the
+      one it just reloaded away from (kept in sessionStorage), so a host serving a stale cached
+      shell costs one wasted reload, not a loop; that tab stays on the old build until the user
+      reloads. Hosts must serve puzzle-build.json uncached and a fresh index.html after a deploy
+      (the deploy templates do). Contract: DOC-SPEC-ROUTER §62.
 ---
 
 How to route a Puzzle app: routes, params, layouts, nested routes, links, URL-backed state, guards, scroll, modes, base paths, locales and 404s. The binding rules are [[DOC-SPEC-ROUTER]]; the § numbers below point there.

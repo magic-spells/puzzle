@@ -24,15 +24,15 @@ connections:
   - DOC-EVENTS
   - DOC-THIRD-PARTY-DOM
   - DOC-TESTING
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 ---
 
 # ViewManager DOM patching, events, and bindings
 
 The node-level contract of [[COMPONENT-VIEW-MANAGER]]: what the patcher does to real DOM,
 and what it promises not to touch. Run with
-`npx vitest run tests/vdom tests/patch- tests/keyed tests/list- tests/static-cache tests/event- tests/binding tests/mount- tests/first-mount-throw tests/raw-html tests/url-safety tests/component-slot`.
+`npx vitest run tests/vdom tests/patch- tests/svg-text-element tests/inline-svg tests/keyed tests/list- tests/static-cache tests/component-prop-bailout tests/component-slot tests/raw-html tests/dom-islands tests/event- tests/outside-modifier tests/url-safety tests/binding tests/bind-plain-object-containment tests/mount- tests/first-mount-throw tests/failed-child-under-cached-vnode tests/virtual-scroll-example`.
 
 - **Patching** (`vdom*`, `patch-*`, `svg-text-element`, `inline-svg`): attributes,
   properties and children; form values set as properties; controlled `select` values;
@@ -61,7 +61,15 @@ and what it promises not to touch. Run with
 - **URL safety** (`url-safety`, D186): dynamic URL bindings drop script schemes.
 - **Two-way binding** (`binding`, `bind-plain-object-containment`, D147): local state,
   record, plain object and primitive bind roots, the coercion matrix, handler
-  memoization.
+  memoization. A `change`-committed write is rendered before a `submit` in the same
+  task (the handler sees the new derived total and an enabled submit button), which
+  fails if every bound write waits for a frame. The block "a change fired inside a
+  patch" mocks `Element.prototype.remove` to act like Chromium's, which jsdom never
+  does: removing a subtree that holds the focused, edited field fires `change` on it
+  first, and throws `NotFoundError` if a listener already took the node out. A render
+  removing the edited field (local and plain-object arms) and a wrapper hiding its
+  slot over a field its parent owns each keep the view alive and render the write;
+  the wrapper case is the one a per-view "patch running" flag fails.
 - **Mount-failure ownership** (`mount-*`, `first-mount-throw`,
   `failed-child-under-cached-vnode`): a throwing enter hook leaves the mounted tree
   alone; first-mount recovery survives a same-turn parent re-render, a superseding
@@ -72,5 +80,7 @@ and what it promises not to touch. Run with
 
 Gotcha: `binding`, `raw-html`, `url-safety`, `component-slot` and
 `virtual-scroll-example` read compiled fixtures that `npm run pretest` generates
-(`npm test` runs it; `tests/fixtures/virtual-scroll/` is gitignored); a bare
-`npx vitest run` on a fresh clone fails those lanes until pretest has run once.
+(`npm test` runs it). The first four are committed, so they go stale after a codegen
+change until pretest runs again; `tests/fixtures/virtual-scroll/` is gitignored, so a
+bare `npx vitest run` on a fresh clone fails `virtual-scroll-example` until pretest
+has run once.

@@ -14,8 +14,8 @@ connections:
   - DECISION-D161-AUTO-FETCHING-FINDS
   - DECISION-D184-STORE-OBSERVE
   - DECISION-D189-AGENT-HOOKS
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T03:12:29.786Z'
+verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
 notes:
   - kind: state
     text: >-
@@ -53,7 +53,7 @@ Reactive record registry (`client-runtime/datastore/store.js`) for the configure
 - `_notify(type, id)` bumps `_notifySeq` and stamps it into `_pendingKeys` (`Map<key, seq>`) for both the collection key and the record key. Anything sampling pending keys (`testing/settled.js`, devperf) iterates `.keys()`.
 - `_deliverNotifications` gathers first (`subscriber → highest seq`), then calls `sub.onStoreChange(seq)`; function subscribers are called with no argument. Subscribers added mid-delivery are not notified for that batch; subscribers removed mid-delivery are re-checked against the key set they were gathered from and skipped — the only guard a `store.observe()` callback has.
 - **`observe(type, [id,] fn)`** ([[DECISION-D184-STORE-OBSERVE]]) links a fresh wrapper closure straight into `subscribersByKey`/`keysBySubscriber` — a function subscriber outside `withTracking`, so no reset, no request map, no fetch. The wrapper clears `_tracking` while `fn` runs, so reads inside it are never credited to a suspended async `data()`. The key is spelled as `_findOneLocal`/`_notify` spell it. `stop()` is `_dropSubscription(key, wrapper)`. There is no observe-specific emission. DevTools reports observers as `'fn'`.
-- `flush()` delivers each subscriber once in isolation (sync throws and function-subscriber rejections are logged, delivery continues), writes pending persistence, then (dev) reports the batch to devperf and the DevTools bridge behind inline probes. Scheduling is the shared `scheduler.js` frame (rAF plus a 220 ms fallback timer; a timer alone when hidden).
+- `flush()` delivers each subscriber once in isolation (sync throws and function-subscriber rejections are logged, delivery continues) and (dev) reports the batch to devperf and the DevTools bridge behind inline probes, then writes pending persistence. Scheduling is the shared `scheduler.js` frame (rAF plus a 220 ms fallback timer; a timer alone when hidden).
 - **Render revision** (D170, `renderRev.js`): `_notify` stamps its sequence onto the record's `RENDER_REV` Symbol (defined non-enumerable at `_instantiate`, value 0, so every record has one hidden class). The revision never advances apart from a notification. A removal misses the lookup (deleted before notify), and the lookup uses `recordsByType`, not `_typeMap` (which would create a collection). `MUTATION_REVISIONS` (D125, model.js) answers a different question — which fields changed since a request went out.
 - **`_notifySeq` is also the dedupe mark** (D161, D170). Every mutation path (`update`, `createRecord`, `removeRecord`, `_upsert`, the save response) mutates first and calls `_notify` second, synchronously, so a `data()` run has seen every sequence at or below `_notifySeq` as read when it starts. Core refresh/prepare and the adapter's settle pass read it there; the committing view stamps it on `_settleMark`, and delivering a batch at or below the mark is skipped. Read before `data()`, the mark can only under-stamp: a change queued during the run is delivered.
 

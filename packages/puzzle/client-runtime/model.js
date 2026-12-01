@@ -194,8 +194,8 @@ export class PuzzleValidationError extends Error {
 }
 
 /**
- * Validate a single field's value against its normalized descriptor, returning
- * the field's errors in declared-rule order (constellation/doc/DOC-SPEC.md §20).
+ * Validate a single field's value against its normalized descriptor, appending
+ * the field's errors to `errors` in declared-rule order (constellation/doc/DOC-SPEC.md §20).
  *
  * `required` runs first and short-circuits the field's remaining rules on
  * failure; a NON-required field whose value is undefined/null skips its
@@ -203,14 +203,12 @@ export class PuzzleValidationError extends Error {
  * what they are given, and an incomparable/NaN-ish comparison is a pass (never
  * a throw). A custom validate(fn) that THROWS is left to propagate (a broken
  * validator is a programming error, not a validation failure).
+ * @param {ValidationIssue[]} errors
  * @param {string} field
  * @param {FieldDef} def
  * @param {any} value
- * @returns {ValidationIssue[]}
  */
-function fieldErrors(field, def, value) {
-	/** @type {ValidationIssue[]} */
-	const errors = [];
+function fieldErrors(errors, field, def, value) {
 	const missing = value === undefined || value === null || value === '';
 
 	// required first — short-circuits this field's remaining rules on failure.
@@ -233,18 +231,17 @@ function fieldErrors(field, def, value) {
 			rule: 'required',
 			message: def.requiredMessage || `"${field}" is required`,
 		});
-		return errors;
+		return;
 	}
 
 	// A non-required (or satisfied-required) field that is undefined/null has
 	// nothing more to check — skip its remaining rules.
-	if (value === undefined || value === null) return errors;
+	if (value === undefined || value === null) return;
 
 	for (const rule of def.validate || []) {
 		const err = checkRule(field, def, rule, value);
 		if (err) errors.push(err);
 	}
-	return errors;
 }
 
 /**
@@ -408,8 +405,8 @@ const COLLIDES_RESERVED = 3;
  * @returns {number} 0 or one of the COLLIDES_* codes
  */
 function resolveCollision(target, key) {
-	let owner = target;
-	while (owner) {
+	// `in` ends the walk where nothing further up the chain holds the key.
+	for (let owner = target; key in owner; owner = Object.getPrototypeOf(owner)) {
 		const descriptor = Object.getOwnPropertyDescriptor(owner, key);
 		if (descriptor) {
 			// Accessor: getter-only is unassignable (strict-mode throw); an accessor
@@ -422,7 +419,6 @@ function resolveCollision(target, key) {
 			if (owner !== target && typeof descriptor.value === 'function') return COLLIDES_METHOD;
 			return 0;
 		}
-		owner = Object.getPrototypeOf(owner);
 	}
 	return 0;
 }
@@ -685,25 +681,42 @@ export function assertSchemaNames(Model, type) {
 	}
 }
 
-// Per-model list of `date()` field names, computed once. normalizedSchema()
-// rebuilds an object on every call, and hydration runs per record in a loop.
-/** @type {WeakMap<typeof PuzzleModel, string[]>} */
-const DATE_FIELDS = new WeakMap();
-
+// A schema never changes once its class is defined, so each schema object is
+// normalized once: its fields, its relationships, the primary key and the
+// `date()` fields. Every caller shares the result and must never write to it.
 /**
- * @param {typeof PuzzleModel} Model
- * @returns {string[]}
+ * @type {WeakMap<object, { fields: Record<string, FieldDef>,
+ *   rels: Record<string, RelationshipDef>, pk: string, dates: string[] }>}
  */
-function dateFieldsFor(Model) {
-	let fields = DATE_FIELDS.get(Model);
-	if (!fields) {
-		fields = [];
-		for (const [name, def] of Object.entries(Model.normalizedSchema())) {
-			if (def && def.type === 'date') fields.push(name);
+const NORMALIZED = new WeakMap();
+const NO_SCHEMA = {}; // the one key every model without a schema shares
+
+/** @param {typeof PuzzleModel} Model */
+function normalized(Model) {
+	const schema = Model.schema || NO_SCHEMA;
+	let entry = NORMALIZED.get(schema);
+	if (!entry) {
+		/** @type {Record<string, FieldDef>} */
+		const fields = {};
+		/** @type {Record<string, RelationshipDef>} */
+		const rels = {};
+		for (const [name, value] of Object.entries(schema)) {
+			// A relationship is a schema entry but NOT a field (constellation/doc/DOC-SPEC.md
+			// §21, D49): kept apart so applyDefaults, primaryKey and the §20
+			// validation engine (_collectErrors iterates `fields`) never see one.
+			if (value instanceof RelationshipBuilder) rels[name] = value.def;
+			else fields[name] = value instanceof FieldBuilder ? value.def : value;
 		}
-		DATE_FIELDS.set(Model, fields);
+		const names = Object.keys(fields);
+		entry = {
+			fields,
+			rels,
+			pk: names.find((name) => fields[name].primary) ?? 'id',
+			dates: names.filter((name) => fields[name].type === 'date'),
+		};
+		NORMALIZED.set(schema, entry);
 	}
-	return fields;
+	return entry;
 }
 
 /**
@@ -736,13 +749,11 @@ function dateFieldsFor(Model) {
  * @returns {any}
  */
 export function coerceJSONDates(Model, data) {
-	if (!data || typeof data !== 'object' || typeof Model?.normalizedSchema !== 'function') {
-		return data;
-	}
-	const fields = dateFieldsFor(Model);
-	if (fields.length === 0) return data;
+	if (!data || typeof data !== 'object') return data;
+	const dates = normalized(Model).dates;
+	if (dates.length === 0) return data;
 	let out = data;
-	for (const field of fields) {
+	for (const field of dates) {
 		if (!Object.prototype.hasOwnProperty.call(data, field)) continue;
 		const value = data[field];
 		if (typeof value !== 'string' && typeof value !== 'number') continue;
@@ -797,37 +808,22 @@ export class PuzzleModel {
 	/**
 	 * Normalized descriptor map for this model's schema:
 	 * FieldBuilder values collapse to their .def, plain descriptors pass through.
-	 * @returns {Record<string, FieldDef>}
+	 * Shared, never a copy: read it, never write to it.
+	 * @returns {Readonly<Record<string, FieldDef>>}
 	 */
 	static normalizedSchema() {
-		const schema = this.schema || {};
-		/** @type {Record<string, FieldDef>} */
-		const out = {};
-		for (const [field, value] of Object.entries(schema)) {
-			// Relationships are schema entries but NOT fields (constellation/doc/DOC-SPEC.md §21,
-			// D49): exclude them so applyDefaults, primaryKey, and the §20
-			// validation engine (_collectErrors iterates this map) never see them.
-			if (value instanceof RelationshipBuilder) continue;
-			out[field] = value instanceof FieldBuilder ? value.def : value;
-		}
-		return out;
+		return normalized(this).fields;
 	}
 
 	/**
 	 * Relationship descriptors declared on this model's schema:
 	 * name → `{ kind, type, key? }`. The Store reads this at construction to
 	 * install lazy getters (constellation/doc/DOC-SPEC.md §21, D49). Empty when
-	 * the model declares none.
-	 * @returns {Record<string, RelationshipDef>}
+	 * the model declares none. Shared, never a copy: read it, never write to it.
+	 * @returns {Readonly<Record<string, RelationshipDef>>}
 	 */
 	static relationshipDefs() {
-		const schema = this.schema || {};
-		/** @type {Record<string, RelationshipDef>} */
-		const out = {};
-		for (const [name, value] of Object.entries(schema)) {
-			if (value instanceof RelationshipBuilder) out[name] = value.def;
-		}
-		return out;
+		return normalized(this).rels;
 	}
 
 	/**
@@ -835,10 +831,7 @@ export class PuzzleModel {
 	 * @returns {string}
 	 */
 	static primaryKey() {
-		for (const [field, def] of Object.entries(this.normalizedSchema())) {
-			if (def.primary) return field;
-		}
-		return 'id';
+		return normalized(this).pk;
 	}
 
 	/**
@@ -869,10 +862,11 @@ export class PuzzleModel {
 	 */
 	static _collectErrors(data = {}, fields = null) {
 		const schema = this.normalizedSchema();
+		/** @type {ValidationIssue[]} */
 		const errors = [];
 		for (const [field, def] of Object.entries(schema)) {
 			if (fields && !fields.includes(field)) continue;
-			errors.push(...fieldErrors(field, def, data[field]));
+			fieldErrors(errors, field, def, data[field]);
 		}
 		return errors;
 	}

@@ -25,9 +25,10 @@ __APP_NAME__/
 ├── app/
 │   ├── app.js            # App initialization (mount target, routes, functions)
 │   ├── routes.js         # Route definitions
+│   ├── assets/           # SVG files that {#svg} inlines (icons/heart.svg)
 │   ├── components/       # Reusable .pzl components (Counter.pzl)
 │   ├── layouts/          # Layout components (Default.pzl)
-│   ├── views/            # Page components (Home.pzl)
+│   ├── views/            # Page components (Home.pzl, NotFound.pzl)
 │   ├── public/           # Static assets + index.html
 │   └── styles/           # Tailwind entry stylesheet
 ├── tests/                # Vitest tests (Counter.test.js)

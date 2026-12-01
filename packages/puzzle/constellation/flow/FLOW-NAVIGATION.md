@@ -30,8 +30,8 @@ connections:
   - DECISION-D67-HYBRID-PRERENDER
   - DECISION-D140-TAKEOVER-MOUNT-RESTORATION
   - DECISION-D196-NAMED-ROUTES
-verified_at: '2026-11-24T18:13:21.008Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-30T22:20:04.042Z'
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 notes:
   - kind: state
     text: >-
@@ -43,6 +43,17 @@ notes:
       snapshot stay on the committed route; (b) step 3's departure capture is skipped (null) and a
       second popstate saves nothing, so no entry is given a position from a page it never showed.
       The committed page's position was saved when the first pop left it.
+  - kind: state
+    text: >-
+      0.10.1 (D203): the lazy-resolution step (after guards, before construction) keeps its failure
+      exit (onError, a pop's URL put back, 'error' resolved) and adds a follow-up beside it. Outside
+      memory mode, unless the page's build id is the one this tab last reloaded away from
+      (sessionStorage.puzzleBuild), the router fetches puzzle-build.json uncached; when its id
+      differs from the shell's puzzle-build meta and no navigation has started since, it writes the
+      target URL with the navigation's verb (a push adds an entry; a replace or a pop rewrites the
+      current one; a guard redirect does as its navigation does), records the page's id in
+      sessionStorage.puzzleBuild and calls location.reload(). Navigation #0 included. See
+      DOC-SPEC-ROUTER §62.
 ---
 
 # Navigation pipeline
@@ -54,7 +65,7 @@ The shape is **load, then leave, then commit**: nothing the user can see moves u
 1. **Request.** `push()`, `replace()`, an intercepted same-origin link click, a popstate (back/forward or `go()`), or navigation zero from `router.start()`. A named target (`{ name, params, query, hash }`) resolves to its path first; an unknown name or a missing param throws before anything starts ([[DECISION-D196-NAMED-ROUTES]]).
    - the committed path, with the chain intact and nothing in flight → no-op: no history entry, no `data()`, no scroll change; resolves `ok`
    - the committed path while something is in flight, or over an invalidated chain → a real navigation with replace semantics (an ordinary push while the browser sits on a popped entry: a path/hash-mode pop in flight, or a navigation that superseded one)
-   - the *in-flight* navigation's path → that navigation's own promise, so a double-click settles once, at its commit
+   - a push to the path an *in-flight push* is loading (or a replace of the committed path while a push rebuilds it) → that push's own promise, so a double-click settles once, at its commit; an in-flight pop or plain replace to the same path is superseded instead
    - a request from inside the commit window is parked in one last-wins slot and re-dispatched after the window closes; a displaced entry resolves `'superseded'`
 2. **Match** the path against the flattened leaf matchers in declaration order, the top-level `*` catch-all last; a trailing slash is insignificant.
    - no match and no catch-all → warn, stay, resolve `'not-found'`; the cancellation token is left alone
@@ -65,7 +76,7 @@ The shape is **load, then leave, then commit**: nothing the user can see moves u
    - a newer token across an awaited guard → abandon silently (`'superseded'`)
 5. **Resolve `lazy()` markers** for the whole chain in one `Promise.all` ([[DECISION-D163-LAZY-ROUTE-VIEWS]]); a rejection is a pre-commit failure that stays put (`'error'`) and repairs a pop's URL, even with nothing committed yet, since no instance exists to hold an error view.
 6. **Plan the chain.** Diff old and new route-node chains by identity: `keep` is the shared-prefix length, clamped back past any instance inside a still-animating outgoing unit. Fresh instances are constructed for `[keep..N]`; the layout is reused unless its class changed. A constructor throw is a pre-commit failure (instances dropped, never destroyed).
-7. **LOAD — the gate.** Fresh views `preload()` (constructor → `created()` → `data()`, off-DOM); reused ancestors `prepareRefresh()`, which runs `data()` against the destination and commits nothing ([[DECISION-D146-TRANSACTIONAL-ANCESTOR-REFRESH]]). All of it is awaited together.
+7. **LOAD — the gate.** Fresh views `preload()` (constructor → `created()` → `data()`, off-DOM); reused ancestors `prepareRefresh()`, which runs `data()` against the destination and commits nothing ([[DECISION-D146-TRANSACTIONAL-ANCESTOR-REFRESH]]). All of it is awaited together. A Store runs async `data()` one at a time, so the chain's async loads run one after another; the fetches a synchronous `data()` queues (D161) still overlap.
    - gated loads must all *start* before any skeleton-exempt preload opens its tracking scope, or the gate queues behind the fetch the exemption exists to skip
    - a fresh view with `<puzzle-skeleton>` starts its preload unawaited — except at navigation zero over prerendered markup, where it is awaited so real content replaces real content in one swap
    - a rejection with nothing committed yet (a first load, not a hybrid takeover) → report `phase: 'navigation'`, destroy every fresh instance but the top unit (layout, else root view), and go on to commit; its mount shows the `errorView` (or placeholder) in its place, and the navigation resolves `ok`

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
-// The keyed move guard reads `newChild.el` with no null check
-// (patchKeyedChildren: `nextPersistentSibling(newChild.el)`, then
+// The keyed move pass reads `newChild.el` with no null check
+// (patchKeyedChildren moves `newChild.el`, then sets
 // `ref = newChild.el`). These tests reorder keyed lists while each row is in a
 // state that could plausibly leave its vnode without a node: a component row
 // still waiting on async data(), one whose mount failed (bare placeholder, or the
@@ -113,7 +113,7 @@ function gatedRow({ skeleton = false } = {}) {
 	return { Row, open: () => gates.splice(0).forEach((resolve) => resolve()) };
 }
 
-describe('keyed move guard: every paired row carries a node', () => {
+describe('keyed move pass: every paired row carries a node', () => {
 	it('component rows still waiting on async data()', async () => {
 		const { Row, open } = gatedRow();
 		const { host, ul, errors } = await setup(rowList(Row), items('a', 'b', 'c'));
@@ -255,5 +255,99 @@ describe('keyed move guard: every paired row carries a node', () => {
 			expect(ul().querySelector('i').textContent).toBe(`h${i}`);
 		}
 		expect(errors).toEqual([]);
+	});
+});
+
+// A row moves as its LIVE range. Two shapes used to leave the range a row
+// reports short of its DOM: a root swapped one component below the row (the
+// row's `element` read its manager's cached vnode), and a failed position whose
+// range stopped at the error view instead of the recovery marker after it.
+describe('a moved row carries its live range', () => {
+	const tags = (ul) => [...ul.children].map((el) => `${el.tagName.toLowerCase()}:${el.textContent}`);
+
+	it('a row whose nested component swapped its own root', async () => {
+		let inner;
+		class Inner extends PuzzleView {
+			created() {
+				inner = this;
+			}
+			render() {
+				return this.getData().bold ? h('b', {}, [text('w')]) : h('i', {}, [text('w')]);
+			}
+		}
+		class Row extends PuzzleView {
+			render() {
+				return new ViewNode(Inner, {}, []);
+			}
+		}
+		const [a, w, n] = [{ id: 'a' }, { id: 'w' }, { id: 'n' }];
+		const row = (s) => (s.item === w ? new ViewNode(Row, { key: s.k }, []) : h('li', { key: s.k }, [text(s.item.id)]));
+		const { host, ul } = await setup((view, d) => h('ul', {}, __l(view, view, 0, d.items, row, byId)), { items: [a, w] });
+		inner.setState({ bold: true });
+		await flush();
+		host.setState({ items: [w, a] });
+		await flush();
+		expect(tags(ul())).toEqual(['b:w', 'li:a']);
+		host.setState({ items: [n, w, a] });
+		await flush();
+		expect(tags(ul())).toEqual(['li:n', 'b:w', 'li:a']);
+	});
+
+	it('a failed position showing the errorView, replaced in place', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		class AppError extends PuzzleView {
+			render() {
+				return h('p', {}, [text('err')]);
+			}
+		}
+		class Failing extends PuzzleView {
+			data() {
+				throw new Error('boom');
+			}
+			render() {
+				return h('em', {}, []);
+			}
+		}
+		const { host, ul } = await setup(
+			(view, d) => h('ul', {}, [d.x ? h('span', {}, [text('x')]) : new ViewNode(Failing, {}, []), h('li', { key: 'b' }, [text('b')])]),
+			{ x: false },
+			AppError
+		);
+		expect(tags(ul())).toEqual(['p:err', 'li:b']);
+		host.setState({ x: true });
+		await flush();
+		expect(tags(ul())).toEqual(['span:x', 'li:b']);
+	});
+
+	it('a failed keyed row that moved recovers at its new position', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		let fail = true;
+		let retry;
+		class AppError extends PuzzleView {
+			mounted() {
+				retry = this.props.retry;
+			}
+			render() {
+				return h('p', {}, [text('err')]);
+			}
+		}
+		class Row extends PuzzleView {
+			data({ props }) {
+				if (props.item.id === 'f' && fail) throw new Error('f');
+				return {};
+			}
+			render() {
+				return h('li', {}, [text(this.props.item.id)]);
+			}
+		}
+		const [f, b, c] = [{ id: 'f' }, { id: 'b' }, { id: 'c' }];
+		const { host, ul } = await setup(rowList(Row), { items: [f, b, c] }, AppError);
+		host.setState({ items: [b, c, f] });
+		await flush();
+		expect(tags(ul())).toEqual(['li:b', 'li:c', 'p:err']);
+		fail = false;
+		await retry();
+		await flush();
+		expect(tags(ul())).toEqual(['li:b', 'li:c', 'li:f']);
 	});
 });

@@ -24,8 +24,8 @@ connections:
   - COMPONENT-TEMPLATE-PARSER
   - DECISION-D172-ONE-LANGUAGE-TWO-DIALECTS
   - DECISION-D192-FORMS-MODULE
-verified_at: '2026-11-24T18:05:31.213Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-29T20:34:23.789Z'
+verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
 code_refs:
   - client-runtime/views/PuzzleView.js
   - client-runtime/views/viewManager.js
@@ -47,8 +47,8 @@ answer has to be decidable from the template alone.
 The compiler synthesizes the write-back handler — zero new syntax. A classifier
 in `compiler/internal/codegen/binding.go` inspects the element; the runtime
 supplies one memoized dispatcher, `PuzzleView.__bind`. `viewManager.js`'s
-controlled props, caret-safe live-DOM compare (`syncControl`) and
-`reassertSelectValue` carry the rest.
+controlled props and caret-safe live-DOM compare (`syncControl`, which also
+re-asserts a `<select>`'s value once its options are patched) carry the rest.
 
 ### Trigger — all must hold
 
@@ -129,10 +129,26 @@ returns a shared inert handler. The handler returns early on
 - **Plain object**: `target[key] = v` + `refresh()`. A throwing assign (frozen
   `route.query`, getter-only) reports `phase: 'bind'` and stops.
 
-The write-back refresh routes sync throws and async rejections into the D145
-funnel (`phase: 'bind'`). A cached clean `{#for}` row skips `patchAttrs`, so the
-row block re-asserts its collected control vnodes through the same
-`syncControl` compare.
+The local and plain-object refresh is synchronous, so what `data()` derives
+from the write is on screen before the next event in the same task. Enter in a
+`change`-bound number field fires `change`, then implicit submission checks
+the default button and fires `submit`: the handler reads the new total, and a
+`disabled={ !valid }` submit button is already enabled. The refresh routes
+sync throws and async rejections into the D145 funnel (`phase: 'bind'`).
+
+A write that arrives while a render is on the stack is the one exception. When
+the view manager's `passes` counter is non-zero (any view's `render()`, not
+only the writer's), the write still lands at once, but instead of refreshing
+it marks the `data()` re-run and schedules the view's next frame
+([[DECISION-D23-REFRESH-PATTERN]]): rendering there would re-enter the patch in
+progress (see "A write from inside a patch" below). That re-run reports a
+`data()` failure as `phase: 'refresh'`, and a view mid-settle folds it into the
+running pass ([[DECISION-D161-AUTO-FETCHING-FINDS]]). The record arm needs no
+exception, because the store's batched flush renders it on a later frame
+anyway.
+
+A cached clean `{#for}` row skips `patchAttrs`, so the row block re-asserts its
+collected control vnodes through the same `syncControl` compare.
 
 ### Gotchas
 
@@ -160,6 +176,22 @@ row block re-asserts its collected control vnodes through the same
   paired only with key/blur handlers. An edit
   buffer needs a non-path expression (`value={ playlist.name ?? '' }` in
   `examples/music` Playlist). Grep compiled output for `__bind(` to audit.
+- **A write from inside a patch.** Chromium fires `change` on a focused
+  control that holds typed, uncommitted text (a number or date field, say)
+  from inside the DOM call that removes it or an ancestor, moves it (a keyed
+  move, parking off-document) or sets `disabled` on it; every engine does when
+  a hook that runs inside a render (a child's `afterUpdate()` during its
+  parent's patch) calls `focus()` or `blur()`. The ordinary paths: an inline
+  editor closed with Escape, a `{#for}` row dropped while its number field is
+  focused, and a dialog or disclosure closing itself over a field its parent
+  owns (the field sits in the wrapper's slot, so the wrapper's own render
+  removes it, and the wrapper is the view at risk). A synchronous refresh there
+  would render inside the patch that is removing the field; the resumed
+  `remove()` throws `NotFoundError` and D145 tears the view down. The `passes`
+  exception above is the guard. WebKit fires nothing on removal, and jsdom
+  imitates none of it: `tests/binding.test.js` mocks `remove()` to act like
+  Chromium's, and `tests-browser/bind-reentry.spec.js` runs the editor case in
+  real Chromium and WebKit.
 
 ## Alternatives
 
@@ -180,6 +212,24 @@ row block re-asserts its collected control vnodes through the same
   but a nested plain object (`user.address.city`) or a form controller's
   `form.values.title` then needed a hand-written `@input`, and the runtime's
   plain-object arm already writes any object, so the cap bought nothing.
+- Deferring every bound write to the next frame, with no synchronous refresh.
+  It also ends the patch re-entry, but breaks ordinary forms. Enter in a number
+  field fires `change` and `submit` in one task, so the submit handler reads
+  stale derived data, or the browser finds a `disabled={ !valid }` submit
+  button still disabled and submits nothing. Search-as-you-type over a server
+  query folds each keystroke that lands during a fetch into the running D161
+  settle loop until its 10-round cap throws and the view is lost. The todos
+  example's fill-then-Enter flow stops adding.
+- A per-view "my patch is running" flag. A view can stay alive after its
+  render throws (`refresh()` from app code, an errorView retry), so the flag
+  needs its own try/finally or it sticks and every later write defers. It also
+  misses a parent-owned field in a wrapper's slot, which the wrapper's render
+  removes while the parent's flag is down (a dialog closing on Escape). The
+  view manager's counter already counts every view's render and is
+  decremented in `render()`'s existing `finally`.
+- A guard at the render level that refuses or queues any re-entrant render.
+  Wider than the bug, which is one write the framework makes from a DOM event
+  that can fire mid-patch.
 
 ## Consequences
 

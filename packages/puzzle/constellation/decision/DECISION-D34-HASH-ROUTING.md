@@ -1,7 +1,7 @@
 ---
 name: 'D34 — Hash routing: opt-in `hashRouter()`, path-shaped app API, popstate-only'
 status: verified
-verified_at: '2026-11-24T18:05:31.213Z'
+verified_at: '2026-11-30T22:20:04.042Z'
 connections:
   - COMPONENT-ROUTER
   - DOC-ROUTER
@@ -11,7 +11,7 @@ connections:
   - DECISION-D19-NAVIGATION-COMMIT
   - DECISION-D28-ANIMATIONS
   - DECISION-D30-NESTED-ROUTES
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 code_refs:
   - client-runtime/router/modes.js
   - client-runtime/router/router.js

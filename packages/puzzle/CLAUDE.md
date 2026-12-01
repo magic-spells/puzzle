@@ -68,8 +68,8 @@ enforced, not merely advised.
   `0.1.2` (the embedded agent skill + `puzzle add skills`, D78/v1.45), `0.2.0`
   (2026-07-24), `0.3.0` (2026-07-25), `0.3.1` (2026-07-25), `0.4.0`
   (2026-07-28), `0.5.0` (2026-08-07), `0.6.0` (2026-08-15), `0.7.0`
-  (2026-09-09), `0.8.0` (2026-10-01), and **`0.9.0` (2026-10-21, the current
-  `latest`)** are live on npm (six packages since 0.7.0 — the root plus five platform binaries — MIT,
+  (2026-09-09), `0.8.0` (2026-10-01), `0.9.0` (2026-10-21), and **`0.10.0` (published
+  2026-11-26, the current `latest`)** are live on npm (six packages since 0.7.0 — the root plus five platform binaries — MIT,
   manual publish via
   `npm run release:prep` — there is no CI publish). Everything from D88 onward
   shipped in `0.3.0` — minor, not patch: two new export subpaths (`./testing`,
@@ -102,10 +102,7 @@ enforced, not merely advised.
   markers + ecosystem migration, and D135–D143 (marker fallback bodies, hybrid
   route snapshot, mount-throw ownership, and friends). Merged to `main` and
   `verify:published`-clean. Editor grammars (vscode/sublime/zed), puzzle-pieces,
-  puzzle-music-demo, and the site adopted D134/D141; pieces' adoption branch
-  (`chore/d134-capitalized-markers`, pushed) is not yet merged into its
-  `main`/`release/0.2.0`, and the site's merge is pending an unrelated
-  in-progress worktree.
+  puzzle-music-demo, and the site adopted D134/D141.
 - `0.5.0` (2026-08-07, published and `verify:published`-clean): D144
   Portal scoped v1
   (`<Portal>` marker + framework outlet + portal-aware `@event:outside`), D145
@@ -274,9 +271,7 @@ enforced, not merely advised.
   files) and every item-form `{#for}` row keyed. Production sizes: hello-world
   **23.0 KB gzip**, todos **27.0 KB gzip** (about +1 KB each over 0.8.0,
   mostly the D182–D189 built-in APIs).
-- **`0.10.0` (ready to publish (stamps bumped; Cory tags and publishes) —
-  until he does, `0.9.0` stays npm `latest`):** forms, server queries, tests
-  and deploys. D190 `env` config values (`import.meta.env.KEY`); D191
+- **`0.10.0` (tagged `v0.10.0`):** forms, server queries, tests and deploys. D190 `env` config values (`import.meta.env.KEY`); D191
   `setState()`/`getState()` (BREAKING: `setData()` is gone; a `setState()` of
   a key `data()` read re-runs `data()`, D23); D192 the opt-in `/forms`
   subpath (`createForm`); D193 server queries (`findMany` `query`,
@@ -292,11 +287,25 @@ enforced, not merely advised.
   row). Also BREAKING:
   production builds hash output names by default (D181), `puzzle check` needs
   TypeScript 7, React/Vue/Svelte spellings are compile errors (D147),
-  `StoreOptions`/`PuzzleValue` are removed, and `injectShell` /
-  `injectStaticShell` take no `title`. New examples: `auth`,
+  `StoreOptions`/`PuzzleValue` are removed, `injectShell` /
+  `injectStaticShell` take no `title`, and the `todos` starter is gone
+  (`puzzle init` offers `default` and `static`). New examples: `auth`,
   `paginated-posts`. Production sizes: hello-world **23.9 KB gzip**, todos
-  **27.8 KB gzip** (+0.9 KB and +0.8 KB over 0.9.0). The next free decision number
-  is **D203**.
+  **27.8 KB gzip** (+0.9 KB and +0.8 KB over 0.9.0).
+- **`0.10.1` (npm `latest`, published 2026-11-30, tagged `v0.10.1` and
+  `packages/puzzle-lang/v0.10.1`; `release/0.10.1` is the newest release
+  branch):** a patch, mostly list rendering. D203 the build file: SPA and
+  hybrid builds write `puzzle-build.json` and `<meta name="puzzle-build">`,
+  and a `lazy()` view that fails to load reloads the page when the deployed
+  build id differs from the running one. A keyed reorder re-inserts only the
+  rows that changed position (the moved row loses focus and its animations
+  restart; DOM that outside code rearranges needs `island`); a keyed re-render
+  matches rows by position before building key maps; a row cell holding a
+  row-cached handler is cached with the row; each model schema is normalized
+  once; compiled templates are about half a percent smaller. The full list is
+  the CHANGELOG's `## 0.10.1` section. Production sizes: hello-world
+  **23.8 KB gzip**, todos **27.7 KB gzip**. The next free decision number is
+  **D204**.
 - Product line: v1 through v1.81 (D134 = v1.64, D141 = v1.65, D144 = v1.66,
   D145 = v1.67, D147 = v1.68, D148 = v1.69, D150 = v1.70, the D145 errorView
   amendment = v1.71, D157 = v1.72, D158 = v1.73, D159 = v1.74, D160 = v1.75,
@@ -328,8 +337,9 @@ enforced, not merely advised.
   virtual scrolling.
 - Releases are published by hand: bump every version stamp `release:prep`
   asserts — package.json, the five platform manifests, version.go, the
-  `FRAMEWORK_VERSION` literal in `client-runtime/devtools.js` (it ships in the
-  runtime), and the sibling-package train: pieces (package.json,
+  README's `**Status: x.y.z**` line, the `FRAMEWORK_VERSION` literal in
+  `client-runtime/devtools.js` (it ships in the runtime), and the
+  sibling-package train: pieces (package.json,
   demo/package.json, the demo header badge in
   `demo/app/layouts/Default.pzl`), the ESLint and Prettier plugins
   (package.json each) and devtools (package.json, panel/package.json,
@@ -414,11 +424,10 @@ that versions in lockstep with the framework is a sibling under `packages/`:
   `packages/puzzle-lang/vX.Y.Z` tag, which Cory creates alongside `vX.Y.Z`.
   It has its own constellation root (connected repo `puzzle-lang`; pass
   `repo=puzzle-lang` from here, `repo=packages/puzzle-lang` from the monorepo
-  root) holding the parser's code binding: FILE-PARSER, FILE-PARSER-SECTIONS,
-  FILE-PARSER-SCANNER, FILE-PARSER-SLOT, FILE-PARSER-EXPRS, the FILE-EXPR-*
-  cards, and TEST-COMPILER-PARSER, with paths relative to that module.
+  root) holding the parser's code binding: FILE-PARSER, the FILE-PARSER-* and
+  FILE-EXPR-* cards, and TEST-COMPILER-PARSER, with paths relative to that module.
   COMPONENT-TEMPLATE-PARSER and every decision card stay in this plan — plans
-  cannot connect cards across repos, and ~60 cards here connect to the
+  cannot connect cards across repos, and ~45 cards here connect to the
   component.
 - `../puzzle-pieces` — the `@magic-spells/puzzle-pieces` npm transport
   (registry + demo + its own constellation root). Version must equal this
@@ -521,8 +530,8 @@ puzzle-devtools repos are archived on GitHub, never deleted.
 - `internal/dev`: recursive watch, incremental rebuild, local server, SSE
   reload, terminal controls.
 - `cmd/puzzle` plus scaffold/generate/pieces packages: `init`, `dev`, `build`,
-  `generate`, `add`, `check`, `preview`, `upgrade`, `doctor`, `info`, and
-  `--version`.
+  `generate`, `add`, `check`, `preview`, `upgrade`, `doctor`, `info`,
+  `version`, and `--version`.
 - `cmd/pzlc`: single-file compiler used by tests and tooling.
 
 ## Public invariants that are easy to break

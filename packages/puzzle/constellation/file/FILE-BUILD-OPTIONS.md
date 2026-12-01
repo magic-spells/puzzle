@@ -7,8 +7,8 @@ summary: Browser/prerender resolution aliases, targets, defines, and shared opti
 connections:
   - COMPONENT-ESBUILD-PLUGIN
   - DECISION-D160-SPA-CODE-SPLITTING
-verified_at: '2026-11-24T18:02:16.140Z'
-verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
+verified_at: '2026-11-30T22:20:04.042Z'
+verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 notes:
   - kind: gotcha
     text: >-

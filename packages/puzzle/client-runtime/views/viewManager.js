@@ -101,7 +101,9 @@ let walking = false;
 // parent's patch), and the outermost one drops it.
 /** @type {Map<ViewNode, ViewNode> | null} */
 let outgoing = null;
-let passes = 0;
+// The render() calls on the stack (renders nest). Non-zero while any view's
+// mount or patch is changing the DOM, which PuzzleView's bind write reads (D147).
+export let passes = 0;
 
 // Routed views (the router's `instance` pins) live as long as the routed chain,
 // not as long as their outlet. Every pin found in a slotChildren list during the
@@ -260,23 +262,25 @@ export class ViewManager {
 		// lands — needed because a child's mount() awaits async data() while the
 		// synchronous parent patch must already have a stable insertion ref.
 		this.anchor = null;
-		// A render threw partway — a patch(), or the very first mount(). The DOM
-		// matches NEITHER currentTree nor the tree that was being applied, so nothing
-		// may be diffed against it again. The
-		// next render routes through renderFresh() while this is set (D145).
-		this.treeUnknown = false;
-		// The two live siblings bracketing this manager's DOM range, captured
-		// immediately before the render that threw. Both sit OUTSIDE the range, so an
-		// aborted render cannot have moved or removed them — they are the only
-		// trustworthy handles on the corrupt range. (A failed FIRST mount brackets the
-		// anchor's slot: that is the only stretch of container it could have dirtied.)
-		this.unknownRange = null;
-		// The vnode trees involved in that aborted render — both of a patch's, or the
-		// single incoming one of a failed first mount. Their DOM positions are
-		// lies, but their INSTANCE bookkeeping is not: nested component instances,
-		// element refs and document-level `outside` listeners are reachable only
-		// through them, and clearing the range by DOM removal releases none of it.
-		this.unknownTrees = null;
+		// Set when a render threw partway — a patch(), or the very first mount(). The
+		// DOM matches NEITHER currentTree nor the tree that was being applied, so
+		// nothing may be diffed against it again: the next render routes through
+		// renderFresh() while this is set (D145).
+		//
+		// `range` holds the two live siblings bracketing this manager's DOM range,
+		// captured immediately before the render that threw. Both sit OUTSIDE the
+		// range, so an aborted render cannot have moved or removed them — they are the
+		// only trustworthy handles on the corrupt range. (A failed FIRST mount brackets
+		// the anchor's slot: that is the only stretch of container it could have
+		// dirtied.) It is null when there was no such handle.
+		//
+		// `trees` are the vnode trees involved — both of a patch's, or the single
+		// incoming one of a failed first mount. Their DOM positions are lies, but their
+		// INSTANCE bookkeeping is not: nested component instances, element refs and
+		// document-level `outside` listeners are reachable only through them, and
+		// clearing the range by DOM removal releases none of it.
+		/** @type {{ range: { before: Node | null, after: Node | null } | null, trees: ViewNode[] } | null} */
+		this.aborted = null;
 	}
 
 	/**
@@ -337,12 +341,6 @@ export class ViewManager {
 		const owner = this.owner;
 		const walk = owner?.__walk;
 		if (walk) owner.__walk = false;
-		// D145's "never patched over an unknown tree" is an invariant of the manager.
-		// Route the next ordinary render through a fresh mount so it never diffs
-		// against vnodes whose DOM links may be detached. A recovery render is always
-		// an ORDINARY one — the takeover's prepared tree exists only for a view's
-		// first mount — so renderFresh() expands unconditionally.
-		if (this.treeUnknown) return this.renderFresh(rawTree);
 		// SSG/static takeover preloads nested components by walking the expanded tree
 		// and stores that exact tree for mount; re-expanding it would repeat that work
 		// for no change in output. Only a takeover build can ever pass the flag, so
@@ -353,6 +351,10 @@ export class ViewManager {
 			(typeof __PUZZLE_TAKEOVER__ === 'undefined' || __PUZZLE_TAKEOVER__) && slotsExpanded
 				? rawTree
 				: expandSlots(rawTree, this.slotChildren, this.owner?.constructor);
+		// D145's "never patched over an unknown tree" is an invariant of the manager.
+		// Route the next render through a fresh mount so it never diffs against
+		// vnodes whose DOM links may be detached.
+		if (this.aborted) return this.renderFresh(newTree);
 		if (!this.currentTree) {
 			// A FIRST mount throws too (a component's class-field initializer, a
 			// `String(symbol)` in a text node), and it needs the same D145 machinery —
@@ -377,12 +379,10 @@ export class ViewManager {
 			try {
 				mount(newTree, this.container, this.anchor, this.ctx, this.owner);
 			} catch (err) {
-				this.treeUnknown = true;
-				this.unknownRange = anchored ? { before, after: this.anchor } : null;
 				// ONE tree: a first mount has no outgoing tree. The incoming one is the
 				// only record of what got instantiated before the throw, and
 				// releaseAborted() is the only thing that can still reach it.
-				this.unknownTrees = [newTree];
+				this.aborted = { range: anchored ? { before, after: this.anchor } : null, trees: [newTree] };
 				throw err;
 			}
 			if (this.anchor) {
@@ -397,7 +397,7 @@ export class ViewManager {
 			// below) would then describe a tree that no longer exists — diffing the
 			// error face against it resolves insertion refs to moved or removed
 			// nodes. Record the corrupt range instead and leave `currentTree` alone:
-			// neither tree is true, so the manager reports the tree as UNKNOWN and
+			// neither tree is true, so the manager records the render as `aborted` and
 			// the next render goes through renderFresh().
 			const el = this.currentTree.el ?? null;
 			const bracketed = el != null && el.parentNode === this.container;
@@ -408,11 +408,9 @@ export class ViewManager {
 			try {
 				patch(this.currentTree, newTree, this.container, this.ctx, this.owner);
 			} catch (err) {
-				this.treeUnknown = true;
-				this.unknownRange = bracketed ? { before, after } : null;
 				// BOTH trees: the aborted patch may have mounted components from the
 				// new one and left components from the old one live.
-				this.unknownTrees = [this.currentTree, newTree];
+				this.aborted = { range: bracketed ? { before, after } : null, trees: [this.currentTree, newTree] };
 				throw err;
 			} finally {
 				walking = outer;
@@ -423,8 +421,8 @@ export class ViewManager {
 	}
 
 	/**
-	 * Mount `rawTree` over a DOM range this manager can no longer describe (see
-	 * `treeUnknown`). The vnode tree is untrustworthy, so the old content is
+	 * Mount `newTree` over a DOM range this manager can no longer describe (see
+	 * `aborted`). The vnode tree is untrustworthy, so the old content is
 	 * cleared by DOM removal across the bracketed range rather than by an
 	 * unmount() walk, then the new tree is mounted from scratch. The anchor
 	 * comment, if this manager still holds one, survives the clear and is the
@@ -436,14 +434,12 @@ export class ViewManager {
 	 * document, and portaled content sits outside the range entirely — none of it
 	 * is reachable again once currentTree becomes the error face.
 	 *
-	 * @param {ViewNode} rawTree
+	 * @param {ViewNode} newTree the slot-expanded tree to mount
 	 * @returns {ViewNode}
 	 */
-	renderFresh(rawTree) {
-		const newTree = expandSlots(rawTree, this.slotChildren, this.owner?.constructor);
-		releaseAborted(this.unknownTrees);
-		this.unknownTrees = null;
-		const range = this.unknownRange;
+	renderFresh(newTree) {
+		const { range, trees } = this.aborted;
+		releaseAborted(trees);
 		let removed = false;
 		if (range) {
 			const { before, after } = range;
@@ -473,8 +469,7 @@ export class ViewManager {
 					: null;
 
 		this.currentTree = null;
-		this.treeUnknown = false;
-		this.unknownRange = null;
+		this.aborted = null;
 		mount(newTree, this.container, ref, this.ctx, this.owner);
 		if (this.anchor) {
 			this.anchor.remove();
@@ -493,7 +488,7 @@ export class ViewManager {
 	 * @returns {Comment} the recovery marker
 	 */
 	plantFailurePlaceholder() {
-		if (this.treeUnknown) {
+		if (this.aborted) {
 			const tree = this.renderFresh(new ViewNode(PLACEHOLDER_TAG));
 			this.currentTree = null;
 			// A PLACEHOLDER_TAG vnode mounts as an empty comment.
@@ -508,7 +503,7 @@ export class ViewManager {
 
 	/** The DOM node currently occupying this subtree's position (or null). */
 	get element() {
-		return /** @type {Element | Comment | null} */ (this.currentTree?.el ?? this.anchor ?? null);
+		return /** @type {Element | Comment | null} */ (this.currentTree?.component?.element ?? this.currentTree?.el ?? this.anchor ?? null);
 	}
 
 	/** The last DOM node occupying this subtree's position (or null). */
@@ -521,10 +516,7 @@ export class ViewManager {
 		// A destroy that arrives BEFORE any replacement render still has to release the
 		// aborted patch's two trees — unmount(currentTree) below reaches only the old
 		// one, and only through positions that may no longer be true.
-		if (this.unknownTrees) {
-			releaseAborted(this.unknownTrees);
-			this.unknownTrees = null;
-		}
+		if (this.aborted) releaseAborted(this.aborted.trees);
 		if (this.currentTree) unmount(this.currentTree);
 		if (typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) releasePins(this.slotChildren);
 		if (this.anchor) {
@@ -534,8 +526,7 @@ export class ViewManager {
 			this.anchor = null;
 		}
 		this.currentTree = null;
-		this.treeUnknown = false;
-		this.unknownRange = null;
+		this.aborted = null;
 	}
 }
 
@@ -1053,9 +1044,7 @@ export function mount(vnode, parent, ref, ctx, owner = null) {
 		// here, which no reader minds: `el.remove()` on a parentless node is a no-op and
 		// every devperf/insertion-ref site tests `parentNode` first.
 		vnode.el = el;
-		for (const [name, value] of Object.entries(vnode.attrs)) {
-			setAttr(el, name, value, owner);
-		}
+		for (const name in vnode.attrs) setAttr(el, name, vnode.attrs[name], owner);
 		// Element ref (v1.39, D72): populate this.refs[name] with the live element the
 		// moment it is created, BEFORE children mount and BEFORE the owning view's
 		// mounted() hook fires (mount completes fully before mounted()). setAttr above
@@ -1082,7 +1071,7 @@ export function mount(vnode, parent, ref, ctx, owner = null) {
 		// <select>'s BEFORE its <option> children exist (the browser silently falls
 		// back to the first option), a range's before a later `min`/`max`/`step` (the
 		// browser clamps it to the defaults). Re-assert it now that both are in (SPEC §5).
-		syncControl(el, vnode.attrs, owner);
+		syncControl(el, vnode, owner);
 	}
 	// Insertion stays LAST: mount() builds detached and attaches the finished subtree
 	// in one move, so a throw leaves the container holding nothing this call put there.
@@ -1171,7 +1160,7 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 				// component that mounted successfully (the enter-side mirror of
 				// PuzzleView.destroyAnimated()'s leave-hook guard, and what router.js
 				// #playInLogged already does for router-mounted animators).
-				return Promise.resolve(child.playIn()).catch((err) =>
+				Promise.resolve(child.playIn()).catch((err) =>
 					reportError(
 						ctx,
 						err,
@@ -1268,7 +1257,7 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 	// re-reads `newVnode.el = child.element` on every parent render because a
 	// child can REPLACE its root between renders (a component-mode skeleton whose
 	// real template root has a different tag is the common one), and
-	// patchKeyedChildren uses `newChild.el` both for its move guard and as the
+	// patchKeyedChildren uses `newChild.el` both as the node it moves and as the
 	// next insertion ref. Skipping the refresh leaves a cached row pointing at a
 	// detached node, which the next reorder then splices back into the list.
 	//
@@ -1293,10 +1282,7 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 			// vnode, and the clone carries no `controls`), so it re-asserts itself
 			// here; a fresh row would have restored it through patchAttrs.
 			if (newVnode.controls) reassertControls(newVnode.controls, owner);
-			else if (isControlTag(newVnode.tag) && newVnode.el) {
-				const attrs = newVnode.attrs;
-				if ('value' in attrs || 'checked' in attrs) syncControl(newVnode.el, attrs, owner);
-			}
+			else if (newVnode.el) syncControl(newVnode.el, newVnode, owner);
 			return;
 		}
 	}
@@ -1430,7 +1416,7 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 	}
 
 	// Past the text/placeholder/html/portal arms, `el` is an element.
-	patchAttrs(/** @type {Element} */ (el), oldVnode.attrs, newVnode.attrs, owner);
+	patchAttrs(/** @type {Element} */ (el), newVnode.tag, oldVnode.attrs, newVnode.attrs, owner);
 
 	// DOM island (constellation/doc/DOC-SPEC.md §17, D44): a static `island` attr
 	// makes this element's children browser-/component-owned after mount. The
@@ -1466,7 +1452,7 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 	// selection can desync — and a range's new `value` was clamped to its old
 	// `max` when a later attr raised it in this same pass. Re-assert the
 	// controlled value once attrs and children have settled (SPEC §5).
-	syncControl(el, newVnode.attrs, owner);
+	syncControl(el, newVnode, owner);
 }
 
 /**
@@ -1492,7 +1478,13 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
  * elements carrying a plain `value` (<li>, <progress>, <button>) never reach
  * here and keep the vnode compare.
  *
- * @param {HTMLInputElement | HTMLTextAreaElement} el
+ * A <select>'s `value` drifts the same way (the user picks another option, or
+ * the option list churns under an unchanged value) and takes the same compare,
+ * but only from syncControl, once its options exist; patchAttrs gives it the
+ * generic path. A select has no `valueAsNumber`, so the number echo never
+ * applies to it.
+ *
+ * @param {HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement} el
  * @param {unknown} value the bound value
  * @param {PuzzleView | null} owner
  */
@@ -1531,39 +1523,36 @@ function syncControlChecked(el, value, owner) {
 
 /**
  * The three form tags whose `value`/`checked` the patcher re-asserts against the
- * LIVE DOM. The same predicate listBlock's `collectControls` walks with — a
- * `<li value="3">` or a `<progress value=…>` is not a control and keeps the
- * ordinary vnode compare.
+ * LIVE DOM. This is the one "is it a control" test, and it reads the vnode's tag,
+ * never the element's nodeName: syncControl runs it for every element, and
+ * listBlock's `collectControls` for every row it builds. A `<li value="3">` or a
+ * `<progress value=…>` is not a control and keeps the ordinary vnode compare.
+ * The tag is compared as written, so an uppercase `h('INPUT')` is not a control.
  *
  * @param {unknown} tag
  * @returns {boolean}
  */
-function isControlTag(tag) {
+export function isControlTag(tag) {
 	return tag === 'input' || tag === 'textarea' || tag === 'select';
 }
 
 /**
  * Re-assert every controlled value in ONE element's attrs against the live DOM.
- * mount() and patch() run it once attrs and children have settled (a select's
- * options, a range's min/max); the identity short-circuit runs it for a cached
- * subtree, which has no attr or children pass of its own.
+ * mount() and patch() run it for every element once attrs and children have
+ * settled (a select's options, a range's min/max); the identity short-circuit
+ * runs it for a cached subtree, which has no attr or children pass of its own.
+ * Anything that is not a control returns on its tag, without touching the DOM.
  *
- * @param {Node} el a control's live element (dispatched on nodeName)
- * @param {Record<string, any>} attrs
+ * @param {Node} el the vnode's live element
+ * @param {ViewNode} vnode
  * @param {PuzzleView | null} owner
  */
-function syncControl(el, attrs, owner) {
-	const node = el.nodeName;
-	if (node === 'INPUT') {
-		if ('value' in attrs) syncControlValue(/** @type {HTMLInputElement} */ (el), attrs.value, owner);
-		if ('checked' in attrs) syncControlChecked(/** @type {HTMLInputElement} */ (el), attrs.checked, owner);
-		return;
-	}
-	if (node === 'TEXTAREA') {
-		if ('value' in attrs) syncControlValue(/** @type {HTMLTextAreaElement} */ (el), attrs.value, owner);
-		return;
-	}
-	reassertSelectValue(el, attrs);
+function syncControl(el, vnode, owner) {
+	const tag = vnode.tag;
+	if (!isControlTag(tag)) return;
+	const attrs = vnode.attrs;
+	if ('value' in attrs) syncControlValue(/** @type {HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement} */ (el), attrs.value, owner);
+	if (tag === 'input' && 'checked' in attrs) syncControlChecked(/** @type {HTMLInputElement} */ (el), attrs.checked, owner);
 }
 
 /**
@@ -1580,31 +1569,8 @@ function reassertControls(controls, owner) {
 	for (let i = 0; i < controls.length; i++) {
 		const vnode = controls[i];
 		const el = vnode.el ?? slotClones.get(vnode)?.el;
-		if (el) syncControl(el, vnode.attrs, owner);
+		if (el) syncControl(el, vnode, owner);
 	}
-}
-
-/**
- * Re-apply a <select>'s controlled `value` after its <option> children exist.
- * A no-op for any other element or a select without a controlled `value` attr.
- * Uses the same stringify coercion setAttr does; native fallback handles a value
- * that no longer matches any option (leaves selectedIndex where the browser puts it).
- *
- * @param {Node} el any mounted element (only a SELECT is touched)
- * @param {Record<string, any>} attrs
- */
-function reassertSelectValue(el, attrs) {
-	if (el.nodeName !== 'SELECT' || !('value' in attrs)) return;
-	// Compare against the LIVE property first, exactly as the INPUT/TEXTAREA branch of
-	// patchAttrs does: a settled select re-asserted on every patch wrote the value it
-	// already had and charged devperf a phantom DOM mutation. When the option list
-	// churned (or the user changed the selection out of band) the live value differs
-	// and the write still happens.
-	const next = stringify(attrs.value, 0, ' ');
-	if (/** @type {HTMLSelectElement} */ (el).value === next) return;
-	/** @type {HTMLSelectElement} */ (el).value = next;
-	if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)
-		devperfMutation();
 }
 
 /**
@@ -1711,18 +1677,6 @@ function propsEqual(a, b, child) {
 	return true;
 }
 
-/**
- * DOM elements currently lingering mid-leave-animation. They stay in the DOM
- * (in normal flow, in place) until destroyAnimated() removes them, but they are
- * no longer part of any vnode tree — the keyed move-guard must skip them when
- * comparing sibling positions (see nextPersistentSibling), or every survivor
- * ABOVE a leaver reads the leaver as its nextSibling, fails the guard, and gets
- * re-inserted BELOW it — cumulatively bubbling the fading element to the top of
- * the list. Entries are removed when the leave completes; WeakSet so an entry
- * can never outlive its element either way.
- */
-const leavingEls = new WeakSet();
-
 // A selection swap also destroys descendants whose rendered root is another
 // component. Carry synchronous teardown through their own ViewManager.clear().
 let immediateUnmount = false;
@@ -1795,15 +1749,15 @@ function unmount(vnode, immediate = false) {
 		// LEAVE animation (constellation/doc/DOC-SPEC.md §12): when the leaving
 		// instance declares `animations.out`, defer DOM removal + destroy() until
 		// the out-animation finishes (destroyAnimated). The element stays in place
-		// meanwhile — siblings patch AROUND it: it is registered in leavingEls so
-		// the keyed move-guard ignores it, and it is never used as an insertBefore
-		// reference (refs come only from newChildren). Best-effort edges: during a
-		// GENUINE reorder concurrent with a leave, survivors order correctly but
-		// the leaver's resting spot among them is unspecified; a newly mounted
-		// sibling inserts relative to survivors and may land before or after a
-		// leaver. Pure removals keep the leaver exactly in place. Declaring NEITHER
-		// an out-animation nor a hide hook keeps the original synchronous, instant
-		// destroy() — zero behaviour change (the whole existing suite is the
+		// meanwhile — siblings patch AROUND it: keyed moves are decided from old
+		// positions, never DOM neighbours (inPlace), and it is never used as an
+		// insertBefore reference (refs come only from newChildren). Best-effort
+		// edges: during a GENUINE reorder concurrent with a leave, survivors order
+		// correctly but the leaver's resting spot among them is unspecified; a newly
+		// mounted sibling inserts relative to survivors and may land before or after
+		// a leaver. Pure removals keep the leaver exactly in place. Declaring
+		// NEITHER an out-animation nor a hide hook keeps the original synchronous,
+		// instant destroy() — zero behaviour change (the whole existing suite is the
 		// regression net). Declaring a hide hook WITHOUT an animation still routes
 		// through destroyAnimated(), because viewWillHide()/viewDidHide() are
 		// lifecycle, not animation callbacks (D28): they fire in order with
@@ -1819,13 +1773,7 @@ function unmount(vnode, immediate = false) {
 		// rule for the router's leave paths, which never come through here.
 		if (!((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) && immediateUnmount) &&
 			child.__isMounted && (child.animations?.out || child.__hasHideHooks)) {
-			const leavingEl = child.element;
-			if (leavingEl && leavingEl.nodeType === 1 /* ELEMENT_NODE */) {
-				leavingEls.add(leavingEl);
-				child.destroyAnimated().finally(() => leavingEls.delete(leavingEl));
-			} else {
-				child.destroyAnimated();
-			}
+			child.destroyAnimated();
 		} else {
 			child.destroy();
 		}
@@ -1882,13 +1830,13 @@ function releaseSubtree(vnode) {
 	// keyed-row removal, parent-subtree teardown, full view destroy). Plain
 	// element listeners die with the element and need no sweep. The map is the
 	// authoritative record of what is attached; skip the '\x00once' spent flags.
+	// The substring test is exact: modifiers are a closed set the parser checks,
+	// and only `outside` starts with "outside".
 	const listeners = /** @type {ListenerHost | null} */ (vnode.el)?.[LISTENERS];
 	if (listeners) {
-		for (const key of Object.keys(listeners)) {
-			if (key.endsWith(ONCE_SPENT)) continue;
-			const [event, ...mods] = key.slice(1).split(':');
-			if (!mods.includes('outside')) continue;
-			document.removeEventListener(event, listeners[key], OUTSIDE_OPTS);
+		for (const key in listeners) {
+			if (!key.includes(':outside') || key.endsWith(ONCE_SPENT)) continue;
+			document.removeEventListener(key.slice(1, key.indexOf(':')), listeners[key], OUTSIDE_OPTS);
 			delete listeners[key];
 			delete listeners[key + ONCE_SPENT];
 		}
@@ -1896,22 +1844,29 @@ function releaseSubtree(vnode) {
 	// Inline-SVG seed (v1.14, D46): string children are inert markup, never vnodes
 	// — no refs or component instances hide inside them.
 	if (typeof vnode.children === 'string') return;
-	for (let child of vnode.children) {
-		if (outgoing !== null) child = outgoingOf(child);
-		// A portal inside a removed subtree: its teleported children live in the
-		// outlet, so the ancestor's el.remove() reaches neither their DOM nor their
-		// instances — tear the whole portal down explicitly.
-		if (child.tag === PORTAL_TAG) {
-			if (typeof __PUZZLE_HAS_PORTAL__ === 'undefined' || __PUZZLE_HAS_PORTAL__)
-				unmountPortal(child, unmount);
-		} else if (child.isComponent) (typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) ? release(child.component) : child.component?.destroy();
-		else if (!child.isText) releaseSubtree(child);
-	}
+	for (const child of vnode.children) releaseNode(outgoing !== null ? outgoingOf(child) : child);
+}
+
+/**
+ * Release what one vnode of a removed tree holds beyond its own DOM: a portal's
+ * teleported range, a component instance, or an element's subtree.
+ *
+ * @param {ViewNode} vnode
+ */
+function releaseNode(vnode) {
+	// A portal inside a removed subtree: its teleported children live in the
+	// outlet, so the ancestor's el.remove() reaches neither their DOM nor their
+	// instances — tear the whole portal down explicitly.
+	if (vnode.tag === PORTAL_TAG) {
+		if (typeof __PUZZLE_HAS_PORTAL__ === 'undefined' || __PUZZLE_HAS_PORTAL__)
+			unmountPortal(vnode, unmount);
+	} else if (vnode.isComponent) (typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) ? release(vnode.component) : vnode.component?.destroy();
+	else if (!vnode.isText) releaseSubtree(vnode);
 }
 
 /**
  * Release the non-DOM resources held by the vnode trees of a render that threw
- * partway (ViewManager.treeUnknown) — both trees of an aborted patch, or the single
+ * partway (ViewManager.aborted) — both trees of an aborted patch, or the single
  * incoming tree of an aborted FIRST mount, which nothing else can reach at all
  * (currentTree is still null, so clear()'s unmount walk covers nothing).
  * The DOM is cleared separately, by range
@@ -1937,18 +1892,12 @@ function releaseSubtree(vnode) {
  * ordinary removal. A hand-written render tree can still throw mid-walk; it forfeits
  * the rest of THAT tree's release, and the error view mounts regardless.
  *
- * @param {Array<ViewNode | null> | null} trees
+ * @param {ViewNode[]} trees
  */
 function releaseAborted(trees) {
-	if (!trees) return;
 	for (const tree of trees) {
-		if (!tree) continue;
 		try {
-			if (tree.tag === PORTAL_TAG) {
-				if (typeof __PUZZLE_HAS_PORTAL__ === 'undefined' || __PUZZLE_HAS_PORTAL__)
-					unmountPortal(tree, unmount);
-			} else if (tree.isComponent) (typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) ? release(tree.component) : tree.component?.destroy();
-			else if (!tree.isText) releaseSubtree(tree);
+			releaseNode(tree);
 		} catch (err) {
 			console.error('[puzzle] releasing an aborted render failed:', err);
 		}
@@ -1957,12 +1906,14 @@ function releaseAborted(trees) {
 
 /**
  * @param {Element} el the persisting element
+ * @param {string} tag its vnode tag, which says whether it is a control
  * @param {Record<string, any>} oldAttrs
  * @param {Record<string, any>} newAttrs
  * @param {PuzzleView | null} [owner]
  */
-function patchAttrs(el, oldAttrs, newAttrs, owner = null) {
-	for (const [name, value] of Object.entries(newAttrs)) {
+function patchAttrs(el, tag, oldAttrs, newAttrs, owner = null) {
+	for (const name in newAttrs) {
+		const value = newAttrs[name];
 		// Element ref (v1.39, D72): the element PERSISTS through this patch. The
 		// normal case is a cached setter identical on both sides (===) → nothing to
 		// do; the ref already points at this el. Only a DIFFERING ref value (a
@@ -1983,15 +1934,15 @@ function patchAttrs(el, oldAttrs, newAttrs, owner = null) {
 		// the write after the element's other attrs, which shows (a radio's `checked`
 		// against a `name` patched in the same pass). A <select>'s `value` takes the
 		// generic path; it is re-asserted once its options have patched.
-		if (name === 'value' && (el.nodeName === 'INPUT' || el.nodeName === 'TEXTAREA')) {
+		if (name === 'value' && (tag === 'input' || tag === 'textarea')) {
 			syncControlValue(/** @type {HTMLInputElement | HTMLTextAreaElement} */ (el), value, owner);
-		} else if (name === 'checked' && el.nodeName === 'INPUT') {
+		} else if (name === 'checked' && tag === 'input') {
 			syncControlChecked(/** @type {HTMLInputElement} */ (el), value, owner);
 		} else if (oldAttrs[name] !== value) {
 			setAttr(el, name, value, owner);
 		}
 	}
-	for (const name of Object.keys(oldAttrs)) {
+	for (const name in oldAttrs) {
 		if (name in newAttrs) continue;
 		// A persisting element dropping its `ref` (hand-written render — the compiler
 		// emits ref statically) releases it: fire null so this.refs[name] clears.
@@ -2009,6 +1960,15 @@ function patchAttrs(el, oldAttrs, newAttrs, owner = null) {
  * nodes are matched by (tag, key) and their DOM moved into position;
  * everything else falls back to index alignment.
  *
+ * One unkeyed shape takes the keyed path too. A cached vnode (D170:
+ * `this.__c[n]`, a row's `s.c[n]`) is the SAME object in both lists, and index
+ * pairing assumes it stays at its index. A variable-length unkeyed run before it
+ * (an unkeyed `{#for}`, slot content) shifts it, and pairing by index would then
+ * patch another old vnode INTO it and unmount it as a leftover — the one live
+ * element it describes. A fresh vnode has no `el`, so a mounted one at a
+ * different index is the only sign; the keyed path pairs it with itself and
+ * moves it.
+ *
  * @param {Node} el the parent (an element, or a portal's outlet)
  * @param {ViewNode[]} oldChildren
  * @param {ViewNode[]} newChildren
@@ -2017,12 +1977,16 @@ function patchAttrs(el, oldAttrs, newAttrs, owner = null) {
  * @param {Node | null} [tail] the insertion ref for appended children
  */
 function patchChildren(el, oldChildren, newChildren, ctx, owner, tail = null) {
-	const keyed = oldChildren.some((c) => c.key != null) || newChildren.some((c) => c.key != null);
-	if (keyed) {
-		patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail);
-	} else {
-		patchIndexedChildren(el, oldChildren, newChildren, ctx, owner, tail);
+	const n = Math.max(oldChildren.length, newChildren.length);
+	for (let i = 0; i < n; i++) {
+		const old = oldChildren[i];
+		const child = newChildren[i];
+		if (old?.key != null || child?.key != null || (child?.el != null && child !== old)) {
+			patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail);
+			return;
+		}
 	}
+	patchIndexedChildren(el, oldChildren, newChildren, ctx, owner, tail);
 }
 
 // `tail` is the insertion reference for children appended at the END of the
@@ -2038,20 +2002,6 @@ function patchChildren(el, oldChildren, newChildren, ctx, owner, tail = null) {
  * @param {Node | null} [tail]
  */
 function patchIndexedChildren(el, oldChildren, newChildren, ctx, owner, tail = null) {
-	// A cached vnode (D170: `this.__c[n]`, a row's `s.c[n]`) is the SAME object in
-	// both lists, and index pairing assumes it stays at its index. A
-	// variable-length unkeyed run before it (an unkeyed `{#for}`, slot content)
-	// shifts it, and pairing by index would then patch another old vnode INTO it
-	// and unmount it as a leftover — the one live element it describes. A fresh
-	// vnode has no `el`, so a mounted one at a different index is the only sign;
-	// such a list takes the keyed path, which pairs it with itself and moves it.
-	for (let i = 0; i < newChildren.length; i++) {
-		const child = newChildren[i];
-		if (child.el != null && child !== oldChildren[i]) {
-			patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail);
-			return;
-		}
-	}
 	const common = Math.min(oldChildren.length, newChildren.length);
 	for (let i = 0; i < common; i++) {
 		patch(oldChildren[i], newChildren[i], el, ctx, owner);
@@ -2081,20 +2031,26 @@ function warnUnkeyedOutAnimation() {
 	);
 }
 
-// Two siblings with the SAME tag and SAME key silently collapse (the per-tag Map
-// keeps only the last), which surfaces as mystifying DOM churn — the older sibling
-// never matches and gets unmounted. Dev-only (the call site is behind the
-// __PUZZLE_DEV__ probe, so production tree-shakes this and its state away), and
-// warns at most once per session — a bounded global, like animate.js's
-// malformed-spec warning.
+// Two siblings with the SAME tag and SAME key are one identity to the patcher.
+// The DOM stays right (each old child is claimed once, see patchKeyedChildren),
+// but which twin keeps which element is down to order, so rows sharing a key can
+// trade elements, component state and focus, or mount again: the key map holds
+// only the last twin, so a row that stayed can be unmounted and mounted fresh
+// (its exit animation plays, destroyed()/mounted() run, local state is lost).
+// Dev-only (the call site is behind the __PUZZLE_DEV__ probe, so production
+// tree-shakes this and its state away), and warns at most once per session — a
+// bounded global, like animate.js's malformed-spec warning.
 let warnedDuplicateKey = false;
 /** @param {unknown} key */
 function warnDuplicateKey(key) {
 	if (warnedDuplicateKey) return;
 	warnedDuplicateKey = true;
 	console.warn(
-		`[puzzle] duplicate key ${JSON.stringify(key)} among keyed siblings — keys must be ` +
-			'unique within a list; duplicates cause elements to be dropped or reordered unexpectedly.'
+		`[puzzle] duplicate key ${JSON.stringify(key)} among keyed siblings — keyed children of one ` +
+			'element share one key space, so two {#for} loops side by side can collide (range rows all ' +
+			'key 1, 2, 3…). The DOM stays right, but rows sharing a key can trade elements, component ' +
+			'state and focus, or mount again. Give one loop its own keys ' +
+			"({#for 1...count, n}<span key={ 'off' + n }>) or wrap each loop in its own element."
 	);
 }
 
@@ -2133,6 +2089,31 @@ function warnPortalCompiledOut() {
 }
 
 /**
+ * Keyed identity is the pair (tag, key), with BOTH sides compared by native
+ * SameValueZero — never string concatenation. Partition by raw `tag` (a
+ * component's class object by identity, an element's tag string) into a nested
+ * Map keyed by the raw `key`. This keeps distinct-type keys distinct (`1` vs
+ * `"1"`, `true` vs `"true"`), lets `NaN` self-match (SameValueZero), and never
+ * stringifies a component tag to its class source. Old `tag + '\x00' + key`
+ * concatenation collapsed all of these, unmounting a live row and aliasing two
+ * logical rows onto one DOM node while falsely warning about duplicate keys.
+ *
+ * @param {ViewNode[]} children
+ * @returns {Map<unknown, Map<unknown, number>>} tag -> Map<rawKey, index>
+ */
+function keyIndex(children) {
+	const byTag = new Map();
+	for (let i = 0; i < children.length; i++) {
+		const { tag, key } = children[i];
+		if (key == null) continue;
+		let byKey = byTag.get(tag);
+		if (!byKey) byTag.set(tag, (byKey = new Map()));
+		byKey.set(key, i);
+	}
+	return byTag;
+}
+
+/**
  * @param {Node} el
  * @param {ViewNode[]} oldChildren
  * @param {ViewNode[]} newChildren
@@ -2141,26 +2122,10 @@ function warnPortalCompiledOut() {
  * @param {Node | null} [tail]
  */
 function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = null) {
-	// Keyed identity is the pair (tag, key), with BOTH sides compared by native
-	// SameValueZero — never string concatenation. Partition by raw `tag` (a
-	// component's class object by identity, an element's tag string) into a nested
-	// Map keyed by the raw `key`. This keeps distinct-type keys distinct (`1` vs
-	// `"1"`, `true` vs `"true"`), lets `NaN` self-match (SameValueZero), and never
-	// stringifies a component tag to its class source. Old `tag + '\x00' + key`
-	// concatenation collapsed all of these, unmounting a live row and aliasing two
-	// logical rows onto one DOM node while falsely warning about duplicate keys.
-	const oldKeyed = new Map(); // tag -> Map<rawKey, child>
-	for (const child of oldChildren) {
-		if (child.key != null) {
-			let byKey = oldKeyed.get(child.tag);
-			if (!byKey) oldKeyed.set(child.tag, (byKey = new Map()));
-			byKey.set(child.key, child);
-		}
-	}
-
-	const matched = new Set();
-	let oldUnkeyed = oldChildren.filter((c) => c.key == null);
-	let unkeyedIdx = 0;
+	/** @type {Map<unknown, Map<unknown, number>> | null} */
+	let oldKeyed = null;
+	let offset = 0; // old index - new index of the last keyed pair
+	let cursor = 0; // where the scan for the next old unkeyed child resumes
 	let shifted = false;
 	/** @type {Set<ViewNode> | null} */
 	let reused = null;
@@ -2186,12 +2151,18 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	// keeps the hot pairing loop readable at zero cost.
 	let hasFlip = false;
 
-	// First pass: pair every new child with its old counterpart (or none)
+	// First pass: pair every new child with its old counterpart's index (-1: none).
+	// A keyed child first tries the old child at its own index plus `offset`, where
+	// an unmoved row is. That check's `===` accepts only keys the maps' SameValueZero
+	// also equates (a NaN key just misses), though with a duplicate key it takes the
+	// twin at that index where the map holds the last; only a miss builds and reads
+	// keyIndex's maps.
 	/**
 	 * @param {ViewNode} newChild
-	 * @returns {[ViewNode | null, ViewNode]}
+	 * @param {number} i
+	 * @returns {number}
 	 */
-	const pairChild = (newChild) => {
+	const pairChild = (newChild, i) => {
 		if (!hasFlip && 'flip' in newChild.attrs) hasFlip = true;
 		if (newChild.key != null) {
 			if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
@@ -2201,10 +2172,13 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 				if (seen.has(newChild.key)) warnDuplicateKey(newChild.key);
 				else seen.add(newChild.key);
 			}
-			const byKey = oldKeyed.get(newChild.tag);
-			const match = byKey ? byKey.get(newChild.key) : undefined;
-			if (match) matched.add(match);
-			return [match ?? null, newChild];
+			const old = oldChildren[i + offset];
+			const at =
+				old?.key === newChild.key && old.tag === newChild.tag
+					? i + offset
+					: ((oldKeyed ??= keyIndex(oldChildren)).get(newChild.tag)?.get(newChild.key) ?? -1);
+			if (at >= 0) offset = at - i;
+			return at;
 		}
 		// unkeyed: consume the next old unkeyed node POSITIONALLY, regardless of tag
 		// (same alignment as the indexed path). patch() handles a tag mismatch by
@@ -2213,37 +2187,43 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 		// disappeared (e.g. a conditional's placeholder ↔ real element swap, or a
 		// dropped sibling above a stable one): the index never advanced past the
 		// mismatch, so the survivor paired against the wrong old node and got torn down.
-		if (reused?.has(newChild)) {
-			matched.add(newChild);
-			return [newChild, newChild];
-		}
-		if (unkeyedIdx < oldUnkeyed.length) {
-			const candidate = oldUnkeyed[unkeyedIdx++];
-			if (newChild !== candidate && newChild.el != null) shifted = true;
-			matched.add(candidate);
-			return [candidate, newChild];
-		}
-		if (newChild.el != null) shifted = true;
-		return [null, newChild];
+		if (reused?.has(newChild)) return oldChildren.indexOf(newChild);
+		const n = oldChildren.length;
+		while (cursor < n && (oldChildren[cursor].key != null || reused?.has(oldChildren[cursor]))) cursor++;
+		if (newChild.el != null && newChild !== oldChildren[cursor]) shifted = true;
+		return cursor < n ? cursor++ : -1;
 	};
-	let pairs = newChildren.map(pairChild);
+	let pos = newChildren.map(pairChild);
 
 	// A cached unkeyed vnode (D170) that moved to another unkeyed index is the
 	// same object as an old child, so positional pairing just handed it to a
-	// DIFFERENT old node — see patchIndexedChildren. Pair again: every new child
+	// DIFFERENT old node — see patchChildren. Pair again: every new child
 	// that is also an old one pairs with itself, and the rest consume the old
 	// nodes nothing reused, still positionally. The move pass below then puts
 	// each in place. Reached only when a mounted vnode sat off its positional
 	// partner, so an ordinary pass pays one test per unkeyed child.
 	if (shifted) {
-		const old = new Set(oldUnkeyed);
+		const old = new Set(oldChildren);
 		reused = new Set(newChildren.filter((c) => c.key == null && old.has(c)));
-		oldUnkeyed = oldUnkeyed.filter((c) => !reused.has(c));
-		unkeyedIdx = 0;
-		matched.clear();
+		cursor = offset = 0;
 		seenNewKeys = null;
-		pairs = newChildren.map(pairChild);
+		pos = newChildren.map(pairChild);
 	}
+
+	// Each old child is claimed once. Keyed children of one element share one key
+	// space, so two new rows can pair with the same old child (two `{#for}` loops
+	// side by side, whose range rows all key 1, 2, 3…): the first claim keeps the
+	// element and a repeat mounts fresh, so one element is never patched into two
+	// rows. `gone` is the ledger of claims, so a claim on a slot it already cleared
+	// is a repeat. Marked before FLIP pairs old elements with rows; what is left
+	// unmounts after FLIP's First measure.
+	const gone = oldChildren.slice();
+	pos.forEach((at, i) => {
+		if (at >= 0) {
+			if (gone[at]) gone[at] = null;
+			else pos[i] = -1;
+		}
+	});
 
 	// FLIP First-measure (D85): retained `flip` rows record their pre-patch
 	// rects NOW — before removals reflow the survivors and before the move pass.
@@ -2251,7 +2231,7 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	// any measurement.
 	const flip =
 		(typeof __PUZZLE_HAS_FLIP__ === 'undefined' || __PUZZLE_HAS_FLIP__) && hasFlip
-			? beginFlip(pairs)
+			? beginFlip(newChildren.map((child, i) => [oldChildren[pos[i]], child]))
 			: null;
 	// Dev-only diagnostic for the compiled-out-but-present case (see the helper).
 	// The __PUZZLE_DEV__ probe folds this whole branch dead in production, so the
@@ -2266,22 +2246,19 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	}
 
 	// Remove old children that found no new counterpart
-	for (const child of oldChildren) {
-		if (!matched.has(child)) unmount(child);
-	}
+	for (const child of gone) if (child) unmount(child);
 
-	// Second pass: patch/mount and move into position, back to front so the
-	// insertBefore reference (the next new child's el) is always final. The
-	// move-guard compares against the next PERSISTENT sibling — elements
-	// lingering mid-leave-animation don't count, so a pure removal leaves every
-	// survivor (and the fading element) exactly where it was.
+	// Last pass: patch/mount and move into position, back to front so the
+	// insertBefore reference (the next new child's el) is always final. Only a
+	// kept child off the longest run still in old order moves (see inPlace).
+	const stay = inPlace(pos);
 	let ref = tail;
-	for (let i = pairs.length - 1; i >= 0; i--) {
-		const [oldChild, newChild] = pairs[i];
-		if (oldChild) {
-			patch(oldChild, newChild, el, ctx, owner);
-			const end = lastNode(newChild);
-			if (nextPersistentSibling(end) !== ref) {
+	for (let i = pos.length - 1; i >= 0; i--) {
+		const newChild = newChildren[i];
+		if (pos[i] >= 0) {
+			patch(oldChildren[pos[i]], newChild, el, ctx, owner);
+			if (stay && !stay.has(i)) {
+				const end = lastNode(newChild);
 				if (((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) ||
 					(typeof __PUZZLE_HAS_RAW_HTML__ === 'undefined' || __PUZZLE_HAS_RAW_HTML__)) &&
 					end !== newChild.el) {
@@ -2305,15 +2282,43 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 }
 
 /**
- * The next sibling that is not a leaving (mid-out-animation) element.
+ * The kept children a keyed pass leaves where they are, by new index, read from
+ * each one's old index: null when every kept child is still in old order (the
+ * common render, one forward scan), else the longest run already in old order
+ * (LIS by binary search). Moves are decided from old positions, never DOM
+ * neighbours, so a leaving element or a foreign sibling cannot cause one — and
+ * a swap across other rows costs two moves, an adjacent swap or a row lifted k
+ * places one.
+ * Scanned right to left, so a tie keeps the row later in the old order (the
+ * earlier one in the new order): a row moved one place re-inserts the same
+ * row the old neighbour check did.
  *
- * @param {Node} node
- * @returns {ChildNode | null}
+ * @param {number[]} pos each new child's old index, -1 for a new one
+ * @returns {Set<number> | null}
  */
-function nextPersistentSibling(node) {
-	let n = node.nextSibling;
-	while (n && leavingEls.has(n)) n = n.nextSibling;
-	return n;
+function inPlace(pos) {
+	let p = 0;
+	for (const at of pos) if (at >= 0 && (p = at < p ? -1 : at) < 0) break;
+	if (p >= 0) return null;
+	/** @type {number[]} */
+	const tails = [];
+	/** @type {number[]} */
+	const prev = [];
+	for (let i = pos.length - 1; i >= 0; i--) {
+		const x = pos[i];
+		if (x < 0) continue;
+		let lo = 0, hi = tails.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			if (pos[tails[mid]] > x) lo = mid + 1;
+			else hi = mid;
+		}
+		prev[i] = tails[lo - 1];
+		tails[lo] = i;
+	}
+	const stay = new Set();
+	for (let i = tails.at(-1); i !== undefined; i = prev[i]) stay.add(i);
+	return stay;
 }
 
 // ---- attributes / properties / listeners --------------------------------------

@@ -316,8 +316,9 @@ func Build(root string, opts Options) error {
 		}
 		// Strip console.* diagnostics from production bundles only (~570 B gzip),
 		// unless puzzle.config.js opts out with build.dropConsole: false. The
-		// framework's runtime advisory warnings are dev-mode-only by design — dev
-		// builds keep every console.* call intact regardless of this setting.
+		// framework's advisory warnings are dev-only anyway, but this also strips
+		// the console.error a contained framework error falls back to when the app
+		// has no onError hook. Dev builds keep every console.* call regardless.
 		if cfg.DropConsole() {
 			buildOpts.Drop = api.DropConsole
 		}
@@ -400,6 +401,11 @@ func Build(root string, opts Options) error {
 
 	if hash || preloadShell {
 		if err := rewriteShell(staging, result.Metafile, stylesheet, entry, hashEntry, preloadShell, strictHash, publicFiles); err != nil {
+			return err
+		}
+	}
+	if mode != "static" {
+		if err := stampBuild(staging); err != nil {
 			return err
 		}
 	}
@@ -595,6 +601,7 @@ var reservedOutputNames = map[string]bool{
 	"app.js":     true,
 	"app.js.map": true,
 	"styles.css": true,
+	BuildFile:    true,
 }
 
 // chunksDirName is the dist-relative directory the SPA pass emits lazy chunks
@@ -622,8 +629,8 @@ func PublicDir(root string) string {
 
 // ValidatePublic reports an error if the app's public/ tree contains a
 // ROOT-LEVEL file whose name collides with a reserved compiler output
-// (app.js, app.js.map, styles.css). Such a file would be copied over the
-// bundle/stylesheet the build just produced. Nested occurrences are allowed. It
+// (app.js, app.js.map, styles.css, puzzle-build.json). Such a file would be
+// copied over the bundle, stylesheet or build file the build just produced. Nested occurrences are allowed. It
 // is exported so `puzzle dev` (a separate package) can revalidate on every
 // incremental rebuild. No public/ dir is not an error.
 //
