@@ -25,6 +25,7 @@ import TagRows from './fixtures/row-gates/TagRows.compiled.js';
 import GridRows from './fixtures/row-gates/GridRows.compiled.js';
 import BoundRows from './fixtures/row-gates/BoundRows.compiled.js';
 import StampCells from './fixtures/row-gates/StampCells.compiled.js';
+import GroupCells from './fixtures/row-gates/GroupCells.compiled.js';
 import WindowCells from './fixtures/row-gates/WindowCells.compiled.js';
 
 const ROWS = 1000;
@@ -281,6 +282,23 @@ describe('work gates: rows that are snippets', () => {
 			expect(seen.cellRenders).toBe(0);
 			expect(view.find('h1').textContent).toBe('Renamed');
 		});
+	});
+
+	// A row that declares a snippet is built on every pass, and the snippet
+	// with it. Its state at each marker lasts as long as the row's own state,
+	// which a row with a key keeps.
+	it('a snippet declared in a row, unrelated parent render: 0 row components render', async () => {
+		const groups = Array.from({ length: 10 }, (_, g) => ({
+			id: `g${g}`,
+			name: `group ${g}`,
+			rows: plainRows(ROWS / 10),
+		}));
+		const view = await mount(GroupCells, { state: { groups } });
+
+		const seen = await work(() => view.instance.setState({ title: 'Renamed' }));
+
+		expect(seen.cellRenders).toBe(0);
+		expect(view.findAll('li b')[100].textContent).toBe('group 1: row 0');
 	});
 
 	// The row hands its item to the marker and shows nothing of it.
