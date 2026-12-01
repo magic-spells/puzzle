@@ -186,7 +186,7 @@ describe('loop guards (D173 V12)', () => {
 
 	it('listRows renders a missing or non-list collection as zero rows', () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
-		const view = { __rgen: 0, __dirty: 0 };
+		const view = {};
 		const meta = { key: (item) => item };
 		const factory = () => {
 			throw new Error('no row should be built');

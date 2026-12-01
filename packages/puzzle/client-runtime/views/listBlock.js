@@ -51,11 +51,10 @@ import { isControlTag, propsEqual } from './viewManager.js';
  */
 
 /**
- * One loop site's block: the row states by key plus the per-class verdicts,
- * and `t`, the spare values array `changed` hands to the next row.
+ * One loop site's block: the row states by key, and `t`, the spare values
+ * array `changed` hands to the next row.
  *
- * @typedef {{ rows: Map<any, ListRow>, gen: number, seen: number,
- *   verdicts: Map<Function, boolean> | null, t: any[] | null }} ListBlock
+ * @typedef {{ rows: Map<any, ListRow>, gen: number, t: any[] | null }} ListBlock
  */
 
 /**
@@ -85,7 +84,7 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
 	// (D173 V12) — this is the one place a lowered site's collection is read.
 	items = loopItems(items);
 	const blocks = (owner.__lists ??= []);
-	const block = (blocks[id] ??= { rows: new Map(), gen: 0, seen: 0, verdicts: null, t: null });
+	const block = (blocks[id] ??= { rows: new Map(), gen: 0, t: null });
 	const rows = block.rows;
 	const gen = ++block.gen;
 	const key = meta.key;
@@ -145,10 +144,11 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
 			// hybrid/static takeover) ever sees the difference.
 			row.vnode = null;
 			row.vnode = factory(row);
-			// Controlled form values inside a CACHED row are re-asserted from this
-			// list by patch()'s identity short-circuit, which is the contract
-			// patchAttrs/syncControl carry for every other subtree (§3.2).
-			// Collected once per build, walked once per clean pass: O(controls).
+			// The controlled form values inside a row are re-asserted from this
+			// list on every pass, whether the patcher reuses the row or patches
+			// it (viewManager's reassertControls): the contract patchAttrs and
+			// syncControl carry for every other subtree (§3.2). Collected once
+			// per build, walked once per pass: O(controls).
 			if (ctrl) {
 				const controls = collectControls(row.vnode);
 				if (controls) row.vnode.controls = controls;
@@ -174,7 +174,7 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
 	}
 
 	if ((typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) && !view.__proving) {
-		devperfListRows(view, cached, built, 0);
+		devperfListRows(view, cached, built);
 	}
 	return out;
 }
@@ -365,93 +365,10 @@ function newRow(k, item, i, gen) {
 	};
 }
 
-// Sentinel for "object-shaped but carries no revision" — a plain object, array
-// or function, which can be mutated in place and therefore never caches.
-const NOT_CACHEABLE = -1;
-// Sentinel for a primitive item: nothing to mutate in place, so `!==` on the
-// item itself is the whole test.
-const PRIMITIVE = -2;
-
-/**
- * A record's stored render revision, or one of the two sentinels above.
- *
- * @param {any} item a loop item (any author value)
- * @returns {number}
- */
-function revisionOf(item) {
-	if (item === null || (typeof item !== 'object' && typeof item !== 'function')) {
-		return PRIMITIVE;
-	}
-	const rev = item[RENDER_REV];
-	return typeof rev === 'number' ? rev : NOT_CACHEABLE;
-}
-
-/**
- * Is this site conservative for this item's model class (§3.2)?
- *
- * A record's revision covers its OWN fields. A body reading `todo.author.name`
- * (a relation), a computed getter, or any deeper path depends on data the
- * revision does not describe, so such a site must treat its record rows as
- * always dirty — the row cache is an optimisation and may never hide a
- * legitimate update.
- *
- * The compiler reports, per site, the item members read at depth one (`fields`)
- * and a `deep` flag for anything deeper or any call. `deep` is decided by the
- * caller (it holds for every class); here every field is checked against the
- * model's own schema and relationship names, ONCE per (block, constructor) — the
- * verdict is a property of the class, not of the record, and a list of 1,000
- * todos must not repeat the check 1,000 times. Formatters are display-pure by SPEC
- * contract and do not count.
- *
- * @param {ListBlock} block
- * @param {any} item a record (model instance) row item
- * @param {string[]} fields
- * @returns {boolean}
- */
-function isConservative(block, item, fields) {
-	const Model = item.constructor;
-	const verdicts = (block.verdicts ??= new Map());
-	let verdict = verdicts.get(Model);
-	if (verdict === undefined) {
-		verdict = false;
-		const schema =
-			typeof Model.normalizedSchema === 'function' ? Model.normalizedSchema() : null;
-		const rels =
-			typeof Model.relationshipDefs === 'function' ? Model.relationshipDefs() : null;
-		for (let i = 0; i < fields.length; i++) {
-			const field = fields[i];
-			// A relationship resolves through the RELATED collection, and a field that
-			// is not in the schema at all is a computed getter over who-knows-what.
-			if ((rels !== null && field in rels) || schema === null || !(field in schema)) {
-				verdict = true;
-				break;
-			}
-		}
-		verdicts.set(Model, verdict);
-	}
-	return verdict;
-}
-
-/**
- * Dev-only: has this site decided it must be conservative about any model class
- * it has seen? Reported as a counter so an author can see WHY a list is still
- * rebuilding every row (the dev-counter half of §12's risk mitigation) — a
- * conservative site is the one shape that keeps paying full price.
- *
- * @param {ListBlock} block
- * @returns {boolean}
- */
-function isConservativeSite(block) {
-	const verdicts = block.verdicts;
-	if (!verdicts) return false;
-	for (const verdict of verdicts.values()) if (verdict) return true;
-	return false;
-}
-
 /**
  * Collect the controlled form vnodes inside a freshly built row (§3.2).
  * Returns null when there are none, so the common row stores nothing and
- * `patch()`'s `newVnode.controls` test reads undefined.
+ * `reassertControls` finds no list on it.
  *
  * A COMPONENT vnode is walked through, never checked itself: its children are the
  * parent's slot content, which the child places by reference, and a cached row
