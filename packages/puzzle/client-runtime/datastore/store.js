@@ -39,6 +39,20 @@ import {
 const REC_SEP = ' '; // never appears in a type name
 const noop = () => {}; // observes an abandoned async tracking evaluation's rejection
 
+/**
+ * The Map or Set a map holds under `key`, made on first use.
+ * @template K, V
+ * @param {Map<K, V>} map
+ * @param {K} key
+ * @param {new () => V} Make
+ * @returns {V}
+ */
+function ensure(map, key, Make) {
+	let value = map.get(key);
+	if (!value) map.set(key, (value = new Make()));
+	return value;
+}
+
 // Marks which relationship names a model prototype has already had installed —
 // getter install is idempotent so a class shared across stores (tests) is wired
 // exactly once (constellation/doc/DOC-SPEC.md §21, D49).
@@ -313,8 +327,7 @@ export class Store {
 
 	/** @param {string} type */
 	_typeMap(type) {
-		if (!this.recordsByType.has(type)) this.recordsByType.set(type, new Map());
-		return this.recordsByType.get(type);
+		return ensure(this.recordsByType, type, Map);
 	}
 
 	/**
@@ -650,8 +663,7 @@ export class Store {
 				// first prepare's live additions), so the first prepare's discard could
 				// unsubscribe a key the winning prepare was about to commit. Counts
 				// compose, so an outcome only releases the hold IT took.
-				let held = this._heldKeys.get(subscriber);
-				if (!held) this._heldKeys.set(subscriber, (held = new Map()));
+				const held = ensure(this._heldKeys, subscriber, Map);
 				for (const key of added) {
 					const entry = held.get(key);
 					if (entry) entry.count++;
@@ -849,8 +861,7 @@ export class Store {
 				}
 			)
 		);
-		if (!this.subscribersByKey.has(key)) this.subscribersByKey.set(key, new Set());
-		this.subscribersByKey.get(key).add(sub);
+		ensure(this.subscribersByKey, key, Set).add(sub);
 		this.keysBySubscriber.set(sub, new Set([key]));
 		return () => this._dropSubscription(key, sub);
 	}
@@ -863,10 +874,8 @@ export class Store {
 		// destroyed must not be re-added (its keys were already dropped by
 		// unsubscribe()). A plain function subscriber has no isDestroyed → passes.
 		if (subscriber.isDestroyed) return;
-		if (!this.subscribersByKey.has(key)) this.subscribersByKey.set(key, new Set());
-		this.subscribersByKey.get(key).add(subscriber);
-		if (!this.keysBySubscriber.has(subscriber)) this.keysBySubscriber.set(subscriber, new Set());
-		this.keysBySubscriber.get(subscriber).add(key);
+		ensure(this.subscribersByKey, key, Set).add(subscriber);
+		ensure(this.keysBySubscriber, subscriber, Set).add(key);
 		this._trackingAdded?.add(key); // record for the transactional finalize
 	}
 

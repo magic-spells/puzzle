@@ -863,7 +863,9 @@ export class PuzzleModel {
 	 */
 	static applyDefaults(data = {}) {
 		const out = { ...data };
-		for (const [field, def] of Object.entries(this.normalizedSchema())) {
+		const schema = this.normalizedSchema();
+		for (const field in schema) {
+			const def = schema[field];
 			if (out[field] === undefined && 'default' in def) {
 				out[field] = resolveDefault(def.default);
 			}
@@ -884,9 +886,9 @@ export class PuzzleModel {
 		const schema = this.normalizedSchema();
 		/** @type {ValidationIssue[]} */
 		const errors = [];
-		for (const [field, def] of Object.entries(schema)) {
+		for (const field in schema) {
 			if (fields && !fields.includes(field)) continue;
-			fieldErrors(errors, field, def, data[field]);
+			fieldErrors(errors, field, schema[field], data[field]);
 		}
 		return errors;
 	}
