@@ -1,0 +1,18 @@
+<puzzle-view>
+  <Panel><Children/></Panel>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Panel from './Panel.compiled.js';
+import { made } from './log.js';
+
+// A wrapper whose root is another wrapper, each with its own out animation.
+export default class Frame extends PuzzleView {
+  animations = { out: { from: { opacity: 1 }, to: { opacity: 0 }, duration: 150 } };
+
+  created() {
+    made.push(this);
+  }
+}
+</script>

@@ -1,0 +1,17 @@
+<puzzle-view>
+  <section class="panel"><Children/></section>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import { made } from './log.js';
+
+// A wrapper with an out animation: its removal waits for the animation.
+export default class Panel extends PuzzleView {
+  animations = { out: { from: { opacity: 1 }, to: { opacity: 0 }, duration: 150 } };
+
+  created() {
+    made.push(this);
+  }
+}
+</script>

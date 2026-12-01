@@ -1,0 +1,32 @@
+<puzzle-view>
+  <div class="tabs">
+    <Panel key={ tab }>
+      {#for todo in todos}
+        <li class="far"><Portal><p class="remote"><Item todo={ todo } /></p></Portal></li>
+      {/for}
+      {#for todo in todos}
+        <li class="isle" island @click:outside={ away(todo.id) }><i>{ todo.name }</i></li>
+      {/for}
+    </Panel>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Panel from './Panel.compiled.js';
+import Item from './Item.compiled.js';
+import { heard } from './log.js';
+
+// Tabs.pzl with rows that hold a <Portal>, and rows that are islands.
+export default class Extras extends PuzzleView {
+  created() {
+    this.setState({ tab: 'one' });
+  }
+
+  data() {
+    return { todos: this.ctx.store.findMany('todo') };
+  }
+
+  events = { away: (id) => heard.push(id) };
+}
+</script>

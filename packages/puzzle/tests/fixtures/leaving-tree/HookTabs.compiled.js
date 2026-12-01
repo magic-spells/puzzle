@@ -1,0 +1,41 @@
+
+
+
+
+
+
+
+
+
+
+        
+import { PuzzleView } from '@magic-spells/puzzle';
+import HookPanel from './HookPanel.compiled.js';
+import Item from './Item.compiled.js';
+
+// Tabs.pzl with a wrapper that has a hide hook and no animation.
+export default class HookTabs extends PuzzleView {
+  created() {
+    this.setState({ tab: 'one' });
+  }
+
+  data() {
+    return { todos: this.ctx.store.findMany('todo') };
+  }
+}
+
+import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
+
+const __L0 = { key: ViewNode.keyOf };
+
+HookTabs.prototype.render = function () {
+  const __d = this.getData();
+
+  return new ViewNode('div', { class: 'tabs' }, [
+    new ViewNode(HookPanel, { key: __d.tab }, __l(this, this, 0, __d.todos, (s) =>
+      new ViewNode('li', { key: s.k }, [
+        new ViewNode(Item, { todo: s.item }, []),
+      ])
+    , __L0)),
+  ]);
+};

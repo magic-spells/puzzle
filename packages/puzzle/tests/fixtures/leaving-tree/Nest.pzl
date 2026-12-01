@@ -1,0 +1,33 @@
+<puzzle-view>
+  <div class="nest">
+    {#if outer}
+      <Panel>
+        {#if inner}
+          <Panel>
+            {#for todo in todos}
+              <li><Item todo={ todo } /></li>
+            {/for}
+          </Panel>
+        {/if}
+      </Panel>
+    {/if}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Panel from './Panel.compiled.js';
+import Item from './Item.compiled.js';
+
+// Reopen.pzl with a second animated wrapper around the first, each under its
+// own {#if}: the inner one can be leaving while the outer one starts to.
+export default class Nest extends PuzzleView {
+  created() {
+    this.setState({ outer: true, inner: true });
+  }
+
+  data() {
+    return { todos: this.ctx.store.findMany('todo') };
+  }
+}
+</script>
