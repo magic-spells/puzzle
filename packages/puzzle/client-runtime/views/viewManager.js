@@ -1747,13 +1747,13 @@ export function ownTree(vm, copies) {
 		if (!copy) {
 			// The next mount may have come first in this pass (keepOutgoing).
 			copies.set(vnode, (copy = linked(outgoing !== null ? outgoingOf(vnode) : vnode)));
-			if (typeof vnode.children !== 'string') copy.children = vnode.children.map(own);
+			if (typeof copy.children !== 'string') copy.children = copy.children.map(own);
 			copy.component?.__own(copies);
 		}
 		return copy;
 	};
 	vm.slotChildren = vm.slotChildren.map(own);
-	if (vm.currentTree) vm.currentTree = own(vm.currentTree);
+	vm.currentTree &&= own(vm.currentTree);
 }
 
 // A selection swap also destroys descendants whose rendered root is another
@@ -2218,8 +2218,7 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	// Nothing moved: the same number of children, and each one is the same object
 	// as last render or a rebuilt vnode in its old place. That needs no pairing,
 	// no key map and no move pass. Each child is patched against the old child at
-	// its own index, back to front, the order the last pass below patches in, and
-	// one that is the same object costs a reuse() call, not a patch() call.
+	// its own index, back to front, the order the last pass below patches in.
 	//
 	// The first loop only reads shape, so a mismatch found late leaves nothing
 	// patched. What a child needs is asked at its own turn in the second loop:
@@ -2241,10 +2240,7 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 			}
 		}
 		if (i < 0) {
-			for (i = newChildren.length; i--; ) {
-				const child = newChildren[i];
-				if (oldChildren[i] !== child || !reuse(child, owner)) patch(oldChildren[i], child, el, ctx, owner);
-			}
+			for (i = newChildren.length; i--; ) patch(oldChildren[i], newChildren[i], el, ctx, owner);
 			return;
 		}
 	}

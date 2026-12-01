@@ -199,7 +199,8 @@ export function listRows(view, owner, id, items, factory, meta, inputs) {
  * The arrays are recycled. A row's old array becomes the next row's scratch
  * (`block.t`), so a pass over rows that already exist allocates nothing.
  *
- * A slot marker's slot is a row too, and its own block (`stamp`).
+ * A marker's cell is a row too, and the `<Snippet>` that fills it is its
+ * block (`stamp`).
  *
  * @param {{ t?: any[] | null }} block
  * @param {{ v: any[] | null, r: number[] | null }} row
@@ -254,17 +255,26 @@ export function changed(block, row, inputs, handed) {
  */
 
 /**
+ * A marker's cell (`st`): the kept build `s`, the current arguments `a`, and
+ * what `changed` keeps for the row it is (`v`, `r`). The compiler emits it
+ * empty, and the first stamp fills it.
+ *
+ * @typedef {{ s: StampState | null, a: object, v: any[] | null, r: number[] | null }} MarkerCell
+ */
+
+/**
  * Stamp a snippet at a marker: the nodes its body renders for the marker's
  * arguments. Slot expansion calls it for every marker a snippet fills, in the
  * browser and in both prerender modes.
  *
  * A snippet is compiled as a one-row list, with its values listed by `in`. A
- * marker that names a slot (`st`, on the receiving component's row or view)
+ * marker that names a cell (`st`, on the receiving component's row or view)
  * keeps the snippet's last build there (`s`), beside the values that build
- * showed. The slot is the row `changed` compares, with the current arguments
- * at `a`, and its own block. The body is rendered again when a value it shows
- * has changed. Otherwise the last build's nodes are returned: the same
- * objects, so the patcher leaves them and the components under them alone.
+ * showed. The cell is the row `changed` compares, with the current arguments
+ * at `a`, and the snippet is its block. The body is rendered again when a
+ * value it shows has changed. Otherwise the last build's nodes are returned:
+ * the same objects, so the patcher leaves them and the components under them
+ * alone.
  *
  * One state is one build. A build that is kept is still what the page shows,
  * so the handlers it cached read the arguments of the current stamp. A build
@@ -281,7 +291,7 @@ export function changed(block, row, inputs, handed) {
  * `in` and `fn` are always the current vnode's: they close over the data of
  * the caller's last render.
  *
- * A marker with no slot, and a snippet with no `in` (a body the compiler does
+ * A marker with no cell, and a snippet with no `in` (a body the compiler does
  * not describe, a vnode written by hand), are stamped on a new state.
  *
  * @param {Record<string, any>} snippet the `<Snippet>` vnode's attributes
@@ -290,17 +300,17 @@ export function changed(block, row, inputs, handed) {
  */
 export function stamp(snippet, marker) {
 	const a = marker.args || {};
-	const slot = marker.st;
-	if (!slot || !snippet.in) return snippet.fn({ a, c: [] });
-	/** @type {StampState | null} */
-	let s = slot.s;
+	/** @type {MarkerCell | undefined} */
+	const cell = marker.st;
+	if (!cell || !snippet.in) return snippet.fn({ a, c: [] });
+	let s = cell.s;
 	// Another declaration's build, or another owner's, is not compared with.
-	if (!s || s.params !== snippet.params || s.o !== snippet.o) s = slot.v = slot.r = slot.t = null;
-	slot.a = a;
-	if (changed(slot, slot, snippet.in, snippet.p) || !s?.n) {
-		// In the slot before the body runs, so a body that throws is rendered
+	if (!s || s.params !== snippet.params || s.o !== snippet.o) s = cell.v = null;
+	cell.a = a;
+	if (changed(snippet, cell, snippet.in, snippet.p) || !s?.n) {
+		// In the cell before the body runs, so a body that throws is rendered
 		// again by the next stamp.
-		s = slot.s = { a, c: [], params: snippet.params, o: snippet.o };
+		s = cell.s = { a, c: [], params: snippet.params, o: snippet.o };
 		s.n = snippet.fn(s);
 		// A kept build is not patched. Each of its roots answers for the controls
 		// under it, as a row does (listRows).

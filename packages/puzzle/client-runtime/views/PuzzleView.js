@@ -754,7 +754,7 @@ export class PuzzleView {
 	 * @param {Map<ViewNode, ViewNode>} copies
 	 */
 	__own(copies) {
-		if (this.#vm) ownTree(this.#vm, copies);
+		ownTree(this.#vm, copies);
 	}
 
 	/**
