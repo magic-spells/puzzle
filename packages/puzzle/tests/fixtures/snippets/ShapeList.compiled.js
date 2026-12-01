@@ -31,7 +31,7 @@ export default class ShapeList extends PuzzleView {
 
 import { ViewNode, SLOT_TAG, displayValue as __s, listRows as __l, loopItems as __e } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf };
+const __L0 = { key: ViewNode.keyOf, p: 3 };
 
 ShapeList.prototype.render = function () {
   const __d = this.getData();
@@ -44,7 +44,7 @@ ShapeList.prototype.render = function () {
     ]),
     new ViewNode('ul', { class: 'shape-rows' }, __l(this, this, 0, __d.items, (s) =>
       new ViewNode('li', { key: s.k }, [
-        new ViewNode(SLOT_TAG, { name: 'row', args: { item: s.item, index: s.i, total: __d.items?.length }, fallback: () => [
+        new ViewNode(SLOT_TAG, { name: 'row', args: { item: s.item, index: s.i, total: __d.items?.length }, st: (s.c[0] ??= {}), fallback: () => [
           new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) }),
         ] }),
       ])
@@ -57,7 +57,7 @@ ShapeList.prototype.render = function () {
       ])
     )),
     new ViewNode('p', { class: 'shape-own' }, [
-      new ViewNode(SLOT_TAG, { name: 'mark', args: { at: 'list' } }),
+      new ViewNode(SLOT_TAG, { name: 'mark', args: { at: 'list' }, st: (this.__c[0] ??= {}) }),
     ]),
     new ViewNode(ShapeLeaf, {}, [
       new ViewNode(SLOT_TAG),

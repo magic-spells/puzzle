@@ -7,13 +7,13 @@ export default class ScopedMarkerArgs extends PuzzleView {
 
 import { ViewNode, SLOT_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf };
+const __L0 = { key: ViewNode.keyOf, p: 2 };
 
 ScopedMarkerArgs.prototype.render = function () {
   const __d = this.getData();
 
   return new ViewNode('div', { class: 'list' }, [
-    new ViewNode(SLOT_TAG, { args: { user: __d.lead }, fallback: () => [
+    new ViewNode(SLOT_TAG, { args: { user: __d.lead }, st: (this.__c[0] ??= {}), fallback: () => [
       new ViewNode('text', { value: 'No lead' }),
     ] }),
     ...__l(this, this, 0, __d.users, (s) =>
@@ -21,7 +21,7 @@ ScopedMarkerArgs.prototype.render = function () {
         key: s.k,
         class: 'row',
       }, [
-        new ViewNode(SLOT_TAG, { name: 'row', args: { user: s.item, group: __d.group }, fallback: () => [
+        new ViewNode(SLOT_TAG, { name: 'row', args: { user: s.item, group: __d.group }, st: (s.c[0] ??= {}), fallback: () => [
           new ViewNode('span', {}, [
             new ViewNode('text', { value: __s(s.item?.name, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'user.name' : 0) }),
           ]),

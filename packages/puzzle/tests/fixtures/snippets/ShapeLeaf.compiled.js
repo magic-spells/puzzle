@@ -13,6 +13,6 @@ ShapeLeaf.prototype.render = function () {
   const __d = this.getData();
 
   return new ViewNode('p', { class: 'shape-leaf' }, [
-    new ViewNode(SLOT_TAG, { name: 'mark', args: { at: 'leaf' } }),
+    new ViewNode(SLOT_TAG, { name: 'mark', args: { at: 'leaf' }, st: (this.__c[0] ??= {}) }),
   ]);
 };

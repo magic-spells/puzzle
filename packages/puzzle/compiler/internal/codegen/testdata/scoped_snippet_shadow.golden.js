@@ -19,6 +19,7 @@ ScopedSnippetShadow.prototype.render = function () {
       new ViewNode(SNIPPET_TAG, {
         fits: '',
         params: __P0,
+        o: s,
         in: (s1, v) => (v[0] = s1.a.user?.name, v[1] = __d.title),
         fn: (s1) => ([
             new ViewNode('p', {}, [
