@@ -19,6 +19,7 @@ connections:
   - DECISION-D115-MOUNT-FAILURE-RECOVERY-CONTRACT
   - DECISION-D143-MOUNT-THROW-OWNERSHIP
   - DECISION-D147-IMPLICIT-TWO-WAY-BINDING
+  - DECISION-D166-SNIPPETS
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
   - DECISION-D204-ROW-PROOF
   - DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES
@@ -57,17 +58,33 @@ calls switches it off (`globalThis.__PUZZLE_PROVE_ROWS__ = undefined`, or
   dates, records, handed-on values, a throwing read); `list-rows-contract` runs compiled
   fixtures (`tests/fixtures/rows/`) through the rule; `list-gates` holds the work gates
   (rows built, child `data()` runs) over `tests/fixtures/row-gates/`; `list-proof` checks
-  that proof mode catches a stale row and reports where (`tests/fixtures/list-proof/`).
+  that proof mode catches a stale row or a stale kept snippet build and reports where
+  (`tests/fixtures/list-proof/`).
+- **Lists drawn through a snippet** (`list-gates`, [[DECISION-D166-SNIPPETS]]): a child
+  list stamps a snippet per row, at 1,000 rows (`StampCells`) and through the
+  virtual-list piece (`WindowCells`, 28 rows shown). Select, update, swap and an
+  unrelated render count the row components that render: 2, 1, 0 or 2 (the piece hands
+  each row its index), and 0. A snippet declared in a keyed row (`GroupCells`) and a row
+  that only holds a slot marker (`StampCells`) render or build nothing on an unrelated
+  render.
 - **Random operations** (`random-ops`, D204): fixed fixtures in
   `tests/fixtures/random-ops/` take a seeded run of operations, and after each one the
-  live DOM must equal a fresh mount of the same state. `PUZZLE_RANDOM_OPS_SEED` replays a
-  seed.
+  live page must equal a fresh mount of the same state: the DOM, every form control's
+  value, and the arguments every handler receives when it fires.
+  `PUZZLE_RANDOM_OPS_SEED` replays a seed. The snippet fixtures cover bound controls in
+  a snippet body (`ControlRows`), a snippet declared in a row with no key
+  (`KeylessRows`), a body the compiler does not describe (`DeclinedRows`), markers that
+  sit out renders while a wrapper is closed (`ShelfRows`), and a stamping component
+  that leaves with an animation (`LeaveRows`, the leave operation). `CheckRecords` hands
+  records to a marker.
 - **Slot expansion** (`slot-expansion-skip`): a reused vnode with no marker below it is
   not walked again (`noSlot`).
 - **Leaving trees** (`leaving-tree`, [[DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES]],
   `tests/fixtures/leaving-tree/`): a component replaced while its out animation runs
   keeps the new component's rows, refs and slot content when the leave ends, including
-  a view inside the leaving one that renders again.
+  a view inside the leaving one that renders again. The first swap on a prerendered
+  page holds over a host's rows (`StoreTabs`) and over the nodes a slot marker keeps for
+  its snippet (`StampTabs`).
 - **Component prop bailout** (`component-prop-bailout`): the shallow-equality boundary
   that decides whether a child re-renders at all.
 - **`<Component>` ranges** (`component-slot`, D180): stable comment-bracketed positions
@@ -99,7 +116,10 @@ calls switches it off (`globalThis.__PUZZLE_PROVE_ROWS__ = undefined`, or
   `failed-child-under-cached-vnode`): a throwing enter hook leaves the mounted tree
   alone; first-mount recovery survives a same-turn parent re-render, a superseding
   refresh and a router-preloaded replacement; a failed child under a reused element vnode
-  is still reached by errorView retry or the next parent patch (`walkFrom`).
+  is still reached by errorView retry or the next parent patch (`walkFrom`). With no
+  errorView, a child that failed on its first mount, on an update, or in a takeover
+  preload is mounted again by the next parent patch, under a reused list row or a kept
+  snippet build.
 - **Acceptance** (`virtual-scroll-example`): the DOM window stays bounded while the
   backing list does not ([[FEATURE-VIRTUAL-SCROLLING]]).
 
@@ -109,3 +129,7 @@ Gotcha: `binding`, `raw-html`, `url-safety`, `component-slot`, the row suites
 (`npm test` runs it). The committed ones go stale after a codegen change until pretest
 runs again; `tests/fixtures/virtual-scroll/` is gitignored, so a bare `npx vitest run`
 on a fresh clone fails `virtual-scroll-example` until pretest has run once.
+`build:row-gates` also compiles the virtual-list piece from
+`../puzzle-pieces/registry/ui/virtual-list/VirtualList.pzl` into
+`tests/fixtures/row-gates/VirtualList.compiled.js`, so a change to that piece needs the
+fixture rebuilt.

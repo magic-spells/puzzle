@@ -42,12 +42,19 @@ default marker, `<Slot name="x">` as a named slot, `<Outlet>` as the router outl
   prerendered output; an unfilled fallback is built once per marker and a reused row
   keeps its fallback vnodes and DOM (fixtures shaped like the VirtualList piece's row).
 - `snippets` / `snippets-compiled` / `snippet-tag-escape`: marker/ref exclusions inside a
-  body, marker-site uniqueness, per-stamp args and fresh vnodes, caller and component
-  refreshes, diagnostics, serialization, warning-free hybrid/static takeover.
-  `snippets-compiled` also mounts one compiled snippet per stamp shape (no parameters,
+  body, marker-site uniqueness, per-stamp args, caller and component refreshes,
+  diagnostics, serialization, warning-free hybrid/static takeover. A snippet written by
+  hand (no `in`) gets a new state and fresh vnodes on every stamp. "The nodes a marker
+  keeps" drives `stamp()` directly: a body that threw is built again on the next stamp.
+- `snippets-compiled` mounts one compiled snippet per stamp shape (no parameters,
   fewer parameters than the marker hands over, a marker inside a `.map` loop, one
-  declaration stamped by two markers) and checks that every stamp gets its own nodes,
-  cached handlers and arguments (`tests/fixtures/snippets/Shape*`).
+  declaration stamped by two markers) and checks that every marker gets its own nodes,
+  cached handlers and arguments (`tests/fixtures/snippets/Shape*`). Two blocks pin kept
+  builds ([[DECISION-D166-SNIPPETS]]): each build reads its own arguments, so a child torn
+  down with an earlier build, or calling back after it is gone, gets that build's
+  arguments, and a cell that never changes gets the next build's (`PaneHost`, `Closer`,
+  `Pane`); and a build is kept only for the view instance that declared the snippet,
+  never for another instance of the same view (`Relay`, `RelayLeaf`).
 - `portal`: mounting into the framework outlet, teardown, and the `outside` modifier.
 - `conditional-router-slot`: hide/show of an outlet through direct, element and component
   wrappers; hidden navigation, reused nested chains, initially absent outlets, single

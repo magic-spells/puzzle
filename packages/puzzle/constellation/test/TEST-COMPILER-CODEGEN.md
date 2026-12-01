@@ -52,11 +52,14 @@ reach them).
   warning); `core_semantics_test.go` (D173 member guards, loose equality, a library call
   in every value position, `|` as a compile error in every header, `.size` as an ordinary
   member); `rowinputs_test.go` (D170: what a row lists, its guards, shown vs handed on,
-  each decline reason, the emitted inputs function, rows inside rows, and that every
-  listed value is valid JavaScript); `row_facts_test.go` (a whole record passed to a
-  function is listed whole; handler arguments are not listed); `snippet_test.go` (D166:
-  the compiled snippet form, its `in`, the hoisted `__P<n>`, a snippet declared in a row
-  or in a non-lowered loop, the state name); `listblock_test.go` and
+  slot marker arguments handed on, each decline reason, the emitted inputs function, rows
+  inside rows, and that every listed value is valid JavaScript); `row_facts_test.go` (a
+  whole record passed to a function is listed whole; handler arguments are not listed);
+  `snippet_test.go` (D166: the compiled snippet form with its `o`, `p` and `in`, the
+  hoisted `__P<n>`, a snippet declared in a row or in a non-lowered loop, the state name,
+  `ctrl` on a described body that holds a control (`TestSnippetWithAControl`), and the
+  marker slot `st` on a row, on the view, absent with no arguments and absent inside a
+  non-lowered loop (`TestMarkerSlot`)); `listblock_test.go` and
   `static_cache_test.go` (D170); `markup_test.go`/`markup_call_test.go`
   (`raw`/`newline_to_br` placement); `presets_test.go` (literal date presets and zones);
   `url_test.go` (D186 dynamic URL bindings); `component_test.go` and
