@@ -112,15 +112,15 @@ export default class PlainRows extends PuzzleView {
 
 import { ViewNode, SNIPPET_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, roots: 1, fields: ['id', 'label'] };
-const __L1 = { key: ViewNode.keyOf, ctrl: true, fields: ['label'] };
-const __L2 = { key: ViewNode.keyOf, roots: 2, fields: ['label'] };
-const __L3 = { key: ViewNode.keyOf, fields: ['owner', 'ownerName'] };
-const __L4 = { key: ViewNode.keyOf, fields: ['kind', 'label', 'ownerName'] };
-const __L5 = { key: ViewNode.keyOf, roots: 12, deep: true };
-const __L6 = { key: (col) => col, roots: 8, deep: true, volatile: true };
-const __L7 = { key: ViewNode.keyOf, counter: true, fields: ['label'] };
-const __L8 = { key: ViewNode.keyOf, fields: ['price', 'qty'] };
+const __L0 = { key: ViewNode.keyOf };
+const __L1 = { key: ViewNode.keyOf, ctrl: true, p: 1 };
+const __L2 = { key: ViewNode.keyOf };
+const __L3 = { key: ViewNode.keyOf };
+const __L4 = { key: ViewNode.keyOf };
+const __L5 = { key: ViewNode.keyOf };
+const __L6 = { key: (col) => col };
+const __L7 = { key: ViewNode.keyOf };
+const __L8 = { key: ViewNode.keyOf };
 
 PlainRows.prototype.render = function () {
   const __d = this.getData();
@@ -138,7 +138,7 @@ PlainRows.prototype.render = function () {
       }, [
         new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) }),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item?.label, v[1] = s.item?.id === __d.selected ? 'on' : null))),
     new ViewNode('ul', { class: 'edit' }, __l(this, this, 1, __d.rows, (s) =>
       new ViewNode('li', { key: s.k }, [
         new ViewNode('input', {
@@ -146,7 +146,7 @@ PlainRows.prototype.render = function () {
           '@input:bind': this.__bind(s.item ?? 0, 'label', 'v'),
         }, []),
       ])
-    , __L1)),
+    , __L1, (s, v) => (v[0] = s.item, v[1] = s.item?.label))),
     new ViewNode('ul', { class: 'tag' }, __l(this, this, 2, __d.rows, (s) =>
       new ViewNode('li', { key: s.k }, [
         new ViewNode('button', { '@click': (event) => this.events.tag(s.item?.id, __d.modeTag) }, [
@@ -160,7 +160,7 @@ PlainRows.prototype.render = function () {
           ? new ViewNode('text', { value: __s(s.item?.ownerName, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.ownerName' : 0) })
           : new ViewNode('text', { value: 'none' }),
       ])
-    , __L3)),
+    , __L3, (s, v) => (v[0] = s.item?.owner, v[1] = (s.item?.owner) && s.item?.ownerName))),
     new ViewNode('ul', { class: 'kind' }, __l(this, this, 4, __d.rows, (s) =>
       new ViewNode('li', { key: s.k }, [
         ((__c) =>
@@ -170,7 +170,7 @@ PlainRows.prototype.render = function () {
             ? new ViewNode('text', { value: 'Beta' })
             : new ViewNode('text', { value: 'Other:' + __s(s.item?.ownerName, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.ownerName' : 0) }))(s.item?.kind),
       ])
-    , __L4)),
+    , __L4, (s, v) => (v[0] = s.item?.kind, v[1] = (s.item?.kind === 'a') && s.item?.label, v[2] = !(s.item?.kind === 'a') && !(s.item?.kind === 'b') && !(s.item?.kind === 'c') && s.item?.ownerName))),
     new ViewNode('table', { class: 'grid' }, __l(this, this, 5, __d.rows, (s) =>
       new ViewNode('tr', { key: s.k }, __l(this, s, 6, __d.columns, (s1) =>
         new ViewNode('td', {
@@ -179,7 +179,7 @@ PlainRows.prototype.render = function () {
         }, [
           new ViewNode('text', { value: __s(s.item?.[s1.item], typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row[col]' : 0) }),
         ])
-      , __L6))
+      , __L6, (s1, v) => (v[0] = s.item?.[s1.item], v[1] = s1.item === __d.sortBy ? 'sorted' : null)))
     , __L5)),
     new ViewNode('ol', { class: 'order' }, __l(this, this, 7, __d.rows, (s) =>
       new ViewNode('li', {
@@ -188,12 +188,12 @@ PlainRows.prototype.render = function () {
       }, [
         new ViewNode('text', { value: __s(s.i, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'i' : 0) + ':' + __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) }),
       ])
-    , __L7)),
+    , __L7, (s, v) => (v[0] = s.i, v[1] = s.item?.label))),
     new ViewNode('ul', { class: 'locale' }, __l(this, this, 8, __d.rows, (s) =>
       new ViewNode('li', { key: s.k }, [
         new ViewNode('text', { value: __s(__f.get("t")('rows.qty', { n: s.item?.qty }), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 't(\'rows.qty\', { n: row.qty })' : 0) + ' / ' + __s(__f.get("number_with_delimiter")(s.item?.price), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'number_with_delimiter(row.price)' : 0) }),
       ])
-    , __L8)),
+    , __L8, (s, v) => (v[0] = s.item?.qty, v[1] = s.item?.price))),
     new ViewNode(RowList, { items: __d.rows }, [
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
@@ -210,4 +210,3 @@ PlainRows.prototype.render = function () {
     ]),
   ]);
 };
-PlainRows.__roots = ['selected', 'modeTag', 'columns', 'sortBy'];

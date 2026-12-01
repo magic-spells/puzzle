@@ -132,12 +132,12 @@ CoreHost.prototype.render = function () {
       new ViewNode('li', { key: s.k }, [
         new ViewNode('text', { value: __s(s.item, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'ch' : 0) }),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item))),
     new ViewNode('ul', { class: 'missing-loop' }, __l(this, this, 1, __d.missing, (s) =>
       new ViewNode('li', { key: s.k }, [
         new ViewNode('text', { value: __s(s.item, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'm' : 0) }),
       ])
-    , __L1)),
+    , __L1, (s, v) => (v[0] = s.item))),
     new ViewNode('ul', { class: 'range' }, __r(1, __d.count).map((k) =>
       new ViewNode('li', { key: k }, [
         new ViewNode('text', { value: __s(k, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'k' : 0) }),

@@ -16,7 +16,7 @@ export default class FallbackRows extends PuzzleView {}
 
 import { ViewNode, SLOT_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, roots: 1, fields: ['label'] };
+const __L0 = { key: ViewNode.keyOf };
 
 FallbackRows.prototype.render = function () {
   const __d = this.getData();
@@ -31,4 +31,3 @@ FallbackRows.prototype.render = function () {
     ])
   , __L0));
 };
-FallbackRows.__roots = ['suffix'];

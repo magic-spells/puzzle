@@ -22,7 +22,7 @@ export default class RecordForm extends PuzzleView {
 
 import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, ctrl: true, fields: ['completed', 'rank', 'text'] };
+const __L0 = { key: ViewNode.keyOf, ctrl: true, p: 1 };
 
 RecordForm.prototype.render = function () {
   const __d = this.getData();
@@ -50,5 +50,5 @@ RecordForm.prototype.render = function () {
         '@change:bind': this.__bind(s.item ?? 0, 'rank', 'vn'),
       }, []),
     ])
-  , __L0));
+  , __L0, (s, v) => (v[0] = s.item, v[1] = s.item?.text, v[2] = s.item?.completed, v[3] = s.item?.rank)));
 };

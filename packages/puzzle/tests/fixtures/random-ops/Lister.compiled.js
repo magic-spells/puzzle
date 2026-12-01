@@ -17,7 +17,7 @@ export default class Lister extends PuzzleView {
 
 import { ViewNode, SLOT_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, fields: ['label'] };
+const __L0 = { key: ViewNode.keyOf };
 
 Lister.prototype.render = function () {
   const __d = this.getData();
@@ -28,5 +28,5 @@ Lister.prototype.render = function () {
         new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.label' : 0) }),
       ] }),
     ])
-  , __L0));
+  , __L0, (s, v) => (v[0] = s.item, v[1] = s.item?.label)));
 };

@@ -35,8 +35,8 @@ export default class ToggleRows extends PuzzleView {
 
 import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, ctrl: true, roots: 1, fields: ['done', 'id'] };
-const __L1 = { key: ViewNode.keyOf };
+const __L0 = { key: ViewNode.keyOf, ctrl: true, p: 1 };
+const __L1 = { key: ViewNode.keyOf, p: 1 };
 
 ToggleRows.prototype.render = function () {
   const __d = this.getData();
@@ -59,18 +59,17 @@ ToggleRows.prototype.render = function () {
               pick: (s.h1 ??= (event) => this.events.pick(s.item)),
             }, []),
           ])
-        , __L0)),
+        , __L0, (s, v) => (v[0] = s.item, v[1] = s.item?.id === __d.selected ? 'on' : null, v[2] = s.item?.done))),
         new ViewNode('ol', {}, __l(this, this, 1, __d.recs, (s) =>
           new ViewNode(RowItem, {
             key: s.k,
             item: s.item,
             pick: (s.h0 ??= (event) => this.events.pick(s.item)),
           }, [])
-        , __L1)),
+        , __L1, (s, v) => (v[0] = s.item))),
       ]
     : [
         new ViewNode('#'),
         new ViewNode('#'),
       ]));
 };
-ToggleRows.__roots = ['selected'];

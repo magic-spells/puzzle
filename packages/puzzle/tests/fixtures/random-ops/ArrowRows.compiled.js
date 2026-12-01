@@ -30,8 +30,8 @@ export default class ArrowRows extends PuzzleView {
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, roots: 1, fields: ['label'] };
-const __L1 = { key: ViewNode.keyOf, roots: 7, deep: true };
+const __L0 = { key: ViewNode.keyOf };
+const __L1 = { key: ViewNode.keyOf };
 
 ArrowRows.prototype.render = function () {
   const __d = this.getData();
@@ -54,7 +54,6 @@ ArrowRows.prototype.render = function () {
           new ViewNode('text', { value: __s(s.item?.parts?.map((p) => p * __d.scale)?.join('-'), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.parts.map(p => p * scale).join(\'-\')' : 0) }),
         ]),
       ])
-    , __L1)),
+    , __L1, (s, v) => (v[0] = __d.items, v[1] = __d.showDone, v[2] = s.item?.parts, v[3] = __d.scale))),
   ]);
 };
-ArrowRows.__roots = ['showDone', 'items', 'scale'];

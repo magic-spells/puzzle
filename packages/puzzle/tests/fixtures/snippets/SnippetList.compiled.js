@@ -40,7 +40,7 @@ export default class SnippetList extends PuzzleView {
 
 import { ViewNode, SLOT_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: (user) => user?.id, roots: 1, fields: ['name'] };
+const __L0 = { key: (user) => user?.id };
 
 SnippetList.prototype.render = function () {
   const __d = this.getData();
@@ -57,7 +57,7 @@ SnippetList.prototype.render = function () {
           new ViewNode('text', { value: __s(s.item?.name, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'user.name' : 0) }),
         ] }),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item, v[1] = __d.group, v[2] = s.item?.name))),
     new ViewNode('p', { class: 'snippet-default' }, [
       new ViewNode(SLOT_TAG, { args: { group: __d.group }, fallback: () => [
         new ViewNode('text', { value: 'Fallback default' }),
@@ -71,4 +71,3 @@ SnippetList.prototype.render = function () {
     ]),
   ]);
 };
-SnippetList.__roots = ['group'];

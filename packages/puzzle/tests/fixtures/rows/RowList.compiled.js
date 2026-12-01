@@ -28,5 +28,5 @@ RowList.prototype.render = function () {
     new ViewNode('li', { key: s.k }, [
       new ViewNode(SLOT_TAG, { name: 'row', args: { item: s.item } }),
     ])
-  , __L0));
+  , __L0, (s, v) => (v[0] = s.item)));
 };
