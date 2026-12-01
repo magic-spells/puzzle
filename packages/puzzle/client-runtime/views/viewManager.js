@@ -1268,6 +1268,11 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 	// subtree carrying such controls arrives with the `controls` list the list
 	// block collected when it built the row; everything else has nothing to
 	// re-assert and reads `undefined` here.
+	//
+	// patchKeyedChildren leaves this call out for a child that needs none of the
+	// above. needsPatch() is that test, so a duty added here goes there too. A pass
+	// that moves and mounts nothing never reads `el`, so (2) alone is no reason to
+	// call.
 	if (oldVnode === newVnode) {
 		const live = newVnode.component;
 		if (live !== null ? !live.isDestroyed && !live.__walk : typeof newVnode.tag !== 'function' && !walking) {
@@ -1591,6 +1596,32 @@ function patchComponent(oldVnode, newVnode) {
 	}
 	child.applyParentUpdate({ props, children: /** @type {ViewNode[]} */ (newVnode.children) });
 	newVnode.el = child.element;
+}
+
+/**
+ * Whether patch() still has work on a child that is the SAME vnode object as
+ * last render, outside an error-view walk. This is patch()'s identity
+ * short-circuit read as a test, so patchKeyedChildren can leave the call out:
+ * the two must agree on what a reused vnode needs.
+ *
+ * An element only re-asserts its form controls. A component also remounts a
+ * failed child (none, or a destroyed one), carries a walk down (`__walk`) and
+ * marks a routed pin as placed (`instance`). Refreshing its `el` matters only
+ * to a pass that moves it or mounts beside it (`placing`): every other reader
+ * of a component vnode's `el` patches the vnode or asks the live child first.
+ *
+ * @param {ViewNode & { controls?: ViewNode[] | null }} vnode
+ * @param {boolean} placing the pass moves or mounts children
+ * @returns {unknown} truthy when patch() must run
+ */
+function needsPatch(vnode, placing) {
+	const live = vnode.component;
+	return (
+		vnode.controls ||
+		(typeof vnode.tag === 'function'
+			? placing || !live || live.isDestroyed || live.__walk || vnode.instance
+			: isControlTag(vnode.tag))
+	);
 }
 
 /**
@@ -2135,6 +2166,36 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 		}
 	}
 
+	// Nothing moved: the same number of children, and each one is the same object
+	// as last render or a rebuilt vnode in its old place. That needs no pairing,
+	// no key map and no move pass, and an unchanged child costs one identity test:
+	// patch() runs only for the children that need it (needsPatch), back to
+	// front, the order the last pass below patches in. A move, an insert, a
+	// removal, a `flip` row (rows below one that grew must animate) or an
+	// error-view walk takes the full path.
+	if (!walking && oldChildren.length === newChildren.length) {
+		/** @type {number[]} */
+		const dirty = [];
+		let i = newChildren.length;
+		while (i--) {
+			const old = oldChildren[i];
+			const child = newChildren[i];
+			// A different vnode with an `el` is a mounted one off its old place: it
+			// moved, as the `shifted` test below reads it.
+			if (
+				'flip' in child.attrs ||
+				(old !== child && (old.key !== child.key || old.tag !== child.tag || child.el != null))
+			) {
+				break;
+			}
+			if (old !== child || needsPatch(child, false)) dirty.push(i);
+		}
+		if (i < 0) {
+			for (const at of dirty) patch(oldChildren[at], newChildren[at], el, ctx, owner);
+			return;
+		}
+	}
+
 	/** @type {Map<unknown, Map<unknown, number>> | null} */
 	let oldKeyed = null;
 	let offset = 0; // old index - new index of the last keyed pair
@@ -2259,7 +2320,12 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	for (let i = pos.length - 1; i >= 0; i--) {
 		const newChild = newChildren[i];
 		if (pos[i] >= 0) {
-			patch(oldChildren[pos[i]], newChild, el, ctx, owner);
+			const old = oldChildren[pos[i]];
+			// An identical element row that only moved has nothing to patch. A
+			// component row is always patched: the move below and `ref` read its `el`.
+			if (old !== newChild || walking || needsPatch(newChild, true)) {
+				patch(old, newChild, el, ctx, owner);
+			}
 			if (stay && !stay.has(i)) {
 				const end = lastNode(newChild);
 				if (((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) ||
