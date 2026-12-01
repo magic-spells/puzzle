@@ -80,7 +80,8 @@ func runRowCases(t *testing.T, cases []rowCase) {
 	}
 }
 
-// The table in plan 6.2, row for row.
+// The table in plan 6.2, row for row. Its last row, a clock function, is in
+// declinedCases.
 var ruleCases = []rowCase{
 	{name: "a field", body: "<li>{ row.label }</li>", want: []string{"s.item?.label"}},
 	{
@@ -100,7 +101,6 @@ var ruleCases = []rowCase{
 		want: []string{"__d.items", "__d.showDone"},
 	},
 	{name: "a cached handler lists nothing", body: "<li @click={ pick(row.id) }>x</li>"},
-	{name: "a clock function", body: "<li>{ timeago(row.at) }</li>", declined: declineClock},
 }
 
 // The same rule on the other expression forms, and on every name a row cannot
@@ -141,6 +141,8 @@ var partCases = []rowCase{
 // Plan 6.3: shown, and handed on.
 var kindCases = []rowCase{
 	{
+		// The row component plan 6.8 shows. Both props are handed on: the child
+		// compares each whole value by identity.
 		name:   "a component prop is handed on",
 		body:   "<Row row={ row } selected={ row.id === selected } @select={ select(row.id) } />",
 		want:   []string{"s.item", "s.item?.id === __d.selected"},
@@ -279,6 +281,7 @@ var declinedCases = []rowCase{
 	{name: "an arrow passed to an app function", body: "<li>{ pick(items, x => x.id === row.id) }</li>", declined: declineArrow},
 	{name: "an arrow passed to an array method", body: "<li>{ items.find(x => x.id === row.id)?.name }</li>", want: []string{"__d.items", "s.item?.id"}},
 	{name: "an island whose content is not fixed", body: "<li><div island>{ row.html }</div></li>", declined: declineIsland},
+	{name: "an island in a range loop", body: "<li>{#for 1...3, n}<div island>{ n }</div>{/for}</li>", declined: declineIsland},
 	{name: "an island whose content is fixed", body: "<li><div island class={ row.c }><b>x</b></div></li>", want: []string{"s.item?.c"}},
 }
 
@@ -310,21 +313,13 @@ func TestRowInputsDeclined(t *testing.T) { runRowCases(t, declinedCases) }
 func TestRowInputsBind(t *testing.T)     { runRowCases(t, bindCases) }
 func TestRowInputsHandlers(t *testing.T) { runRowCases(t, handlerCases) }
 
-// The two functions plan 6.8 shows, as text.
+// The plain row plan 6.8 shows, as text. Its row component is the first of
+// kindCases.
 func TestRowInputsFunctionText(t *testing.T) {
 	plain := compileRows(t, "{#for row in rows}"+
 		"<tr class={ row.id === selected ? 'danger' : null }><td>{ row.id }</td><td>{ row.label }</td></tr>{/for}").sites[0]
 	if got, want := plain.inputsJS(), "(s, v) => (v[0] = s.item?.id === __d.selected ? 'danger' : null, v[1] = s.item?.id, v[2] = s.item?.label)"; got != want {
 		t.Errorf("plain row\n got: %s\nwant: %s", got, want)
-	}
-	component := compileRows(t, "{#for row in rows}"+
-		"<Row row={ row } selected={ row.id === selected } @select={ select(row.id) } />{/for}").sites[0]
-	if got, want := component.inputsJS(), "(s, v) => (v[0] = s.item, v[1] = s.item?.id === __d.selected)"; got != want {
-		t.Errorf("row component\n got: %s\nwant: %s", got, want)
-	}
-	// Both props are handed on: the child compares each whole value by identity.
-	if got := len(component.handed); got != 2 {
-		t.Errorf("row component: %d handed on, want 2", got)
 	}
 }
 
