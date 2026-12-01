@@ -12,8 +12,8 @@ connections:
   - DECISION-D186-DYNAMIC-URL-SAFETY
   - DECISION-D144-PORTAL
   - DECISION-D204-ROW-PROOF
-verified_at: '2026-12-01T18:54:58.283Z'
-verified_sha: 313b6ebf8f44618be97dea37ec6347a7f27886fb
+verified_at: '2026-12-01T21:30:33.753Z'
+verified_sha: 0d0f8b315e8ebfe13826a064d586d80d51b60077
 ---
 
 The contract for templates: the `@event` handler convention and modifiers, the template grammar, DOM islands, inline SVG, composition markers and `<Portal>`, list keying and row caching, cached handlers, accessibility warnings, raw blocks, snippets, component families, translations and `<Component>`. The expression grammar's tables (literals, method table, globals, operators) are normative here by reference: [[DOC-LANGUAGE-CORE]] "Expressions" ([[DECISION-D176-EXPRESSION-LANGUAGE]]). [[DOC-SPEC]] has the section index.

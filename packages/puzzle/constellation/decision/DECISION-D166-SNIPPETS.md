@@ -21,8 +21,8 @@ connections:
   - DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES
   - FILE-LIST-BLOCK
   - FILE-VIEW-MANAGER
-verified_at: '2026-12-01T18:54:58.283Z'
-verified_sha: 313b6ebf8f44618be97dea37ec6347a7f27886fb
+verified_at: '2026-12-01T21:30:33.753Z'
+verified_sha: 0d0f8b315e8ebfe13826a064d586d80d51b60077
 ---
 
 # D166 — Snippets
