@@ -77,11 +77,12 @@ equal or a changed object, write view state, re-run `data()`, swap, insert,
 remove, update a record. After every operation the live DOM, every form
 control's value and the arguments every handler receives must match a **fresh
 mount of the same state**. The fresh mount is the oracle, so no switch to turn
-caching off is needed. A fixture whose rows hand the item to a child component
-sets `inPlace: false` and skips the in-place change, because a child handed the
-same object does not render again ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]]).
-`PUZZLE_RANDOM_OPS_SEED` replays a failure. Breadth of template shapes lives in
-the compiler's own table tests (`compiler/internal/codegen/rowinputs_test.go`).
+caching off is needed. A fixture whose plain items reach a child component, as
+a prop or through a snippet, sets `inPlace: false` and skips the in-place
+change, because a child handed the same object does not see it change
+([[DECISION-D170-INCREMENTAL-VDOM-LISTS]]). `PUZZLE_RANDOM_OPS_SEED` replays a
+failure. Breadth of template shapes lives in the compiler's own table tests
+(`compiler/internal/codegen/rowinputs_test.go`).
 
 ## Alternatives rejected
 

@@ -228,7 +228,7 @@ Three tags, one role each (D134): **`<Children>`** is the default marker (call-s
 
 - holds another `{#for}` (its inner rows still follow the rule);
 - declares a `<Snippet>`;
-- holds a handler that reads view data, calls a function, or picks its handler with `? :` (`@click={ row.done ? undo(row) : finish(row) }`);
+- holds a handler that reads view data, calls a function, uses the variable of a range `{#for}` (`{#for 1...5, n}<button @click={ rate(row, n) }>`), or picks its handler with `? :` (`@click={ row.done ? undo(row) : finish(row) }`);
 - holds slot fallback content that reads view data;
 - passes an arrow to an app function;
 - calls `timeago`;

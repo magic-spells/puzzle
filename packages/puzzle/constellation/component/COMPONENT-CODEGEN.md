@@ -211,11 +211,11 @@ or a library call can't live at module scope, so that site keeps `.map`. The row
 take the enclosing row as owner and name scopes `s1`, `s2`, ….
 
 - **A row is not described** when it holds another list, declares a snippet, holds a handler
-  that is not cached (it reads view data, calls a function, or picks its handler with `? :`),
-  holds slot fallback content that reads view data, passes an arrow to an app function,
-  calls a clock function, selects a `<Component>` from a mutable module binding, or holds an
-  island whose content is not fixed. The `decline*` constants hold the reasons; the first one
-  stands.
+  that is not cached (it reads view data, calls a function, closes over a range-loop
+  variable, or picks its handler with `? :`), holds slot fallback content that reads view
+  data, passes an arrow to an app function, calls a clock function, selects a `<Component>`
+  from a mutable module binding, or holds an island whose content is not fixed. The
+  `decline*` constants hold the reasons; the first one stands.
 - **A `<Snippet>` is a site too**, on the same `c.loops` stack: its body is compiled like a
   one-row list, with handlers and static subtrees cached on the stamp's state and an `in`
   function beside `fn` (`emitSnippet`). The runtime does not read `in`. A snippet inside a

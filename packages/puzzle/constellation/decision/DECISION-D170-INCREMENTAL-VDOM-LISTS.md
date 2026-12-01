@@ -100,15 +100,16 @@ should cost almost nothing.
    built on every pass. The reasons (`decline*` in `rowinputs.go`): the row
    holds another list (when an outer row is reused its inner list does not
    run); it declares a `<Snippet>`; it holds a handler that is not cached (one
-   that reads view data, calls a function, or picks its handler with `? :`),
-   slot fallback content that reads view data, or an arrow passed to an app
-   function (each runs later with the view data of the render that built
-   it); it calls a clock function (`timeago`); it selects a `<Component>` from
-   a reassignable module binding; it holds an island whose seed is not fixed
-   (a remount needs a fresh seed). A snippet declared inside a loop that is
-   not a list is not described either (`declineLoopVariable`). The rows of an
-   inner list are described like any other, so in a rows-by-columns table
-   every outer row is rebuilt and only the cells whose values changed are.
+   that reads view data, calls a function, closes over a range-loop variable,
+   or picks its handler with `? :`), slot fallback content that reads view
+   data, or an arrow passed to an app function (each runs later with the view
+   data of the render that built it); it calls a clock function (`timeago`);
+   it selects a `<Component>` from a reassignable module binding; it holds an
+   island whose seed is not fixed (a remount needs a fresh seed). A snippet
+   declared inside a loop that is not a list is not described either
+   (`declineLoopVariable`). The rows of an inner list are described like any
+   other, so in a rows-by-columns table every outer row is rebuilt and only
+   the cells whose values changed are.
    Limit: a declined row of store records is built on every render of its
    view, where the record revision alone would have kept it. A child in it
    runs `data()` again only when that build hands it a new prop value (a
