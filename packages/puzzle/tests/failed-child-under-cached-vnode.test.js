@@ -17,7 +17,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, mountView, settled } from '../client-runtime/testing/index.js';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
-import { SLOT_TAG, ViewNode } from '../client-runtime/views/ViewNode.js';
+import { SLOT_TAG, SNIPPET_TAG, ViewNode } from '../client-runtime/views/ViewNode.js';
 import { listRows } from '../client-runtime/views/listBlock.js';
 
 const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
@@ -212,6 +212,92 @@ describe('without an errorView, the next parent patch remounts a failed child (D
 		const { view, state } = await mountHost((s, Widget) => comp(Widget, { key: s.k }));
 		expect(view.find('ul .ready')?.textContent).toBe('ready');
 		expect(state.attempts).toBe(2);
+	});
+});
+
+// A child that is mounted and then fails on an update is destroyed by its own
+// failure (PuzzleView#__showErrorView), with no mount to report it. The row or
+// the stamp above it is reused on the next render, as above.
+describe('without an errorView, the next parent patch remounts a child that failed on an update', () => {
+	// `<div class="card"><Slot name="row" n={ n }/></div>`, as the compiler writes it.
+	class Stamper extends PuzzleView {
+		render() {
+			return h('div', { class: 'card' }, [
+				new ViewNode(SLOT_TAG, { name: 'row', args: { n: this.props.n }, st: (this.__c[0] ??= {}) }),
+			]);
+		}
+	}
+	const PARAMS = ['n'];
+
+	// `body` shows `n` through a Widget below an element. The Widget fails on
+	// the update that hands it 2. `unrelated` is read outside `body`.
+	async function failOnUpdate(body) {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		let fail = false;
+		class Widget extends PuzzleView {
+			data({ props }) {
+				if (fail) throw new Error('not yet');
+				return { n: props.n };
+			}
+			render() {
+				return h('b', { class: 'ready' }, [text(this.getData().n)]);
+			}
+		}
+		class Host extends PuzzleView {
+			created() {
+				this.n = 1;
+				this.unrelated = 0;
+			}
+			data() {
+				return { n: this.n, unrelated: this.unrelated };
+			}
+			render() {
+				const d = this.getData();
+				return h('div', {}, [h('i', {}, [text(d.unrelated)]), body(this, d.n, Widget)]);
+			}
+		}
+		const view = await mountView(Host);
+		handles.push(view);
+		await flush();
+		expect(view.find('.ready').textContent).toBe('1');
+
+		fail = true;
+		view.instance.n = 2;
+		await view.instance.refresh();
+		await flush();
+		expect(view.find('.ready')).toBeNull();
+
+		fail = false;
+		view.instance.unrelated = 1;
+		await view.instance.refresh();
+		await flush();
+		expect(view.find('i').textContent).toBe('1');
+		return view;
+	}
+
+	it('<li><Widget/></li>: under a reused list row', async () => {
+		const view = await failOnUpdate((host, n, Widget) =>
+			h(
+				'ul',
+				{},
+				listRows(host, host, 0, ['a'], (s) => h('li', { key: s.k }, [comp(Widget, { n })]), KEY, (s, v) => (v[0] = n))
+			)
+		);
+		expect(view.find('li .ready')?.textContent).toBe('2');
+	});
+
+	it('<span><Widget/></span>: under a kept stamp of a snippet', async () => {
+		const view = await failOnUpdate((host, n, Widget) =>
+			comp(Stamper, { n }, [
+				new ViewNode(SNIPPET_TAG, {
+					fits: 'row',
+					params: PARAMS,
+					in: (s, v) => (v[0] = s.a.n),
+					fn: (s) => [h('span', {}, [comp(Widget, { n: s.a.n })])],
+				}),
+			])
+		);
+		expect(view.find('.card span .ready')?.textContent).toBe('2');
 	});
 });
 

@@ -20,7 +20,7 @@
  *   data() read a written key through getData()/getState() (D23)
  */
 
-import { ViewManager, releasePins, moveManager, ownTree, passes } from './viewManager.js';
+import { ViewManager, releasePins, moveManager, ownTree, passes, walkFrom } from './viewManager.js';
 import { playAnimation, prefersReducedMotion, isValidSpec, warnOnceForSpec } from './animate.js';
 import { observeVisible } from './visibility.js';
 import { registerView, unregisterView } from '../devstate.js';
@@ -447,9 +447,9 @@ export class PuzzleView {
 	 * One-shot "walk, don't short-circuit" flag (D170). patch() returns at an
 	 * element vnode that is the SAME object on both sides — a cached list row, a
 	 * static subtree, or slot content a wrapper splices back in by reference — so
-	 * a child component whose mount failed somewhere below it is never revisited.
-	 * The failure handler (viewManager's mountComponent) sets this on the view whose
-	 * patch owns the failed position and on every view above it; an errorView retry
+	 * a child component that failed somewhere below it is never revisited. A view
+	 * that fails (__showErrorView) sets this on the view whose patch owns its
+	 * position and on every view above it; an errorView retry
 	 * (#makeRetry) sets it on the owner it refreshes. The view's next render
 	 * consumes it as it starts and walks every element vnode, re-rendering a live
 	 * child that is marked too, until the walk reaches the destroyed child and
@@ -1112,6 +1112,9 @@ export class PuzzleView {
 
 		const placeholder = this.#vm?.plantFailurePlaceholder();
 		this.ctx.router?.__failedView?.(this);
+		// The next patch that reaches this position mounts a fresh view, and it
+		// may get an element above the position as the same object (walkFrom).
+		walkFrom(this.__parent);
 		this.destroy();
 		if (placeholder) this.__failedPlaceholder = placeholder;
 

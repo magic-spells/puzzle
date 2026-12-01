@@ -1101,14 +1101,15 @@ export function mount(vnode, parent, ref, ctx, owner = null) {
 
 /**
  * Have the next render of `owner`, and of every view above it, walk its reused
- * vnodes once (PuzzleView#__walk). A position that failed to mount is remounted
+ * vnodes once (PuzzleView#__walk). A position whose child failed is remounted
  * by the next patch that reaches it, and that patch may receive the element
- * above it as the SAME object (a reused row, slot content) at any level up to
- * the root: a list row around a wrapper whose slot content holds the child.
+ * above it as the SAME object (a reused row, a kept stamp, slot content) at any
+ * level up to the root: a list row around a wrapper whose slot content holds
+ * the child.
  *
  * @param {PuzzleView | null} owner
  */
-function walkFrom(owner) {
+export function walkFrom(owner) {
 	for (let view = owner; view; view = view.__parent) view.__walk = true;
 }
 
@@ -1221,7 +1222,6 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 				);
 				child.__showErrorView?.(err, info);
 				vnode.instance = null;
-				walkFrom(owner);
 				// Gated: ungated this would ADD the property outside the constructor in a
 				// non-takeover build — exactly the hidden-class transition the gate above
 				// exists to avoid.
