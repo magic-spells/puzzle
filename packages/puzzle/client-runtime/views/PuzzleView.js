@@ -20,7 +20,7 @@
  *   data() read a written key through getData()/getState() (D23)
  */
 
-import { ViewManager, releasePins, moveManager, passes } from './viewManager.js';
+import { ViewManager, releasePins, moveManager, ownTree, passes } from './viewManager.js';
 import { playAnimation, prefersReducedMotion, isValidSpec, warnOnceForSpec } from './animate.js';
 import { observeVisible } from './visibility.js';
 import { registerView, unregisterView } from '../devstate.js';
@@ -743,6 +743,15 @@ export class PuzzleView {
 	 */
 	_vnodeTree() {
 		return this.#vm?.currentTree ?? null;
+	}
+
+	/**
+	 * INTERNAL: this view, or a view around it, starts a deferred leave
+	 * (viewManager's ownTree).
+	 * @param {Map<ViewNode, ViewNode>} copies
+	 */
+	__own(copies) {
+		if (this.#vm) ownTree(this.#vm, copies);
 	}
 
 	/**

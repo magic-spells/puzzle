@@ -1,0 +1,19 @@
+<puzzle-view>
+  <b class="item">{ todo.name }</b>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import { made } from './log.js';
+
+// The component a row holds.
+export default class Item extends PuzzleView {
+  created() {
+    made.push(this);
+  }
+
+  data({ props }) {
+    return { todo: props.todo };
+  }
+}
+</script>

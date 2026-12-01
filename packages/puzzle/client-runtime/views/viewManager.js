@@ -208,15 +208,25 @@ function carryLinks(from, to) {
 	}
 }
 
-/** @param {ViewNode} vnode */
-function keepOutgoing(vnode) {
+/**
+ * A copy of `vnode` that holds every link it has now: its DOM, its component
+ * instance, and what a portal, live HTML or a `<Component>` range keeps.
+ * @param {ViewNode} vnode
+ * @returns {ViewNode}
+ */
+function linked(vnode) {
 	const copy = new ViewNode(vnode.tag, vnode.attrs, vnode.children);
 	carryLinks(vnode, copy);
 	if (vnode.tag === HTML_TAG) copy.nodes = vnode.nodes;
 	else if (vnode.tag === PORTAL_TAG) copy.portal = vnode.portal;
 	else if ((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) &&
 		vnode.tag === COMPONENT_SLOT_TAG) copy.slotEnd = vnode.slotEnd;
-	(outgoing ??= new Map()).set(vnode, copy);
+	return copy;
+}
+
+/** @param {ViewNode} vnode */
+function keepOutgoing(vnode) {
+	(outgoing ??= new Map()).set(vnode, linked(vnode));
 }
 
 // An old position is consumed once, so its snapshot is handed out once.
@@ -1136,13 +1146,9 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 		walkFrom(owner);
 		return placeholder;
 	}
-	// A pinned instance that is already DESTROYED counts as absent (D170,
-	// identity short-circuit). Vnodes are reusable now: a cached row vnode (or a
-	// takeover-preloaded one, which is where a non-routed `instance` pin comes
-	// from) can be unmounted by a branch toggle — destroying its instance — and
-	// returned by the cache and mounted again later. Adopting the corpse would
-	// mount a view whose #destroyed latch makes mounted(), setState() and every
-	// refresh inert, with no diagnostic.
+	// A pinned instance that is already DESTROYED counts as absent. Adopting the
+	// corpse would mount a view whose #destroyed latch makes mounted(), setState()
+	// and every refresh inert, with no diagnostic.
 	// Construct fresh instead; `preloaded` follows, so the fresh instance runs its
 	// own created()/data() exactly as a first mount does.
 	const pinned = vnode.instance != null && !vnode.instance.isDestroyed ? vnode.instance : null;
@@ -1156,6 +1162,10 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 	const child = pinned ?? new vnode.tag(ctx);
 	child.__parent = owner;
 	vnode.component = child;
+	// A takeover pin is adopted once. A vnode that is mounted again (a list row
+	// keeps it) gets a fresh instance, as it does on a page with no takeover.
+	// Probed inline: esbuild does not fold `if (takeoverPreloaded)`.
+	if ((typeof __PUZZLE_TAKEOVER__ === 'undefined' || __PUZZLE_TAKEOVER__) && vnode.takeoverPreloaded) vnode.instance = null;
 	// A parked routed view (D30 conditional outlet) moves in instead of mounting.
 	if ((typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) && (placed(child), pinned?.element)) {
 		child.__moveTo(parent, ref);
@@ -1720,6 +1730,35 @@ export function propsEqual(a, b, child) {
 	return true;
 }
 
+/**
+ * Give a view that starts a deferred leave (unmount), and every view inside
+ * it, copies of its slot content and its tree.
+ *
+ * The tree outlives this pass and can hold slot content its caller keeps (a
+ * list row, a static cache). The next mount of those vnodes overwrites their
+ * links, so the teardown at the end of the leave must read copies. A vnode has
+ * one copy wherever it stands, so a view inside the tree that renders again
+ * patches copies against copies.
+ *
+ * @param {ViewManager} vm the view's manager
+ * @param {Map<ViewNode, ViewNode>} copies every copy this leave has made
+ */
+export function ownTree(vm, copies) {
+	/** @param {ViewNode} vnode */
+	const own = (vnode) => {
+		let copy = copies.get(vnode);
+		if (!copy) {
+			// The next mount may have come first in this pass (keepOutgoing).
+			copies.set(vnode, (copy = linked(outgoing !== null ? outgoingOf(vnode) : vnode)));
+			if (typeof vnode.children !== 'string') copy.children = vnode.children.map(own);
+			copy.component?.__own(copies);
+		}
+		return copy;
+	};
+	vm.slotChildren = vm.slotChildren.map(own);
+	if (vm.currentTree) vm.currentTree = own(vm.currentTree);
+}
+
 // A selection swap also destroys descendants whose rendered root is another
 // component. Carry synchronous teardown through their own ViewManager.clear().
 let immediateUnmount = false;
@@ -1816,6 +1855,7 @@ function unmount(vnode, immediate = false) {
 		// rule for the router's leave paths, which never come through here.
 		if (!((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) && immediateUnmount) &&
 			child.__isMounted && (child.animations?.out || child.__hasHideHooks)) {
+			child.__own(new Map());
 			child.destroyAnimated();
 		} else {
 			child.destroy();
