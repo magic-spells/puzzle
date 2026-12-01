@@ -2122,6 +2122,19 @@ function keyIndex(children) {
  * @param {Node | null} [tail]
  */
 function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = null) {
+	// Checked before anything else, so a pass that ends early still warns.
+	if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
+		// tag -> Set<rawKey>, the partition keyIndex uses
+		const seen = new Map();
+		for (const { tag, key } of newChildren) {
+			if (key == null) continue;
+			let keys = seen.get(tag);
+			if (!keys) seen.set(tag, (keys = new Set()));
+			if (keys.has(key)) warnDuplicateKey(key);
+			else keys.add(key);
+		}
+	}
+
 	/** @type {Map<unknown, Map<unknown, number>> | null} */
 	let oldKeyed = null;
 	let offset = 0; // old index - new index of the last keyed pair
@@ -2129,8 +2142,6 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	let shifted = false;
 	/** @type {Set<ViewNode> | null} */
 	let reused = null;
-	/** @type {Map<unknown, Set<unknown>> | null} */
-	let seenNewKeys = null; // dev-only duplicate-key detection: tag -> Set<rawKey>
 	// FLIP fast path (D85): one property check per new child during the pairing
 	// map we already run. Lists without any `flip` attr never call into flip.js
 	// — zero measurements, zero extra passes.
@@ -2165,13 +2176,6 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	const pairChild = (newChild, i) => {
 		if (!hasFlip && 'flip' in newChild.attrs) hasFlip = true;
 		if (newChild.key != null) {
-			if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
-				seenNewKeys ??= new Map();
-				let seen = seenNewKeys.get(newChild.tag);
-				if (!seen) seenNewKeys.set(newChild.tag, (seen = new Set()));
-				if (seen.has(newChild.key)) warnDuplicateKey(newChild.key);
-				else seen.add(newChild.key);
-			}
 			const old = oldChildren[i + offset];
 			const at =
 				old?.key === newChild.key && old.tag === newChild.tag
@@ -2206,7 +2210,6 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 		const old = new Set(oldChildren);
 		reused = new Set(newChildren.filter((c) => c.key == null && old.has(c)));
 		cursor = offset = 0;
-		seenNewKeys = null;
 		pos = newChildren.map(pairChild);
 	}
 
