@@ -1,6 +1,6 @@
 ---
 name: D207 — A changed record is its own pending notification entry; the flush spells its key
-status: built
+status: verified
 connections:
   - COMPONENT-STORE
   - FILE-STORE
@@ -9,6 +9,8 @@ connections:
   - DECISION-D184-STORE-OBSERVE
   - DECISION-D206-RECORD-HIDDEN-STATE
   - TEST-DATASTORE
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D207 — A changed record is its own pending notification entry

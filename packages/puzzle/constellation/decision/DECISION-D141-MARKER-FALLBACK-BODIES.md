@@ -8,8 +8,8 @@ connections:
   - COMPONENT-VIEW-MANAGER
   - DOC-SPEC-TEMPLATE
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
-verified_at: '2026-12-01T15:54:01.444Z'
-verified_sha: f252b7f429f13da1a4f18caef7229d21752c10ee
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 code_refs:
   - client-runtime/views/viewManager.js
   - client-runtime/ssg/preload.js

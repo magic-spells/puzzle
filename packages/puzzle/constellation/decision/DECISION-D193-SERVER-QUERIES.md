@@ -19,8 +19,8 @@ code_refs:
   - client-runtime/capabilities.js
   - types/index.d.ts
   - types/adapter.d.ts
-verified_at: '2026-12-01T15:37:07.446Z'
-verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 Tracked `findMany` takes server query params that become part of the cache key, `store.invalidate()` marks server data stale so the views reading it refetch, and every `save()`/`delete()` exposes its pending and error state. All of it lives in the `/adapter` subpath.

@@ -7,8 +7,8 @@ summary: Model base class, schema builders, validation, relationships, and safe 
 connections:
   - COMPONENT-PUZZLE-MODEL
   - FILE-RENDER-REV
-verified_at: '2026-11-29T03:12:29.786Z'
-verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # model.js

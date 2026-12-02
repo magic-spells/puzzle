@@ -13,8 +13,8 @@ connections:
   - FILE-CODEGEN-LISTBLOCK
   - TEST-COMPILER-CODEGEN
   - DECISION-D166-SNIPPETS
-verified_at: '2026-12-01T18:54:58.283Z'
-verified_sha: 313b6ebf8f44618be97dea37ec6347a7f27886fb
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # rowinputs.go

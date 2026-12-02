@@ -26,8 +26,8 @@ connections:
   - FILE-CODEGEN-COMPONENT
   - DECISION-D173-CORE-SEMANTICS
   - FILE-CODEGEN-LOWER
-verified_at: '2026-12-01T15:22:01.729Z'
-verified_sha: fa965b930fec8d04260b6838e50ebeac63246959
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D180 — bounded runtime component selection

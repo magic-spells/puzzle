@@ -11,8 +11,8 @@ connections:
   - COMPONENT-STORE
   - FILE-STORE
   - FILE-ADAPTER
-verified_at: '2026-11-29T03:28:53.164Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D112 — Record identity is number/string-insensitive

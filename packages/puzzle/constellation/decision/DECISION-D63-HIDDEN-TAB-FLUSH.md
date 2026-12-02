@@ -1,11 +1,11 @@
 ---
 name: D63 — One frame scheduler with a hidden-tab timer fallback
 status: verified
-verified_at: '2026-11-29T02:58:48.779Z'
+verified_at: '2026-12-02T01:36:09.048Z'
 connections:
   - COMPONENT-STORE
   - DOC-DATASTORE
-verified_sha: 6ecdcf4cdb57457c646566168c3f54b8b5dcded2
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 code_refs:
   - client-runtime/scheduler.js
   - client-runtime/datastore/store.js

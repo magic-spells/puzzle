@@ -1,7 +1,7 @@
 ---
 name: D62 — @event handlers emit instance- or row-cached closures
 status: verified
-verified_at: '2026-12-01T21:30:33.753Z'
+verified_at: '2026-12-02T01:36:09.048Z'
 connections:
   - DECISION-D16-COMPOSITION-SLOTS-CALLBACKS
   - DECISION-D18-PER-NODE-LISTENERS
@@ -13,7 +13,7 @@ code_refs:
   - compiler/internal/codegen/codegen.go
   - compiler/internal/codegen/lower.go
   - compiler/internal/codegen/listblock.go
-verified_sha: 0d0f8b315e8ebfe13826a064d586d80d51b60077
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D62 — `@event` handlers emit cached closures wherever the capture allows
