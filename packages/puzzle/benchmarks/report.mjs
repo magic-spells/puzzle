@@ -110,6 +110,12 @@ export function summarize(entry, samples, guards) {
 	// the post-run validate() actually inspected.
 	const counters = samples.length ? samples[samples.length - 1].counters : {};
 
+	// A throttled renderer waits out its whole seconds; an op that really takes
+	// two seconds works through them. Main-thread task time tells the two apart,
+	// so a sample set the renderer accounts for is never called clamped.
+	const timed = paint.length ? paint : script;
+	const worked = median(cdpTask) >= 0.8 * median(timed);
+
 	return {
 		id: entry.id,
 		label: entry.label,
@@ -126,7 +132,7 @@ export function summarize(entry, samples, guards) {
 		cdpOtherMs: median(cdpOther),
 		heapDeltaMb: median(heap),
 		counters,
-		clamp: detectClamp(paint.length ? paint : script, guards),
+		clamp: worked ? null : detectClamp(timed, guards),
 		atResolutionFloor: Number.isFinite(median(script)) && median(script) < guards.resolutionFloorMs,
 		samples: { script, paint },
 	};

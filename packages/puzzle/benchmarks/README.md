@@ -223,6 +223,9 @@ Four independent defences:
 4. Every recorded sample set is screened for whole-second clustering: if 60% or
    more of its samples sit within 60ms of a positive multiple of 1000ms, the set
    is **rejected loudly** and the run exits non-zero.
+   A set whose main-thread task time covers at least 80% of its duration is
+   exempt: a throttled renderer waits out its seconds, and a 50,000-row create
+   that takes two seconds works through them.
 
 Guard 4 is why `async-waterfall` runs at `delay=35`, not the example's default
 of 50. Twenty serialized cells at 50ms land at ~1000ms — indistinguishable from
