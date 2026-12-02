@@ -294,14 +294,23 @@ the same version.
 - **Creating records is faster**, about 40% for 10,000: three-field records
   take 11.1 ms, where they took 18.1 ms (D206). A record keeps its store, type
   name, synced and removed flags, and render revision in private fields.
-  `record._store`, `_type`, `_synced` and `_deleted` read as before. A copy
-  that keeps a record's prototype but was not built by its class (a deep clone
-  such as lodash `cloneDeep(record)`, `Object.create(record)`, or a `Proxy`
-  around a record) now throws a `TypeError` when it is passed to a component
-  as a prop, bound to a form control, or has `update()` called. Copy a record
-  with `{ ...record }` or `record.toJSON()`, or edit it through `/forms`.
+  `record._store`, `_type`, `_synced` and `_deleted` read as before. A clone
+  that keeps a record's prototype (lodash `cloneDeep` or `clone`, Ramda
+  `clone`) still works as a copy outside the store: those names read
+  `undefined` on it. A `Proxy` around a record and `Object.create(record)` now
+  read them as `undefined` too, so they no longer reach the store: a proxy's
+  `update()` changes the record but tells no view. Copy a record with
+  `{ ...record }` or `record.toJSON()`, or edit it through `/forms`.
   `new Model({ _type })` outside a store drops `_type`, as a record in a store
   always did.
+- **Changing many records in one frame is faster.** A changed record waits for
+  the flush as itself, and its key is only spelled when a view or an observer
+  watches a record of that type (D207). For 10,000 three-field records:
+  create 10.1 → 7.0 ms, update every 10th 0.78 → 0.52 ms, destroy all
+  4.2 → 2.0 ms. A flush that carries one change costs about 40 ns more
+  (about 460 ns). When a record's first save moves it to a new id before the
+  flush, the views watching the new id are called before those watching the
+  old id, the reverse of before.
 
 ### Fixed
 
