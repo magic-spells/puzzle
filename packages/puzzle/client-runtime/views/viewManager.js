@@ -2482,12 +2482,20 @@ function setAttr(el, name, value, owner = null) {
 		// write; only the first bind and the null toggle touch addEventListener.
 		if (!name.includes(':')) {
 			const host = /** @type {any} */ (el);
+			// PROTOTYPE B: a plain @click is delegated to one document listener.
+			const delegated = name === '@click';
 			if (typeof value === 'function') {
-				if (!host[name]) el.addEventListener(name.slice(1), plainListener);
+				if (!host[name]) {
+					if (!delegated) el.addEventListener(name.slice(1), plainListener);
+					else if (!clickDelegated) {
+						clickDelegated = true;
+						document.addEventListener('click', clickRoot);
+					}
+				}
 				host[name] = value;
 				host[OWNER] = owner;
 			} else if (host[name]) {
-				el.removeEventListener(name.slice(1), plainListener);
+				if (!delegated) el.removeEventListener(name.slice(1), plainListener);
 				host[name] = null;
 			}
 			return;
@@ -2669,6 +2677,22 @@ function plainListener(event) {
 	const owner = this[OWNER];
 	if (typeof owner?.__withCommittedScope === 'function') owner.__withCommittedScope(() => handler(event));
 	else handler(event);
+}
+
+// PROTOTYPE B: the one document click listener. It walks from the target up
+// through parents and calls each plain @click handler in bubble order, stopping
+// when a handler stops propagation.
+let clickDelegated = false;
+
+/** @param {Event} event */
+function clickRoot(event) {
+	for (
+		let node = /** @type {any} */ (event.target);
+		node && !event.cancelBubble;
+		node = node.parentNode
+	) {
+		if (node['@click']) plainListener.call(node, event);
+	}
 }
 
 /**
