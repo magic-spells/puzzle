@@ -4,7 +4,7 @@
 // one (D170).
 //
 // Vnodes stopped being single-use when list blocks and the static caches landed:
-// a cached row, or a `this.__c[n]` subtree, is the SAME OBJECT in the outgoing
+// a reused row, or a `this.__c[n]` subtree, is the SAME OBJECT in the outgoing
 // and the incoming tree. Mounting first overwrites that object's live links
 // (`component`, `el`) with the new instance and the new element, and the
 // outgoing unmount then tears down what it finds there — the thing that was just
@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe('patch() replacement — unmount before mount', () => {
-	it('keeps the freshly mounted child when a cached row vnode spans the replacement', async () => {
+	it('keeps the freshly mounted child when a reused row vnode spans the replacement', async () => {
 		const instances = [];
 		class Child extends PuzzleView {
 			constructor(ctx) {
@@ -57,14 +57,14 @@ describe('patch() replacement — unmount before mount', () => {
 			}
 		}
 
-		// The cached row: ONE vnode object, returned by the block on both passes.
+		// The reused row: ONE vnode object, returned by the block on both passes.
 		const row = comp(Child, { key: 'a' });
 		const { vm, container } = setup(h('div', { key: 'r1' }, [row]));
 		await flush();
 		expect(container.querySelector('.child')).not.toBeNull();
 		const first = instances[0];
 
-		// The root's key changed: a replacement, with the cached row inside both trees.
+		// The root's key changed: a replacement, with the reused row inside both trees.
 		vm.render(h('div', { key: 'r2' }, [row]));
 		await flush();
 

@@ -26,12 +26,14 @@ whether to keep its last build ([[DECISION-D166-SNIPPETS]]). The file header
 states the rule and shows the emitted forms; read it before changing the
 lister.
 
-- **Complete by construction.** The list is recorded at the three places a
-  row's render code is written: `valueInto` (every value position, through
-  `absorb`), `attrKV`'s handler verdict, and `autoBindKV` (the bind target,
-  handed on). Any new way for a value to reach a row's render function must
-  list it too, or a reused row or a kept snippet build goes stale. Proof mode
-  ([[DECISION-D204-ROW-PROOF]]) is what catches a missed one.
+- **Complete by construction.** The list is recorded at the two places a
+  value reaches a row's render code: `valueInto` (every value position,
+  through `absorb`) and `autoBindKV` (the bind target, handed on). A handler
+  adds nothing to the list: `attrKV` caches it, and it reads its arguments
+  when it fires, or the row is not described. Any new way for a value to
+  reach a row's render function must list it too, or a reused row or a kept
+  snippet build goes stale. Proof mode ([[DECISION-D204-ROW-PROOF]]) is what
+  catches a missed one.
 - **The lister writes JavaScript exactly as the row does.** It wraps a
   `lowerer` with the row's scope map and touches no compiler state, so the
   listed text is the text the render function evaluates.
@@ -62,6 +64,6 @@ lister.
   argument: missing means "not described". A snippet that is not described
   has no `in`, so every marker stamps it on a new state.
 
-Tests: `rowinputs_test.go` (the plan's listing table, guards, kinds, declines,
+Tests: `rowinputs_test.go` (the listing table, guards, kinds, declines,
 emitted function text, marker arguments handed on), `snippet_test.go` (the
 snippet's `in`, `o`, `ctrl`, and the marker's `st`).

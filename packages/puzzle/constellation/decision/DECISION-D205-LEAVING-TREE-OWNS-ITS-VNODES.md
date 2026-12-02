@@ -41,8 +41,8 @@ instances alive and detached. Ordinary templates reach it:
 again before the out animation ends.
 
 A component that stamps a snippet and leaves needs nothing extra for its own
-kept builds: they live on its own slots, and the component that replaces it
-is a new instance with new slots. A wrapper inside it that leaves while
+kept builds: they live on its own cells, and the component that replaces it
+is a new instance with new cells. A wrapper inside it that leaves while
 holding kept nodes is the case above, and the copies cover it.
 
 ## Decision

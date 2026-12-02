@@ -247,11 +247,11 @@ func TestSnippetWithAControl(t *testing.T) {
 	}
 }
 
-// A marker that hands over arguments names a slot for the state of the
+// A marker that hands over arguments names a cell for the state of the
 // snippet that fills it: on the row around it, from the row's cache counter,
 // or on the view. A marker with no arguments has none. One inside a loop that
 // is not a list has none either: every pass of the loop would share it.
-func TestMarkerSlot(t *testing.T) {
+func TestMarkerCell(t *testing.T) {
 	for _, tc := range []struct{ name, src, want string }{
 		{
 			name: "on the view",

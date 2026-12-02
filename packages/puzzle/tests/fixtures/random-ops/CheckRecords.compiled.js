@@ -11,7 +11,7 @@ import { PuzzleView } from '@magic-spells/puzzle';
 import Checker from './Checker.compiled.js';
 import { record } from './log.js';
 
-// CheckRows over store records: a cached row with a slot marker and a bound
+// CheckRows over store records: a reused row with a slot marker and a bound
 // control.
 export default class CheckRecords extends PuzzleView {
   data() {

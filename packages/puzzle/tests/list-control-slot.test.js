@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// A controlled input passed as SLOT CONTENT inside a cached row (D170, D147).
+// A controlled input passed as SLOT CONTENT inside a reused row (D170, D147).
 //
 // `{#for t in todos}<Card><input value={ t.title } @change={ … }></Card>{/for}`:
 // the compiler marks the site `ctrl` because the input sits in the Card's
@@ -55,7 +55,7 @@ function setup(factory) {
 	return { container, render };
 }
 
-describe('a cached row re-asserts controls in its components’ slot content', () => {
+describe('a reused row re-asserts controls in its components’ slot content', () => {
 	it('resets a typed-but-uncommitted input inside <Card> slot content', async () => {
 		const { container, render } = setup((s) =>
 			h(Card, { key: s.k }, [h('input', { class: 'bound', value: 'bound' }, [])])

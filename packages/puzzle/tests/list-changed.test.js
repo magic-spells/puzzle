@@ -1,6 +1,5 @@
 // `changed()` in client-runtime/views/listBlock.js: the one compare that says
-// whether a list row must be built again (plan New-Render-Pipeline §6.1, §6.3
-// and §6.9).
+// whether a list row must be built again (D170 item 2).
 //
 // A row lists the values it shows. A primitive or a function has changed when
 // it is a different value. A shown `Date` has changed when its time has. Any

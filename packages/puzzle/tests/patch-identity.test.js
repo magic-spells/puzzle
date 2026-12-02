@@ -4,7 +4,7 @@
 // same vnode OBJECT on both sides of a patch means the same `el`, the
 // same attrs object, the same children array and the same component instance, so
 // the subtree is skipped entirely. It is the one line that makes a list block's
-// cached rows and the compiler's cached static subtrees free to reconcile.
+// reused rows and the compiler's cached static subtrees free to reconcile.
 //
 // "Skipped" is asserted two ways, because zero DOM mutations alone would not
 // prove it — an equal-but-distinct copy also writes nothing. A MutationObserver
@@ -200,7 +200,7 @@ describe('a cached component vnode across an unmount', () => {
 		expect(container.querySelector('.panel').textContent).toBe('panel');
 	});
 
-	it('refreshes a cached row\'s el when its child replaced its root', async () => {
+	it('refreshes a reused row\'s el when its child replaced its root', async () => {
 		// A component-mode skeleton whose root tag differs from the real template's:
 		// when data() lands, the patcher REPLACES the root, so `child.element` moves
 		// to a node the parent's cached vnode has never seen. patchComponent re-reads

@@ -64,8 +64,8 @@
 import { PuzzleView } from '@magic-spells/puzzle';
 import RowList from './RowList.compiled.js';
 
-// Plain-object rows held in view state (plan 9.3). Each {#for} is one case on
-// its own site, so a row shape the new rule declines (a nested list, a handler
+// Plain-object rows held in view state. Each {#for} is one case on its own
+// site, so a row shape the compiler does not describe (a nested list, a handler
 // that reads view data) never declines the other cases.
 // tests/list-rows-contract.test.js drives it; RecordRows.pzl is the store twin.
 export const SEED = [

@@ -933,10 +933,10 @@ func (c *compiler) emitVnode(it item, ind int, scope scopeMap) (string, error) {
 // emitSlot extends the existing marker shapes with a fresh args object while
 // keeping every no-args spelling byte-identical to its pre-D166 output.
 //
-// A marker that hands over arguments also names a slot, `st`, on the row or
+// A marker that hands over arguments also names a cell, `st`, on the row or
 // the view around it: where the snippet that fills it keeps its last build
 // from one render to the next. One compiled marker inside a loop that is not a
-// list runs once per pass of the loop, so it has no slot (cachingAllowed).
+// list runs once per pass of the loop, so it has no cell (cachingAllowed).
 func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, error) {
 	if n.Name == "" && len(n.Args) == 0 && len(n.Children) == 0 {
 		return "new ViewNode(SLOT_TAG)", nil
@@ -1382,7 +1382,7 @@ func (c *compiler) emitFor(f *parser.For, ind int, scope scopeMap) (string, erro
 	// that stamps it, which decides how long it lasts; a non-lowered loop body
 	// is emitted once and evaluated per iteration (so one block would serve
 	// every iteration's list); and an explicit key that reads render-scope
-	// state cannot become a module-scope arrow. All three keep today's
+	// state cannot become a module-scope arrow. All three compile to
 	// `.map(…)`.
 	if c.snippetDepth == 0 && c.mapDepth == 0 {
 		keyFn, lowerable, err := c.listKeyFn(f, scope)
@@ -1515,7 +1515,7 @@ func (c *compiler) forBodyRoot(f *parser.For, scope scopeMap) (parser.Node, bool
 	// A look-ahead: the body is processed in the ENCLOSING scope (its own loop
 	// locals are not bound yet) and every emitted byte is discarded — only the
 	// root node and the explicit-key verdict are used. Facts collected here
-	// would register the loop's own locals as parent data roots.
+	// would list the loop's own locals as data reads of the row around it.
 	//
 	// Inside a <pre>/<textarea> the body's own whitespace still drops: a loop
 	// body is one root element and cannot hold text. Only this one children

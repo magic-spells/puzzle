@@ -10,10 +10,9 @@ import (
 // listblock.go — item-form {#for} lowering to a persistent list block
 // (DECISION-D170-INCREMENTAL-VDOM-LISTS).
 //
-// An item-form loop used to compile to `<coll>.map((todo) => <row>)`, so every
-// parent render allocated and diffed N rows whether or not any row changed. It
-// compiles to a call into a per-site block that returns the same kind of array,
-// with the cached row vnode for each row whose values did not change:
+// An item-form loop compiles to a call into a per-site block. The block returns
+// an array of row vnodes, with the same vnode for each row whose values did not
+// change:
 //
 //	import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
 //	const __L0 = { key: ViewNode.keyOf, p: 1 };
@@ -30,9 +29,9 @@ import (
 // row body.
 //
 // The block only decides WHICH vnode objects appear in that array; the array is
-// spliced exactly where the `.map()` result was, so keyed reconciliation, mixed
+// spliced in where a `.map()` result would stand, so keyed reconciliation, mixed
 // keyed/unkeyed pairing, leaving rows, FLIP and the shared sibling key
-// namespace behave as they do today (D58 semantics unchanged).
+// namespace behave as for any child array (D58).
 //
 // A row is built again when a value it shows has changed. The last argument
 // is the row's inputs function, which lists those values (rowinputs.go). A row
@@ -53,7 +52,7 @@ import (
 // loopSite is one lowered {#for}, or one <Snippet>: its identity in the emitted
 // module plus the facts collected from its body while that body is emitted.
 type loopSite struct {
-	id     int    // `__L<id>` and the second argument of the __list call; `__P<id>` for a snippet
+	id     int    // `__L<id>` and the third argument of the `__l` call; `__P<id>` for a snippet
 	scope  string // the factory parameter: "s", "s1", "s2", …
 	params string // a snippet's parameter names, as the `__P<id>` array
 
@@ -83,7 +82,8 @@ func scopeName(depth int) string {
 // Nothing is collected outside a lowered loop body, and nothing is collected
 // during a look-ahead pass (conditional arity, {#for} root extraction) — those
 // re-resolve expressions in a scope that is NOT the one they will be emitted
-// in, so a nested loop's locals would register as bogus parent data roots.
+// in, so a nested loop's locals would be listed as data reads of the row
+// around it.
 func (c *compiler) factSink() *exprFacts {
 	if c.analyzing > 0 || len(c.loops) == 0 {
 		return nil
@@ -240,9 +240,9 @@ func (c *compiler) emitListCall(f *parser.For, ind int, scope scopeMap, keyFn st
 // `key={ … }` moves into the meta with the loop locals left BARE (they are the
 // arrow's own parameters), which is only possible while the expression reads
 // nothing that lives inside render(): the const sits at module scope, where
-// `__d` and `__f` do not exist. A key that reads either keeps today's
-// `.map(…)` emission for the whole site rather than emitting an arrow
-// that throws on its first call.
+// `__d` and `__f` do not exist. A key that reads either compiles the whole
+// site to `.map(…)` rather than emitting an arrow that throws on its first
+// call.
 func (c *compiler) listKeyFn(f *parser.For, scope scopeMap) (fn string, lowerable bool, err error) {
 	root, explicitKey, err := c.forBodyRoot(f, scope)
 	if err != nil {
@@ -360,7 +360,7 @@ func isExplicitKeyAttr(a parser.Attr) bool {
 }
 
 // forBodyHasControl reports whether a loop body contains a form control with a
-// `value`/`checked` attribute, static or dynamic (`ctrl: true`). A cached row
+// `value`/`checked` attribute, static or dynamic (`ctrl: true`). A reused row
 // must still re-assert those against the live DOM on a clean pass, which the
 // block does from a collected control list rather than by diffing (D170, list blocks).
 func forBodyHasControl(nodes []parser.Node) bool {
@@ -435,8 +435,7 @@ func elementIsControl(el *parser.Element) bool {
 
 // emitListMetaConsts emits one `const __L<id> = {…};` per lowered site, in
 // source order, for the block after the injected import line. Returns "" when
-// the file has no lowered loop and no <Snippet>, so such a module is
-// byte-identical to pre-D170 output.
+// the file has no lowered loop and no <Snippet>.
 //
 // The meta holds the site's fixed facts: the key function, `ctrl` when the
 // body holds a controlled form value, and `p`, how many of the row's inputs
