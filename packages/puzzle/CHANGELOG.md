@@ -220,6 +220,9 @@ one is *not* a compile error; it silently builds a different product.
 
 ## 0.11.0 (unreleased)
 
+Production sizes: hello-world **24.0 KB gzip** (23.8 in 0.10.1), todos
+**27.7 KB gzip** (27.7).
+
 Updates in long lists rebuild only the rows that changed. The compiler lists,
 for each `{#for}`, the values a row shows and the values it hands on to a
 component, and a row is drawn again only when one of them changed (D170).
