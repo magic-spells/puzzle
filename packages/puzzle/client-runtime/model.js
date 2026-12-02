@@ -739,9 +739,8 @@ export function coerceJSONDates(Model, data) {
 export class PuzzleModel {
 	// A record's hidden state (D206). Private fields, so no key listing, spread,
 	// `toJSON()` or equality check ever sees it, and a record pays a plain field
-	// write for each instead of an `Object.defineProperty` call. The names the
-	// runtime reads (`_store`, `_type`, `_synced`, `_deleted` and the render
-	// revision) are the accessors below.
+	// write for each. The names the runtime reads (`_store`, `_type`, `_synced`,
+	// `_deleted` and the render revision) are the accessors below.
 
 	/**
 	 * The owning store: set when the store creates the record, null before that
