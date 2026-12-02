@@ -32,7 +32,7 @@ not multi-client conflict resolution.
   `model.js` — not on the record, not in `toJSON()` or storage, released with the
   record.
 - `safeAssignTracked` (the `update()` path) advances one revision per call and
-  stamps every field in the patch. Construction uses untracked `safeAssign`: a
+  stamps every field in the patch. Construction uses untracked `safeMerge`: a
   freshly hydrated record has revision `0`, every field merges, and records never
   edited allocate nothing.
 - `_saveRecordNow` captures `recordMutationRevision(record)` at the same instant

@@ -15,6 +15,7 @@
  */
 
 import { parseDateInput } from './dates.js';
+import { RENDER_REV } from './renderRev.js';
 
 /**
  * One declared validation rule on a field descriptor (§20). `value` is the
@@ -343,19 +344,28 @@ function resolveDefault(value) {
 	return value;
 }
 
+// Keys no payload may write onto a record, on any path (construction, update,
+// upsert, save response, storage hydration).
+//
 // The prototype-pollution family — keys whose [[Set]] can re-prototype a record
 // or shadow its class. `__proto__` hits Object.prototype's accessor setter (see
-// safeAssign's note); an own `constructor`/`prototype` key doesn't re-prototype,
+// safeMerge's note); an own `constructor`/`prototype` key doesn't re-prototype,
 // but it SHADOWS the class reference on the instance, so `record.constructor.
 // primaryKey()` / `_collectErrors` (which read the model class through the
-// instance) then throw and blank the render. Both safeAssign and safeMerge skip
-// this whole family; safeMerge adds the reserved internals below.
-const POLLUTION_SKIP = new Set(['__proto__', 'constructor', 'prototype']);
-
-// Keys that must never be copied off a server/storage payload onto a live record:
-// the pollution family (above) plus the framework-reserved non-enumerable
-// internals (`_store`/`_type`/`_synced`/`_deleted`).
-const MERGE_SKIP = new Set([...POLLUTION_SKIP, '_store', '_type', '_synced', '_deleted']);
+// instance) then throw and blank the render.
+//
+// And the record's hidden state (`_store`/`_type`/`_synced`/`_deleted`): those
+// names are accessors on PuzzleModel, so a payload key would otherwise go
+// through the setter.
+const MERGE_SKIP = new Set([
+	'__proto__',
+	'constructor',
+	'prototype',
+	'_store',
+	'_type',
+	'_synced',
+	'_deleted',
+]);
 
 // Per-record local-mutation state used by save-response reconciliation. Weak
 // storage keeps it off the deliberate record shape and releases it with the
@@ -388,8 +398,8 @@ const COLLIDES_RESERVED = 3;
  * prototype. Finding the FIRST descriptor matters too: an OWN property
  * legitimately shadows an inherited one and remains assignable.
  *
- * Object.prototype is IN the walk. POLLUTION_SKIP covers only the three names
- * that can re-prototype a record (`__proto__`/`constructor`/`prototype`); it
+ * Object.prototype is IN the walk. MERGE_SKIP's pollution family covers only the
+ * three names that can re-prototype a record (`__proto__`/`constructor`/`prototype`); it
  * says nothing about the primitive-conversion pair. A payload key `toString` or
  * `valueOf` lands as an own DATA property, and the record then has no callable
  * conversion method at all — `String(record)`, `${record}`, and every template
@@ -450,7 +460,7 @@ function warnCollision(target, key, reason) {
 }
 
 /**
- * Shared body of safeAssign/safeMerge: assign every allowed own key.
+ * Shared body of safeMerge and the update() path: assign every allowed own key.
  *
  * `applied` marks the LOCAL update() path: accepted keys are collected into it
  * for the mutation stamp (a skipped key must never be stamped), and a
@@ -460,14 +470,13 @@ function warnCollision(target, key, reason) {
  * @template {Record<string, any>} T
  * @param {T} target
  * @param {Record<string, any>} src
- * @param {Set<string>} skipSet
  * @param {((key: string) => boolean) | null} [allow]
  * @param {string[]} [applied]
  * @returns {T}
  */
-function assignSkipping(target, src, skipSet, allow, applied) {
+function assignSkipping(target, src, allow, applied) {
 	for (const key of Object.keys(src)) {
-		if (skipSet.has(key)) {
+		if (MERGE_SKIP.has(key)) {
 			if (applied && (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)) {
 				warnCollision(target, key, COLLIDES_RESERVED);
 			}
@@ -514,53 +523,20 @@ function recordMutation(target, fields) {
 }
 
 /**
- * Copy `src`'s own enumerable keys onto `target` WITHOUT triggering prototype
- * setters — the safe replacement for `Object.assign(this, data)` on JSON-derived
- * data. JSON.parse produces a literal "__proto__" as a real OWN property, and
- * both Object.assign and a plain `target[k] = v` assignment invoke [[Set]], which
- * for "__proto__" hits Object.prototype's accessor SETTER: it re-prototypes the
- * record and severs every PuzzleModel method (update/save/validate/toJSON). The
- * upstream store shape guards only reject null/array/non-object, so a payload
- * like `{"id":1,"__proto__":{}}` reaches here. Skipping the POLLUTION_SKIP family
- * (`__proto__`/`constructor`/`prototype`) neutralizes both re-prototyping AND the
- * class-shadowing an own `constructor`/`prototype` key would cause (matching
- * safeMerge — a payload that reaches a fresh `new Model(data)` is just as hostile
- * as one that reaches an update merge). A key resolving to a getter-only computed
- * property is also dropped: strict-mode assignment would throw and leave the
- * ordered copy half-applied. Every remaining key keeps exact assignment semantics,
- * including accessors WITH setters, and Object.keys preserves enumeration order
- * (identical to Object.assign for normal data). A legitimate data field literally
- * named `constructor` therefore cannot be set at construction — intended, and
- * symmetric with safeMerge.
- * @template {Record<string, any>} T
- * @param {T} target
- * @param {Record<string, any>} src
- * @returns {T}
- */
-function safeAssign(target, src) {
-	return assignSkipping(target, src, POLLUTION_SKIP);
-}
-
-/**
- * The update() assignment path: MERGE_SKIP semantics plus the local-mutation
+ * The update() assignment path: safeMerge's skips plus the local-mutation
  * stamp.
  *
- * It skips the SAME reserved set as safeMerge, not just the pollution family.
- * `_type` is installed with `Object.defineProperty` and is therefore read-only,
- * so `record.update({ title, _type, done })` used to throw TypeError in the
- * MIDDLE of the copy under strict mode — `title` applied, `done` lost,
- * `recordChanged()` never reached — while `update({ _store: null })` quietly
- * detached a record the store still indexes. Neither is worth a throw: a
- * reserved key in a patch is dropped and warned about once, exactly like a
- * getter/method collision.
+ * A reserved key in a patch is dropped and warned about once, exactly like a
+ * getter/method collision: `update({ _store: null })` must not detach a record
+ * the store still indexes, and `update({ _type })` must not retype one.
  *
  * Only the keys that actually LANDED are stamped; stamping a skipped key would
  * make save reconciliation preserve a local value that was never written.
  *
- * Construction deliberately does NOT stamp. A stamp costs a key array, a
- * `{current, fields: Map}` state object and one Map entry per field, and every
- * record hydrated from the server pays it for data only save()-response
- * reconciliation ever reads. It is also redundant: an unstamped record makes
+ * Construction (a plain safeMerge) deliberately does NOT stamp. A stamp costs a
+ * key array, a `{current, fields: Map}` state object and one Map entry per
+ * field, and every record hydrated from the server pays it for data only
+ * save()-response reconciliation ever reads. It is also redundant: an unstamped record makes
  * recordMutationRevision() return 0, and safeMerge's filter then tests
  * `(fields.get(key) ?? 0) <= 0` → `0 <= 0` → true for every field. That is the
  * right answer — a record with no local edits since dispatch should accept
@@ -579,7 +555,7 @@ function safeAssign(target, src) {
 function safeAssignTracked(target, src) {
 	/** @type {string[]} */
 	const applied = [];
-	assignSkipping(target, src, MERGE_SKIP, null, applied);
+	assignSkipping(target, src, null, applied);
 	recordMutation(target, applied);
 	return target;
 }
@@ -594,14 +570,14 @@ export function recordMutationRevision(record) {
 }
 
 /**
- * Merge `src`'s own enumerable keys onto a live store RECORD without triggering a
- * prototype setter OR clobbering a framework internal — the safe replacement for
- * `Object.assign(record, serverJSON)` at the store's upsert / save-reconciliation /
- * hydration merge sites. It skips the same POLLUTION_SKIP family as safeAssign
+ * Copy `src`'s own enumerable keys onto a RECORD without triggering a prototype
+ * setter OR clobbering a framework internal — the safe replacement for
+ * `Object.assign(record, json)` in the constructor and at the store's upsert /
+ * save-reconciliation / hydration merge sites. It skips the pollution family
  * (`__proto__`/`constructor`/`prototype` — JSON.parse produces a literal own
  * `__proto__`, whose [[Set]] would hit Object.prototype's accessor setter and
  * re-prototype the record, severing every PuzzleModel method; `constructor`/`prototype`
- * would shadow the class), and ADDITIONALLY skips the reserved
+ * would shadow the class), and the reserved
  * `_store`/`_type`/`_synced`/`_deleted` fields so a hostile or accidental payload
  * can't detach a record from its store, retype it, forge its sync provenance, or
  * impersonate a locally removed instance. Getter-only computed-property collisions
@@ -622,14 +598,9 @@ export function recordMutationRevision(record) {
  * @returns {T}
  */
 export function safeMerge(record, src, throughRevision) {
-	if (throughRevision === undefined) return assignSkipping(record, src, MERGE_SKIP);
+	if (throughRevision === undefined) return assignSkipping(record, src);
 	const state = MUTATION_REVISIONS.get(record);
-	return assignSkipping(
-		record,
-		src,
-		MERGE_SKIP,
-		(key) => (state?.fields.get(key) ?? 0) <= throughRevision
-	);
+	return assignSkipping(record, src, (key) => (state?.fields.get(key) ?? 0) <= throughRevision);
 }
 
 /**
@@ -766,43 +737,91 @@ export function coerceJSONDates(Model, data) {
 }
 
 export class PuzzleModel {
+	// A record's hidden state (D206). Private fields, so no key listing, spread,
+	// `toJSON()` or equality check ever sees it, and a record pays a plain field
+	// write for each. The names the runtime reads (`_store`, `_type`, `_synced`,
+	// `_deleted` and the render revision) are the accessors below.
+
+	/**
+	 * The owning store: set when the store creates the record, null before that
+	 * and after removal.
+	 * @type {import('./datastore/store.js').Store | null}
+	 */
+	#store = null;
+
+	/**
+	 * The type name the owning store registered the record under.
+	 * @type {string | undefined}
+	 */
+	#type;
+
+	// Synced provenance (constellation/doc/DOC-SPEC.md §22, D50): true once the
+	// record has been round-tripped with the server (loaded, upserted, hydrated
+	// from storage, or saved successfully). Drives save()'s POST-vs-PUT choice.
+	// createRecord() leaves it false. Provenance only, never a persisted field.
+	#synced = false;
+
+	// Removed-instance flag (D50 lifecycle amendment): removeRecord sets it for
+	// both confirmed delete() and local destroy(), allowing a stale reference's
+	// later delete() to resolve idempotently while a never-added instance still
+	// rejects.
+	#deleted = false;
+
+	/**
+	 * The render revision (D170, renderRev.js): undefined until a store holds
+	 * the record.
+	 * @type {number | undefined}
+	 */
+	#rev;
+
 	/**
 	 * @param {object} data initial field values (defaults are the store's job
 	 *   via applyDefaults; passing pre-defaulted data here is also fine)
 	 */
 	constructor(data = {}) {
-		// safeAssign (not Object.assign) so an own "__proto__" key in JSON-derived
+		// safeMerge (not Object.assign) so an own "__proto__" key in JSON-derived
 		// data can't re-prototype the record and strip its methods.
-		safeAssign(this, data);
+		safeMerge(this, data);
+	}
 
-		// Store back-reference for update()/destroy() notification.
-		// Non-enumerable: never serialized, never rendered.
-		Object.defineProperty(this, '_store', {
-			value: null,
-			writable: true,
-			enumerable: false,
-		});
+	get _store() {
+		return this.#store;
+	}
 
-		// Synced-provenance flag (constellation/doc/DOC-SPEC.md §22, D50): true once
-		// the record has been round-tripped with the server (loaded, upserted,
-		// hydrated from storage, or saved successfully). Drives save()'s POST-vs-PUT
-		// choice. createRecord() leaves it false. Non-enumerable, so it never reaches
-		// toJSON()/persistence — it is provenance only, not a persisted field.
-		Object.defineProperty(this, '_synced', {
-			value: false,
-			writable: true,
-			enumerable: false,
-		});
+	set _store(store) {
+		this.#store = store;
+	}
 
-		// Removed-instance flag (D50 lifecycle amendment): removeRecord sets it for
-		// both confirmed delete() and local destroy(), allowing a stale reference's
-		// later delete() to resolve idempotently while a never-added instance still
-		// rejects. Non-enumerable: record data and persistence never see it.
-		Object.defineProperty(this, '_deleted', {
-			value: false,
-			writable: true,
-			enumerable: false,
-		});
+	get _type() {
+		return this.#type;
+	}
+
+	set _type(type) {
+		this.#type = type;
+	}
+
+	get _synced() {
+		return this.#synced;
+	}
+
+	set _synced(synced) {
+		this.#synced = synced;
+	}
+
+	get _deleted() {
+		return this.#deleted;
+	}
+
+	set _deleted(deleted) {
+		this.#deleted = deleted;
+	}
+
+	get [RENDER_REV]() {
+		return this.#rev;
+	}
+
+	set [RENDER_REV](rev) {
+		this.#rev = rev;
 	}
 
 	/**
@@ -843,7 +862,9 @@ export class PuzzleModel {
 	 */
 	static applyDefaults(data = {}) {
 		const out = { ...data };
-		for (const [field, def] of Object.entries(this.normalizedSchema())) {
+		const schema = this.normalizedSchema();
+		for (const field in schema) {
+			const def = schema[field];
 			if (out[field] === undefined && 'default' in def) {
 				out[field] = resolveDefault(def.default);
 			}
@@ -864,9 +885,9 @@ export class PuzzleModel {
 		const schema = this.normalizedSchema();
 		/** @type {ValidationIssue[]} */
 		const errors = [];
-		for (const [field, def] of Object.entries(schema)) {
+		for (const field in schema) {
 			if (fields && !fields.includes(field)) continue;
-			fieldErrors(errors, field, def, data[field]);
+			fieldErrors(errors, field, schema[field], data[field]);
 		}
 		return errors;
 	}

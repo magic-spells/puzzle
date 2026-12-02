@@ -17,7 +17,8 @@
  * import the other (PuzzleView.js deliberately never imports model.js — see
  * D147's duck-typed record test). A Symbol key is invisible to payload merges,
  * `toJSON()`, schema-name assertions and reserved-name checks, so no model
- * surface moves to accommodate it.
+ * surface moves to accommodate it. A record holds the number in a private
+ * field; `PuzzleModel` declares the accessor under this Symbol (D206).
  *
  * NOT public API: nothing exports it from index.js, and app code never spells it.
  * The separate `MUTATION_REVISIONS` counter (D125) is untouched — it counts
