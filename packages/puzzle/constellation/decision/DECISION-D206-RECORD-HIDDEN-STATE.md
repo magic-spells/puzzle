@@ -45,8 +45,9 @@ as getters and setters on its prototype.**
   `renderRev.js` still imports nothing, so the views still never import
   `model.js`.
 
-Creating 10,000 three-field records takes 11.1 ms (18.1 ms with
-`defineProperty`). The figure includes walking the schema in place, which
+Creating 10,000 three-field records takes 8.6 ms, where 0.10.1, which used
+`defineProperty`, took 16.1 ms (median of 9 runs on a shared machine; D207
+takes it to 6.6 ms). The figure includes walking the schema in place, which
 ships with this change. A record of 8 to 10 fields is 16 to 32 bytes smaller
 than with `defineProperty`; every other width is the same size. The getter
 checks cost 85 bytes, 26 to 30 gzipped; reading `_store` 10,000 times takes
@@ -57,8 +58,8 @@ the same time with or without them.
 Times are for creating 10,000 three-field records.
 
 - **Five non-enumerable properties, one `Object.defineProperty` call each**
-  (three in the constructor, two in `Store._instantiate`): 18.1 ms. One such
-  call costs about 110 ns in V8, far more than a plain write.
+  (three in the constructor, two in `Store._instantiate`), as in 0.10.1:
+  16.1 ms. One such call costs about 110 ns in V8, far more than a plain write.
 - **One hidden holder object per record**, made with one `defineProperty`, the
   names being accessors that read through it: about 1.3 ms slower than private
   fields, and 32 bytes more per record (271 against 239). It is the only shape

@@ -19,7 +19,7 @@ connections:
 and the record key `"<type> <id>"`. The record key is a new string each time,
 and the first use of a new string as a `Map` key is slow in V8 (about 190 ns:
 the string is flattened, hashed and put into a growing table). In a batch of
-10,000 creates that was about 3.4 ms of 11. Most of the time nobody is
+10,000 creates that was about 2 ms of 8.6. Most of the time nobody is
 subscribed to any of those keys: a list view subscribes to the collection.
 
 ## Decision
@@ -35,8 +35,9 @@ subscribed to any of those keys: a list view subscribes to the collection.
   `observe('task', 7, fn)`, then `flush()` calls `fn`.
 - **A batch larger than the subscription table** first makes, in one pass over
   the table, the set of types whose records someone watches (the part of each
-  record key before its space). It spells no key of any other type. A smaller
-  batch spells its keys: that costs less than the pass.
+  record key before its first space; a type name never contains a space). It
+  spells no key of any other type. A smaller batch spells its keys: that costs
+  less than the pass.
 - **An id with no record behind it** is still queued under its key string: a
   save response that moves a record off its old id.
 - **A removal is queued as the record too.** `removeRecord` detaches the record
@@ -49,14 +50,14 @@ subscribed to any of those keys: a list view subscribes to the collection.
   subscriber, as before, and the development key list names each key once.
 
 For 10,000 three-field records, with a list view watching the collection
-(median of 9 runs, ms): create 10.1 → 7.0, update every 10th 0.78 → 0.52,
-destroy all 4.2 → 2.0. The machine was shared (load 3 to 6); the run-to-run
+(median of 9 runs, ms): create 8.6 → 6.6, update every 10th 0.64 → 0.48,
+destroy all 3.7 → 1.9. The machine was shared (load 3 to 5); the run-to-run
 spread was about ±8%.
 
 ## Costs
 
 - 233 bytes of production code, 102 to 109 gzipped (todos and hello-world).
-- A flush that carries one change costs about 40 ns more (417 → 460 ns),
+- A flush that carries one change costs about 30 ns more (429 → 459 ns),
   because the key is worked out from the record again.
 
 ## Alternatives rejected
@@ -91,12 +92,11 @@ spread was about ±8%.
 - **Call order when a first save moves a record to a new id before the
   flush.** A queued record stands for the key it has at the flush. So the
   subscribers of the new id are called in the place of the record's first
-  change, and the subscribers of the old id after them. With key strings it
-  was the other way round. The same subscribers are called, with the same
-  sequence numbers; only the order within that flush differs. Example: observe
-  task 1 and task 1000, create task 1, save it (the server answers with id
-  1000), flush: the task 1000 observer runs first. In a random test of 600
-  runs this was the only difference in call order.
+  change, and the subscribers of the old id after them. Queuing the key string
+  at the write gives the other order. The same subscribers are called, with
+  the same sequence numbers; only the order within that flush differs.
+  Example: observe task 1 and task 1000, create task 1, save it (the server
+  answers with id 1000), flush: the task 1000 observer runs first.
 - Tests: `tests/store-observe.test.js` ("a record observation added after the
   write, before the flush, is still called", "a batch larger than the
   subscription table reaches exactly the records observed", "a large batch of

@@ -291,8 +291,8 @@ the same version.
   moved, was added or was removed.
 - **Development: the `list-rows` event has no `conservative` field**, and the
   dev counters no longer count conservative list sites.
-- **Creating records is faster**, about 40% for 10,000: three-field records
-  take 11.1 ms, where they took 18.1 ms (D206). A record keeps its store, type
+- **Creating records is faster.** Creating 10,000 three-field records takes
+  6.6 ms, where 0.10.1 took 16.1 (D206, D207). A record keeps its store, type
   name, synced and removed flags, and render revision in private fields.
   `record._store`, `_type`, `_synced` and `_deleted` read as before. A clone
   that keeps a record's prototype (lodash `cloneDeep` or `clone`, Ramda
@@ -303,14 +303,15 @@ the same version.
   `{ ...record }` or `record.toJSON()`, or edit it through `/forms`.
   `new Model({ _type })` outside a store drops `_type`, as a record in a store
   always did.
-- **Changing many records in one frame is faster.** A changed record waits for
-  the flush as itself, and its key is only spelled when a view or an observer
-  watches a record of that type (D207). For 10,000 three-field records:
-  create 10.1 → 7.0 ms, update every 10th 0.78 → 0.52 ms, destroy all
-  4.2 → 2.0 ms. A flush that carries one change costs about 40 ns more
-  (about 460 ns). When a record's first save moves it to a new id before the
-  flush, the views watching the new id are called before those watching the
-  old id, the reverse of before.
+- **Changing many records in one frame is faster.** The store no longer
+  builds a key string for every changed record; in a large batch it skips the
+  records of types nothing watches by id (D207). For 10,000 three-field
+  records, updating every 10th takes 0.48 ms, where 0.10.1 took 0.78, and
+  destroying all takes 1.9 ms, where it took 4.7. A flush that carries one
+  change costs the same as in 0.10.1 (about 460 ns). When a record's first
+  save moves it to a new id before the flush, the views and observers watching
+  the new id are called before those watching the old id, the reverse of
+  before.
 
 ### Fixed
 
