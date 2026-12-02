@@ -740,7 +740,10 @@ export class PuzzleModel {
 	// A record's hidden state (D206). Private fields, so no key listing, spread,
 	// `toJSON()` or equality check ever sees it, and a record pays a plain field
 	// write for each. The names the runtime reads (`_store`, `_type`, `_synced`,
-	// `_deleted` and the render revision) are the accessors below.
+	// `_deleted` and the render revision) are the accessors below. Each getter
+	// reads undefined on an object that has a record's prototype but was not
+	// built by its class (a clone that keeps the prototype), as such a copy
+	// read before D206, so the copy acts as a record outside any store.
 
 	/**
 	 * The owning store: set when the store creates the record, null before that
@@ -784,32 +787,36 @@ export class PuzzleModel {
 		safeMerge(this, data);
 	}
 
+	/** @returns {import('./datastore/store.js').Store | null | undefined} */
 	get _store() {
-		return this.#store;
+		return #store in this ? this.#store : undefined;
 	}
 
 	set _store(store) {
 		this.#store = store;
 	}
 
+	/** @returns {string | undefined} */
 	get _type() {
-		return this.#type;
+		return #type in this ? this.#type : undefined;
 	}
 
 	set _type(type) {
 		this.#type = type;
 	}
 
+	/** @returns {boolean | undefined} */
 	get _synced() {
-		return this.#synced;
+		return #synced in this ? this.#synced : undefined;
 	}
 
 	set _synced(synced) {
 		this.#synced = synced;
 	}
 
+	/** @returns {boolean | undefined} */
 	get _deleted() {
-		return this.#deleted;
+		return #deleted in this ? this.#deleted : undefined;
 	}
 
 	set _deleted(deleted) {
@@ -817,7 +824,7 @@ export class PuzzleModel {
 	}
 
 	get [RENDER_REV]() {
-		return this.#rev;
+		return #rev in this ? this.#rev : undefined;
 	}
 
 	set [RENDER_REV](rev) {

@@ -222,6 +222,23 @@ describe('devtools bridge — events', () => {
 		expect(app.find('.count').textContent).toBe('1');
 	});
 
+	it('lists each changed key once, record keys spelled out, however the record changed', async () => {
+		const hook = installHook();
+		const app = await bootApp();
+		app.store.createRecord('todo', { id: 't1', text: 'first' });
+		await settled();
+
+		const before = hook.of('flush').length;
+		const first = app.store.findOne('todo', 't1');
+		first.update({ text: 'edited' });
+		first.destroy();
+		app.store.createRecord('todo', { id: 't1', text: 'second' });
+		app.store.createRecord('todo', { id: 't2', text: 'third' });
+		await settled();
+
+		expect(hook.of('flush').slice(before)[0].payload.keys).toEqual(['todo', 'todo t1', 'todo t2']);
+	});
+
 	it('emits route-commit on navigation #0 and on every later commit', async () => {
 		const hook = installHook();
 		const app = await bootApp();

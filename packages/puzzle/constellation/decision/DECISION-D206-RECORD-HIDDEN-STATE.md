@@ -29,6 +29,13 @@ as getters and setters on its prototype.**
 
 - A private field is not a property. Nothing that lists, copies or compares a
   record's properties can see it, so there is nothing to mark non-enumerable.
+- Each getter first checks that the object has the field
+  (`#store in this ? this.#store : undefined`). An object that has a record's
+  prototype but was not built by its class reads `undefined`, which is what it
+  read when the state was five own properties. So a clone that keeps the
+  prototype acts as a record outside any store. The setters have no check:
+  only the store and the adapter write these names, and only on records they
+  hold.
 - The store writes the state with plain assignments (`record._store = this`,
   `record._type = type`, `record[RENDER_REV] = 0`).
 - The names are setters, so a payload key called `_store` would reach the
@@ -38,21 +45,25 @@ as getters and setters on its prototype.**
   `renderRev.js` still imports nothing, so the views still never import
   `model.js`.
 
-Creating 10,000 three-field records takes 11.1 ms (18.1 ms with
-`defineProperty`). The figure includes walking the schema in place, which
+Creating 10,000 three-field records takes 8.6 ms, where 0.10.1, which used
+`defineProperty`, took 16.1 ms (median of 9 runs on a shared machine; D207
+takes it to 6.6 ms). The figure includes walking the schema in place, which
 ships with this change. A record of 8 to 10 fields is 16 to 32 bytes smaller
-than with `defineProperty`; every other width is the same size.
+than with `defineProperty`; every other width is the same size. The getter
+checks cost 85 bytes, 26 to 30 gzipped; reading `_store` 10,000 times takes
+the same time with or without them.
 
 ## Alternatives rejected
 
 Times are for creating 10,000 three-field records.
 
 - **Five non-enumerable properties, one `Object.defineProperty` call each**
-  (three in the constructor, two in `Store._instantiate`): 18.1 ms. One such
-  call costs about 110 ns in V8, far more than a plain write.
+  (three in the constructor, two in `Store._instantiate`), as in 0.10.1:
+  16.1 ms. One such call costs about 110 ns in V8, far more than a plain write.
 - **One hidden holder object per record**, made with one `defineProperty`, the
   names being accessors that read through it: about 1.3 ms slower than private
-  fields, and 32 bytes more per record (271 against 239).
+  fields, and 32 bytes more per record (271 against 239). It is the only shape
+  that keeps a `Proxy` or `Object.create(record)` reaching the store.
 - **Private fields for the four names, the revision still defined as a
   property:** half the gain.
 - **A property under a Symbol key, written with a plain assignment:** spread
@@ -60,27 +71,34 @@ Times are for creating 10,000 three-field records.
   equality checks.
 - **A side table (a `WeakMap` keyed by record):** a slower write for every
   record, and more memory.
-- **A check in each getter (`#store in this`)**, so that an object the class
-  did not build reads `undefined`: 85 bytes more code (about 30 gzipped) for
-  all five, which makes the bundle larger than it was before this change, to
-  serve objects nothing in the framework creates. A check on the revision
-  alone is about 8 bytes gzipped but leaves binding and `update()` on a copy
-  throwing; `_store`, `_type` and the revision together are about 24. With a
-  check, a `Proxy` reads `_store` as null and its `update()` notifies nobody.
+- **Getters with no check**, reading the private field straight away: about
+  26 to 30 bytes gzipped smaller, but a clone that keeps the prototype (lodash
+  `cloneDeep`, Ramda `clone`) then throws a `TypeError` as a prop, in a bound
+  input and in `update()`. Cloning a record for an edit form is a common habit.
+- **A check in fewer getters:** the revision alone leaves binding and
+  `update()` on a clone throwing; the revision and `_type` still leave
+  `update()` throwing.
 
 ## Consequences
 
-- **Only an object built by the model class has the state.** A `Proxy` around
-  a record, `Object.create(record)`, or a deep clone that keeps the prototype
-  throws a `TypeError` when a hidden name is read. That includes passing such
-  an object to a component as a prop (the prop comparison reads the revision),
-  binding it to a form control, and calling its `update()`. Copy a record with
-  spread or `toJSON()`.
+- **A clone that keeps the prototype is a copy outside the store.** lodash
+  `cloneDeep` and `clone`, Ramda `clone`, and
+  `Object.assign(Object.create(Object.getPrototypeOf(record)), record)` read
+  `_store`, `_type`, `_synced`, `_deleted` and the revision as `undefined`. It
+  can be passed as a prop, bound to a form control, and changed with
+  `update()`, which edits only the copy and tells nobody.
+- **A `Proxy` around a record and `Object.create(record)` no longer reach the
+  store.** They read the hidden names as `undefined` too. A proxy's `update()`
+  writes through to the record but notifies no view; `Object.create(record)`'s
+  `update()` writes only the new object. Copy a record with spread or
+  `toJSON()`, or edit it through `/forms`.
 - The hidden names are not own properties: `Reflect.ownKeys(record)` lists
   only fields, and `'_store' in record` is true through the prototype.
 - `new Model({ _type: 'x' })` outside a store drops `_type`, as a record in a
   store always did.
 - `_type` has a setter, so the store can write it. No payload path reaches it.
+  Writing a hidden name on a clone throws a `TypeError`; nothing in the
+  framework does that.
 - `Object.freeze(record)` does not stop the store from writing the state.
 - **Field layout in V8.** The five private fields take the first slots inside
   the object, so a record keeps its first 10 fields inside the object. In a
@@ -88,4 +106,6 @@ Times are for creating 10,000 three-field records.
   memory read (about 0.7 ns).
 - Tests: `tests/model.test.js` ("hidden state stays out of every listing, copy
   and comparison", "a record no store holds reads the empty state", "a payload
-  cannot write hidden state, at construction or in a store").
+  cannot write hidden state, at construction or in a store") and
+  `tests/record-clone.test.js` (a prototype-keeping copy read directly, as a
+  component prop, and in a bound input).

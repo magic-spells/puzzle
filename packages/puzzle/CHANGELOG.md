@@ -291,17 +291,27 @@ the same version.
   moved, was added or was removed.
 - **Development: the `list-rows` event has no `conservative` field**, and the
   dev counters no longer count conservative list sites.
-- **Creating records is faster**, about 40% for 10,000: three-field records
-  take 11.1 ms, where they took 18.1 ms (D206). A record keeps its store, type
+- **Creating records is faster.** Creating 10,000 three-field records takes
+  6.6 ms, where 0.10.1 took 16.1 (D206, D207). A record keeps its store, type
   name, synced and removed flags, and render revision in private fields.
-  `record._store`, `_type`, `_synced` and `_deleted` read as before. A copy
-  that keeps a record's prototype but was not built by its class (a deep clone
-  such as lodash `cloneDeep(record)`, `Object.create(record)`, or a `Proxy`
-  around a record) now throws a `TypeError` when it is passed to a component
-  as a prop, bound to a form control, or has `update()` called. Copy a record
-  with `{ ...record }` or `record.toJSON()`, or edit it through `/forms`.
+  `record._store`, `_type`, `_synced` and `_deleted` read as before. A clone
+  that keeps a record's prototype (lodash `cloneDeep` or `clone`, Ramda
+  `clone`) still works as a copy outside the store: those names read
+  `undefined` on it. A `Proxy` around a record and `Object.create(record)` now
+  read them as `undefined` too, so they no longer reach the store: a proxy's
+  `update()` changes the record but tells no view. Copy a record with
+  `{ ...record }` or `record.toJSON()`, or edit it through `/forms`.
   `new Model({ _type })` outside a store drops `_type`, as a record in a store
   always did.
+- **Changing many records in one frame is faster.** The store no longer
+  builds a key string for every changed record; in a large batch it skips the
+  records of types nothing watches by id (D207). For 10,000 three-field
+  records, updating every 10th takes 0.48 ms, where 0.10.1 took 0.78, and
+  destroying all takes 1.9 ms, where it took 4.7. A flush that carries one
+  change costs the same as in 0.10.1 (about 460 ns). When a record's first
+  save moves it to a new id before the flush, the views and observers watching
+  the new id are called before those watching the old id, the reverse of
+  before.
 
 ### Fixed
 
