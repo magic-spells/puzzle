@@ -52,6 +52,7 @@ A component that owns its loop — data table, virtual list, combobox, tree, mul
 
 ## Decision
 
+
 **Grammar**
 - `<Snippet>` is caller-side, paired-only (self-closing is an error), and legal only as a direct child of a component invocation (the `slot="x"` position rule, including rejection inside control flow).
 - `fits="x"` (static, non-empty) routes to `<Slot name="x">`; omitted, it fills `<Children>`.
@@ -71,7 +72,7 @@ A component that owns its loop — data table, virtual list, combobox, tree, mul
 - A snippet compiles to `new ViewNode(SNIPPET_TAG, { fits, params: __P<n>, o?, p?, ctrl?, in?, fn: (s) => [ …vnodes… ] })` in the invocation's **children** array (`SNIPPET_TAG = '#snippet'`, `ViewNode.js`; `fits: ''` is default). The parameter names are a hoisted module-scope array (`__P<n>`, reserved by `scriptcollide.go` in a file that emits one), and the body reads each parameter by name off its state (`s.a.user`), which is what makes by-name binding work.
 - A snippet body is compiled like a one-row list ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]]): its handlers and static subtrees cache on its state (`s.h<n>`, `s.c[n]`), and the same lister as a list row's writes `in` (the values the body shows or hands on) and `p` (how many are handed on). `ctrl` says the body holds a controlled form value. `o` is the snippet's owner: the state of the row it is declared in, or `this`. A body the compiler does not describe has none of `o`, `p`, `ctrl` and `in`.
 - A marker that hands over arguments names a cell, `st: (s.c[n] ??= {})` on the row around it or `st: (this.__c[n] ??= {})` on the view, from the same counter as static subtrees. A marker with no arguments has none, and neither has one inside a range loop or a `.map` body (`cachingAllowed`), where one cell would serve every pass of the loop.
-- A marker's arguments are handed-on inputs of the row around it ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]] item 4); the stamp compares what the body shows of them.
+- A marker's arguments are handed-on inputs of the row around it ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]] item 2); the stamp compares what the body shows of them.
 - Children, not props, because `fn` closes over caller `__d` and loop variables and can't be identity-cached like D62 handlers; as a prop it would break the shallow compare and re-run the child's `data()` every caller render. The children channel is rebuilt every render and rides the slot-only parent-update path.
 - A `{#for}` inside the body keeps `.map`. A list row that declares a snippet is not described, so it is built on every pass; the snippet it builds is still described, and the receiving marker can keep its build.
 

@@ -127,6 +127,7 @@ the views can read it without importing each other.
 
 ## Identity short-circuit ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]])
 
+
 When old and new vnode are the same object, `patch()` asks `reuse(vnode, owner)`
 and skips the subtree when it returns true. That is what makes reused rows,
 kept snippet builds and static subtrees free. `reuse()` is the one place that
@@ -153,9 +154,10 @@ errorView holds its place.
 **Nothing moved.** `patchKeyedChildren` first checks for the common render:
 same length, every child the same object as before or a rebuilt vnode with the
 old child's key and tag and no `el`, and no `flip` row. Then each child is
-patched against the old child at its index, back to front, and a same object
-costs one `reuse()` call. Anything else takes the full keyed path. The dev
-duplicate-key scan runs before this check, so an early return still warns.
+patched against the old child at its index, back to front; a same object
+returns at `patch()`'s first test, `reuse()`. Anything else takes the full
+keyed path. The dev duplicate-key scan runs before this check, so an early
+return still warns.
 
 **Slot expansion skips.** `expandNode` sets `vnode.noSlot` on a vnode with no
 marker below it, so the next expansion of that same object returns at once.

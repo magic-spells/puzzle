@@ -895,11 +895,13 @@ export class Store {
 		this._pendingKeys.set(type, seq);
 		// Stamp the record with this sequence (D170, record render revision): it is the one
 		// number that says "this record's data changed" to a reader holding the same
-		// reference — row caches in list blocks and the component prop comparison.
+		// reference — a list row or snippet that hands the record on (listBlock's
+		// changed()) and the component prop comparison (propsEqual).
 		// EVERY observable mutation path funnels through here (createRecord,
 		// update() via recordChanged, removeRecord, the adapter's _upsert and the
-		// save reconciliation), so the revision advances with the notification and
-		// never independently of it.
+		// save reconciliation), and the adapter's notifyKey (write status,
+		// invalidation) advances it the same way, so the revision advances with a
+		// notification and never independently of one.
 		//
 		// A record being removed is already detached (see removeRecord) and keeps
 		// the revision it had: its row leaves the list.
