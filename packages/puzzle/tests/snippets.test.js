@@ -659,19 +659,20 @@ describe('snippets — the nodes a marker keeps', () => {
 	});
 
 	// The revisions the cell stored go with the declaration that stored them.
-	// `late` stands for a proxy that starts to forward to a record: its first
-	// revision is the number the first declaration left at that place.
+	// `form` stands for a `createForm` controller (D192): it has no revision
+	// until its first change gives it 1, the number the first declaration left
+	// at that place. The new build must still see the change.
 	it('compares with nothing of another declaration when one takes the cell', () => {
 		const st = {};
 		const hands = () => ({ params: [], p: 1, in: (s, v) => (v[0] = s.a.item), fn: () => [text('x')] });
 		stamp(hands(), { args: { item: { [RENDER_REV]: 1 } }, st });
 
-		const late = {};
+		const form = {};
 		const next = hands();
-		const before = stamp(next, { args: { item: late }, st });
-		late[RENDER_REV] = 1;
+		const before = stamp(next, { args: { item: form }, st });
+		form[RENDER_REV] = 1;
 
-		expect(stamp(next, { args: { item: late }, st })).not.toBe(before);
+		expect(stamp(next, { args: { item: form }, st })).not.toBe(before);
 	});
 });
 

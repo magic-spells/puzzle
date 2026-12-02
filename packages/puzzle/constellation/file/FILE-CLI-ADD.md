@@ -6,14 +6,14 @@ language: go
 summary: Tailwind, piece, theme, deploy-template and agent-skill add command wiring and user-owned-file boundaries.
 connections:
   - COMPONENT-COMPILER-CLI
-verified_at: '2026-12-01T15:37:32.411Z'
+verified_at: '2026-12-02T01:36:09.048Z'
 code_refs:
   - compiler/cmd/puzzle/add_skills.go
   - compiler/cmd/puzzle/add_deploy.go
   - deploy/embed.go
   - skills/embed.go
   - skills/puzzle/SKILL.md
-verified_sha: 97f3aae2e7cf1f72fff6fa048ff634f6ae063414
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 notes:
   - kind: state
     text: >-

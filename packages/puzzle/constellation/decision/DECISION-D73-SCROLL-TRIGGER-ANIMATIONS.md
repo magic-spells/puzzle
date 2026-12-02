@@ -9,12 +9,12 @@ connections:
   - DOC-VIEW-LIFECYCLE
   - DOC-USER-GUIDE
   - DECISION-D28-ANIMATIONS
-verified_at: '2026-12-01T15:37:07.446Z'
+verified_at: '2026-12-02T01:36:09.048Z'
 code_refs:
   - client-runtime/views/PuzzleView.js
   - client-runtime/views/animate.js
   - client-runtime/views/visibility.js
-verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D73 — Scroll-triggered enter animations: `trigger: 'visible'` on the `in` spec

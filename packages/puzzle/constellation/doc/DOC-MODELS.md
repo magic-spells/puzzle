@@ -63,9 +63,10 @@ For form UX, validate first and write after: `Model.validate(data, { fields }?)`
 
 ## Computed properties and methods
 
+
 Computed properties are plain getters — no registration, recomputed on every read. Keep them cheap; heavy filtering and sorting belongs in `data()`. Business logic is ordinary instance methods; `this` is the record.
 
-Mutate records only through `record.update(patch)` or a store path. `update()` merges, notifies subscribers and returns the record, so methods can `return this.update(...)`. A direct assignment (`todo.title = 'x'`) notifies nothing and is invisible to cached list rows. A single-field form write needs no handler: `checked={ todo.completed }` binds through the same validated `update()` (D147).
+Mutate records only through `record.update(patch)` or a store path. `update()` merges, notifies subscribers and returns the record, so methods can `return this.update(...)`. A record handed to a child as a prop carries its identity and a render revision, so the child refreshes on that record's own mutations through `update()` or any store path (D170). A related record's fields, a computed getter's inputs and a direct assignment (`todo.title = 'x'`) advance no revision, so a child that needs those must re-query by id. A direct assignment also notifies nothing, so nothing renders until something else does. A single-field form write needs no handler: `checked={ todo.completed }` binds through the same validated `update()` (D147).
 
 ## Record lifecycle
 

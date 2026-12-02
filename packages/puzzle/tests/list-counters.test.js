@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 //
-// The D170 WORK COUNT, measured on the canonical app rather than on a fixture
-// (the D170 gates: `benchmarks/scenarios.mjs` expects and the measured numbers
-// recorded on the D170 card).
+// The D170 work count on the compiled todos app.
 //
 // `tests/list-block.test.js` proves the block's algorithm and
 // `tests/static-cache.test.js` proves the `__c` contract. This file asks the
-// only question an app author actually cares about, through the Go compiler's
-// own output for `examples/todos`: with 200 todos on screen, how much work does
-// editing ONE of them cost? The answer the D170 work gates name is "one row
-// built, 199 reused", and the oracle is devperf's `list-rows` event, which the
+// question an app author cares about, through the Go compiler's output for
+// `examples/todos` (`tests/fixtures/todos-compiled`): with 200 todos on
+// screen, how much work does editing ONE of them cost? The test expects one
+// row built and 199 reused, read from devperf's `list-rows` event, which the
 // list block emits once per site per pass.
 //
 // The second describe is the static half of the same claim: a template holding

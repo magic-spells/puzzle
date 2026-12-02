@@ -1,7 +1,7 @@
 ---
 name: "D24 — Compiled component name comes from the export default class declaration"
 status: verified
-verified_at: '2026-12-01T15:37:07.446Z'
+verified_at: '2026-12-02T01:36:09.048Z'
 connections:
   - COMPONENT-CODEGEN
   - COMPONENT-ESBUILD-PLUGIN
@@ -12,7 +12,7 @@ connections:
 code_refs:
   - compiler/internal/codegen/classname.go
   - compiler/internal/codegen/codegen.go
-verified_sha: 30ac55793a306a1f101205767da52c1d32daac9e
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D24 — The compiled component name comes from the `export default class` declaration

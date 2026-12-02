@@ -16,8 +16,8 @@ connections:
   - COMPONENT-PUZZLE-MODEL
   - FLOW-REACTIVITY
   - DOC-VIEW-LIFECYCLE
-verified_at: '2026-12-01T18:54:58.283Z'
-verified_sha: 313b6ebf8f44618be97dea37ec6347a7f27886fb
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D170 — Persistent list blocks and an incremental virtual DOM
@@ -76,10 +76,12 @@ should cost almost nothing.
      `meta.p` counts them.
    A read that throws counts as changed and drops the stored values, so no
    later pass can match values from before the throw. A row with no vnode
-   (new, or its last build threw) is built. A null key builds uncached; so
-   does each repeat of a key in one pass, while the first occurrence keeps the
-   row state, and development warns once. Repeats keep their key, so the
-   patcher's duplicate-key rule applies ([[DECISION-D58-LIST-KEYING]]).
+   (new, or its last build threw) is built. A row with a null key is built on
+   every pass, on a throwaway row state that is not kept, and the patcher
+   pairs it by position ([[DECISION-D58-LIST-KEYING]]). So is each repeat of a
+   key in one pass, while the first occurrence keeps the row state, and
+   development warns once. Repeats keep their key, so the patcher's
+   duplicate-key rule applies.
 3. **What the compiler lists** (`codegen/rowinputs.go`). From each value
    position it takes the largest sub-expressions that contain no call, no
    arrow function and no object or array literal, whose names are all view
@@ -129,10 +131,10 @@ should cost almost nothing.
    **nothing moved**: same length, each new child the same object as the old
    one at its index or a rebuilt vnode with the same key and tag and no `el`,
    and no `flip` row. Then it patches index by index, back to front, and an
-   identical child costs one `reuse()` call. Any move, insert, removal or
-   `flip` row takes the full keyed path. Slot expansion marks a vnode
-   `noSlot` the first time it finds no marker below it, so a reused row or
-   static subtree is not walked again.
+   identical child returns at `patch()`'s first test, `reuse()`. Any move,
+   insert, removal or `flip` row takes the full keyed path. Slot expansion
+   marks a vnode `noSlot` the first time it finds no marker below it, so a
+   reused row or static subtree is not walked again.
 6. **Controlled values in a row.** The block collects the controlled form
    vnodes below the row's root into `controls` when it builds the row
    ([[DECISION-D147-IMPLICIT-TWO-WAY-BINDING]]). `collectControls` stops at an
