@@ -75,7 +75,7 @@ describe('store.observe (D184)', () => {
 	});
 
 	// Who hears of a change is decided at the flush, not at the write: a changed
-	// record waits as itself and its key is only spelled then (D206).
+	// record waits as itself and its key is only spelled then (D207).
 	it('a record observation added after the write, before the flush, is still called', () => {
 		const store = makeStore();
 		const created = vi.fn();

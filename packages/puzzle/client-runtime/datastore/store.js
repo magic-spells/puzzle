@@ -982,28 +982,25 @@ export class Store {
 		//
 		// A record entry (see _notify) gets its key here, spelled as _findOneLocal
 		// and observe() spell it. A batch larger than the subscription table first
-		// asks, once per type, whether any subscribed key names a record of that
-		// type, and spells nothing for a type none does. A smaller batch spells
-		// its keys: that costs less than the walk.
+		// collects, in one pass over the table, the types whose records someone
+		// watches, and spells nothing for any other type. A smaller batch spells
+		// its keys: that costs less than the pass.
 		const subscribed = this.subscribersByKey;
 		/** @param {StoreRecord} record */
 		const keyOf = (record) =>
 			record._type + REC_SEP + record[this.modelFor(record._type).primaryKey()];
-		/** @type {Map<string, boolean> | false} type → some subscribed key names one of its records */
-		const watched = pending.size > subscribed.size && new Map();
+		/** @type {Set<string> | false} */
+		const watched = pending.size > subscribed.size && new Set();
+		if (watched) {
+			for (const name of subscribed.keys()) {
+				const sep = name.indexOf(REC_SEP);
+				if (sep > 0) watched.add(name.slice(0, sep));
+			}
+		}
 		const targets = new Map();
 		for (let [key, seq] of pending) {
 			if (typeof key !== 'string') {
-				if (watched) {
-					const type = key._type;
-					let any = watched.get(type);
-					if (any === undefined) {
-						const prefix = type + REC_SEP;
-						any = [...subscribed.keys()].some((name) => name.startsWith(prefix));
-						watched.set(type, any);
-					}
-					if (!any) continue;
-				}
+				if (watched && !watched.has(key._type)) continue;
 				key = keyOf(key);
 			}
 			const subs = subscribed.get(key);
