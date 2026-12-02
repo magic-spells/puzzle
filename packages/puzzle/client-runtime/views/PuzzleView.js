@@ -192,12 +192,12 @@ export class PuzzleView {
 	// overlays state); a LATER setState wins over the derived value for that key until
 	// the next commit (setState writes #data directly). getData() hands out copies, so
 	// nothing outside the class holds #data and a commit can replace it.
-	/** @type {Record<string, any>} */
-	#data = {};
-	/** @type {Record<string, any>} */
-	#state = {};
-	/** @type {Record<string, any>} */
-	#derived = {};
+	/** @type {Record<string, any> | undefined} */
+	#data;
+	/** @type {Record<string, any> | undefined} */
+	#state;
+	/** @type {Record<string, any> | undefined} */
+	#derived;
 	#params = {};
 	/** @type {any} */
 	#props = {};
@@ -505,8 +505,8 @@ export class PuzzleView {
 	setState(key, value) {
 		if (this.#destroyed || this.#leaving) return;
 		const patch = typeof key === 'object' && key !== null ? key : { [/** @type {string} */ (key)]: value };
-		Object.assign(this.#state, patch);
-		Object.assign(this.#data, patch);
+		Object.assign(this.#state ??= {}, patch);
+		Object.assign(this.#data ??= {}, patch);
 		// A write to a key the last committed data() read re-runs data() with the
 		// render (D23). A write made while data() itself is running never does: the
 		// run in progress already sees it, and re-running would loop.
