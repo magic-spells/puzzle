@@ -3,9 +3,9 @@
 // Proof mode for reused list rows: the development-only check at the end of
 // client-runtime/views/listBlock.js.
 //
-// When a list returns a row from its cache, proof mode builds that row again on
-// a throwaway row state and compares the fresh vnodes with the cached ones. A
-// row that differs is reported to `globalThis.__PUZZLE_PROVE_ROWS__`.
+// When a list reuses a row, proof mode builds that row again on a throwaway
+// row state and compares the two builds. A row that differs is reported to
+// `globalThis.__PUZZLE_PROVE_ROWS__`.
 // tests/setup.js installs a reporter there that fails the running test, so
 // every other suite proves the rows it reuses. This suite causes reports on
 // purpose, so it collects them instead.
@@ -69,7 +69,7 @@ function prove(cached, fresh = cached) {
 }
 
 // Every report from `prove` starts with this.
-const AT = '[puzzle] row cache proof: PuzzleView list #0 key "k" at ';
+const AT = '[puzzle] row proof: PuzzleView list #0 key "k" at ';
 
 class Message extends PuzzleModel {
 	static schema = {
@@ -131,9 +131,9 @@ describe('proof mode: a reused row that would build differently', () => {
 		await settled();
 
 		expect(reports).toEqual([
-			'[puzzle] row cache proof: Inbox list #0 key 42 at tr>td[1]>text: cached "A", fresh "B"',
+			'[puzzle] row proof: Inbox list #0 key 42 at tr>td[1]>text: cached "A", fresh "B"',
 		]);
-		// The report is all proof mode does. The page still shows the cached row,
+		// The report is all proof mode does. The page still shows the reused row,
 		// as it does with proof mode off.
 		expect(view.findAll('td')[1].textContent).toBe('A');
 	});
@@ -170,7 +170,7 @@ describe('proof mode: a reused row that would build differently', () => {
 
 		expect(second).toBe(first);
 		expect(reports).toEqual([
-			'[puzzle] row cache proof: snippet "row" (item,index) at #snippet>b>text: cached "A", fresh "B"',
+			'[puzzle] row proof: snippet "row" (item,index) at #snippet>b>text: cached "A", fresh "B"',
 		]);
 	});
 });
@@ -296,7 +296,7 @@ describe('proof mode: what equal means', () => {
 		// `__bind` hands out one function per target, so a row bound to the same
 		// object proves equal however often it is built.
 		expect(prove(row(first), row(first))).toEqual([]);
-		// A different function means the cached row would write to an object the
+		// A different function means the reused row would write to an object the
 		// list no longer holds.
 		expect(prove(row(first), row(second))).toEqual([
 			AT + 'div>input.@input:bind: cached Function, fresh another Function',
@@ -403,7 +403,7 @@ describe('proof mode: what equal means', () => {
 
 		expect(view.find('b').textContent).toBe('old');
 		expect(reports).toEqual([
-			'[puzzle] row cache proof: Subjects list #0 key 1 at li>Subject: a record prop changed since the child last refreshed',
+			'[puzzle] row proof: Subjects list #0 key 1 at li>Subject: a record prop changed since the child last refreshed',
 		]);
 	});
 
@@ -480,7 +480,7 @@ describe('proof mode: what equal means', () => {
 
 		expect(view.find('li').textContent).toBe('A');
 		expect(reports).toEqual([
-			'[puzzle] row cache proof: Cells list #0 key "k" at li>slot>text: cached "A", fresh "B"',
+			'[puzzle] row proof: Cells list #0 key "k" at li>slot>text: cached "A", fresh "B"',
 		]);
 	});
 
@@ -531,7 +531,7 @@ describe('proof mode: the second build leaves real state alone', () => {
 		const second = pass();
 		const throwaway = states[1];
 
-		// The pass returned the cached row. Proof mode built one more beside it.
+		// The pass returned the reused row. Proof mode built one more beside it.
 		expect(second[0]).toBe(first[0]);
 		expect(states).toHaveLength(2);
 		expect(throwaway).not.toBe(real);

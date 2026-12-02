@@ -21,10 +21,10 @@
 import { PuzzleView } from '@magic-spells/puzzle';
 import { record } from './log.js';
 
-// Store records. The first list is cached on each record's render revision and
-// holds a checkbox bound through update(). The second reads a getter that
-// throws unless its {#if} guards it (dueLabel is due.toUpperCase()); a getter
-// is not a schema field, so today that list rebuilds every row.
+// Store records. The first list hands each record to a checkbox bound through
+// update(), so its rows are compared on the record's render revision too. The
+// second reads a getter that throws unless its {#if} guards it (dueLabel is
+// due.toUpperCase()), so the row lists the getter under that guard.
 export default class RecordRows extends PuzzleView {
   data() {
     return { rows: this.ctx.store.findMany('item').toSorted((a, b) => a.rank - b.rank) };

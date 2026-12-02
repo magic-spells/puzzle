@@ -8,9 +8,9 @@
 // `tests/static-cache.test.js` proves the `__c` contract. This file asks the
 // only question an app author actually cares about, through the Go compiler's
 // own output for `examples/todos`: with 200 todos on screen, how much work does
-// editing ONE of them cost? The answer the plan gates on is "one row built, 199
-// returned from the cache", and the oracle is devperf's `list-rows` event, which
-// the list block emits once per site per pass.
+// editing ONE of them cost? The answer the D170 work gates name is "one row
+// built, 199 reused", and the oracle is devperf's `list-rows` event, which the
+// list block emits once per site per pass.
 //
 // The second describe is the static half of the same claim: a template holding
 // an `island` allocates its frozen children ONCE per instance, not once per
@@ -70,7 +70,7 @@ describe('one row rebuilt per single-record edit (compiled todos, 200 rows)', ()
 		await raf();
 	}
 
-	it('builds 1 row and caches 199 when one todo is edited', async () => {
+	it('builds 1 row and reuses 199 when one todo is edited', async () => {
 		const el = document.createElement('div');
 		el.id = 'app';
 		document.body.appendChild(el);

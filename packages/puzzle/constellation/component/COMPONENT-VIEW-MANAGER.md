@@ -98,7 +98,7 @@ the views can read it without importing each other.
   new row); it re-inserted every row between a swap's ends, pushed foreign
   siblings to the front, and needed a registry of mid-leave elements to skip so
   a fade-out did not reorder the survivors.
-- **The replace arm unmounts before it mounts.** A cached row or `__c[n]` subtree
+- **The replace arm unmounts before it mounts.** A reused row or `__c[n]` subtree
   is the SAME object in both trees, so mounting first would let the outgoing
   unmount destroy the new child. The insertion ref is the first old-range node
   still in the parent afterward, else the sibling captured after the range.
@@ -119,8 +119,11 @@ the views can read it without importing each other.
   `min`/`max`/`step` can land after its `value`. A `<select>`'s `value` takes the
   generic attr path and reaches `syncControlValue` only after its children are
   patched. The element patch and the component patch both end with
-  `reassertControls`, so a list row's carried `controls` are re-asserted also
-  when the row reaches the patcher as a slot-expansion clone.
+  `reassertControls`, which puts the vnode's own value back and then the
+  values in its `controls` list: the controls below a list row's root, or
+  below a root of a kept snippet build. So a row's controls are re-asserted
+  also when the row reaches the patcher as a slot-expansion clone, and a row
+  that is itself a control is not in its own list.
 
 ## Identity short-circuit ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]])
 
@@ -131,8 +134,9 @@ holds every duty a skipped vnode still has, each with its reason in the code:
 
 - a live component's `el` is refreshed from the instance (a child may replace
   its root), and `placed()` marks a routed pin as placed;
-- controlled values are re-asserted (`reassertControls(vnode, owner)`, from the
-  row's or the kept build's `controls` list);
+- controlled values are re-asserted (`reassertControls(vnode, owner)`: the
+  vnode's own value, then the `controls` list of a row or of a kept build's
+  root);
 - it returns false for a component with no live instance (the recovery arm
   mounts a fresh child), for a live component marked `__walk`, and for any
   element while the pass is `walking`.

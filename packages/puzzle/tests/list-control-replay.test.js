@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 //
-// Controlled form values inside a CACHED subtree (D170, D147).
+// Controlled form values inside a REUSED row (D170, D147).
 //
 // A row the list block hands back unchanged is reconciled by patch()'s identity
 // short-circuit, which does no attr pass at all — so the one thing a full patch
 // would still have done, re-asserting `value`/`checked` against the LIVE DOM,
 // has to happen here. Two things decide whether it lands on the right elements:
 // WHAT the row's `controls` list collects (it must stop at an island and go
-// through a portal), and what happens when a cached row is reached through an
+// through a portal), and what happens when a reused row is reached through an
 // ORDINARY patch: slot expansion clones a row that holds a marker or carries a
 // `slot` attribute, on every render, so the patcher never gets such a row as
 // the same object. The clone carries the row's `controls`, and the patch of
@@ -64,7 +64,7 @@ function countValueWrites(el) {
 	return counter;
 }
 
-describe('what a cached row re-asserts', () => {
+describe('what a reused row re-asserts', () => {
 	it('stops at an island element and leaves its seeded input alone', () => {
 		const { container, render } = setup((s) =>
 			h('li', { key: s.k }, [
@@ -88,7 +88,7 @@ describe('what a cached row re-asserts', () => {
 		expect(seeded.value).toBe('widget');
 	});
 
-	it('collects through a Portal, which a cached ancestor never lets patchPortal reach', () => {
+	it('collects through a Portal, which a reused ancestor never lets patchPortal reach', () => {
 		const { render } = setup((s) =>
 			h('li', { key: s.k }, [new ViewNode(PORTAL_TAG, {}, [h('input', { class: 'far', value: 'bound' }, [])])])
 		);
@@ -119,11 +119,11 @@ describe('what a cached row re-asserts', () => {
 	});
 });
 
-describe('a cached control reached through an ordinary patch', () => {
+describe('a control in a reused row, reached through an ordinary patch', () => {
 	it('re-asserts itself when slot expansion cloned the row around it', () => {
 		// Slot expansion clones every vnode on the path to a marker — the row root
-		// included. The input INSIDE it is still the same cached object on both
-		// sides of the patch, so it also re-asserts itself.
+		// included. The input INSIDE it is still the same object on both sides of
+		// the patch, so it also re-asserts itself.
 		const { container, render } = setup((s) =>
 			h('li', { key: s.k }, [
 				h('input', { class: 'bound', value: 'bound' }, []),
@@ -183,9 +183,9 @@ describe('a cached control reached through an ordinary patch', () => {
 		expect(bound.value).toBe('bound');
 	});
 
-	it('replays a cached control row exactly once', () => {
-		// The row root IS the control, so it is in its own `controls` list: the
-		// list re-assert runs, and the element-level one must not run again.
+	it('replays a reused control row exactly once', () => {
+		// The row root IS the control. It answers for itself and is in no list,
+		// so its value is written once.
 		const { container, render } = setup((s) => h('input', { key: s.k, class: 'bound', value: 'bound' }, []));
 		render();
 
@@ -204,7 +204,7 @@ describe('a cached control reached through an ordinary patch', () => {
 // list (a `{...spread}` can bring a `value` the compiler never sees). A control
 // at such a row's root re-asserts itself through patch()'s tag test, so the
 // keyed pass must still hand it to patch(), moved or not.
-describe('a cached control row with no list of its own', () => {
+describe('a reused control row with no list of its own', () => {
 	const UNMARKED = { key: (item) => item };
 	const row = (s) => h('input', { key: s.k, value: 'bound' }, []);
 

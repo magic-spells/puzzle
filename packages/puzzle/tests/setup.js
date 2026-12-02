@@ -24,8 +24,8 @@ if (typeof jsdom !== 'undefined') {
 }
 
 // Proof mode for reused list rows (client-runtime/views/listBlock.js) is on in
-// every suite: each row a list returns from its cache is built a second time
-// and compared with the cached one, and a row that differs fails the test.
+// every suite: each row a list reuses is built a second time and the two
+// builds are compared, and a row that differs fails the test.
 // The hook is a global, so it also reaches a runtime copy this file never
 // imported (vi.resetModules, a development bundle).
 //

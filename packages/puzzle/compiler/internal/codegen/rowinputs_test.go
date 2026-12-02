@@ -111,8 +111,8 @@ func runRowCases(t *testing.T, cases []rowCase) {
 	}
 }
 
-// The table in plan 6.2, row for row. Its last row, a clock function, is in
-// declinedCases.
+// What the compiler lists, one row per shape (D170 item 3). A clock function
+// is in declinedCases.
 var ruleCases = []rowCase{
 	{name: "a field", body: "<li>{ row.label }</li>", want: []string{"s.item?.label"}},
 	{
@@ -169,11 +169,11 @@ var partCases = []rowCase{
 	{name: "a row with nothing to list", body: "<li class=\"x\">static</li>"},
 }
 
-// Plan 6.3: shown, and handed on.
+// Shown, and handed on (D170 item 2).
 var kindCases = []rowCase{
 	{
-		// The row component plan 6.8 shows. Both props are handed on: the child
-		// compares each whole value by identity.
+		// A row component. Both props are handed on: the child compares each
+		// whole value by identity.
 		name:   "a component prop is handed on",
 		body:   "<Row row={ row } selected={ row.id === selected } @select={ select(row.id) } />",
 		want:   []string{"s.item", "s.item?.id === __d.selected"},
@@ -213,7 +213,7 @@ var kindCases = []rowCase{
 	},
 }
 
-// Plan 6.6: a value is listed under the condition that reaches it.
+// A value is listed under the condition that reaches it (D170 item 3).
 var guardCases = []rowCase{
 	{
 		name: "if and else",
@@ -299,8 +299,8 @@ var guardCases = []rowCase{
 	},
 }
 
-// Plan 6.4: one reason for each row of the table, and beside each the nearest
-// shape that is described.
+// One case for each reason a row is not described (D170 item 4), and beside
+// each the nearest shape that is described.
 var declinedCases = []rowCase{
 	{name: "holds another list", body: "<ul>{#for cell in row.cells}<li>{ cell.text }</li>{/for}</ul>", declined: declineNestedList},
 	{name: "declares a snippet", body: "<Row><Snippet fits=\"cell\" x>{ x }</Snippet></Row>", declined: declineSnippet},
@@ -321,7 +321,7 @@ var declinedCases = []rowCase{
 	{name: "an island whose content is fixed", body: "<li><div island class={ row.c }><b>x</b></div></li>", want: []string{"s.item?.c"}},
 }
 
-// Plan 6.11: the bind target is the one captured value a row lists.
+// The bind target is the one captured value a row lists (D170 item 2).
 var bindCases = []rowCase{
 	{name: "the item", body: "<li><input value={ row.text }></li>", want: []string{"s.item", "s.item?.text"}, handed: 1},
 	{name: "a checkbox", body: "<li><input type=\"checkbox\" checked={ row.done }></li>", want: []string{"s.item", "s.item?.done"}, handed: 1},
@@ -356,8 +356,7 @@ func TestRowInputsDeclined(t *testing.T) { runRowCases(t, declinedCases) }
 func TestRowInputsBind(t *testing.T)     { runRowCases(t, bindCases) }
 func TestRowInputsHandlers(t *testing.T) { runRowCases(t, handlerCases) }
 
-// The plain row plan 6.8 shows, as text. Its row component is the first of
-// kindCases.
+// A plain row, as text. Its row component is the first of kindCases.
 func TestRowInputsFunctionText(t *testing.T) {
 	plain := compileRows(t, "{#for row in rows}"+
 		"<tr class={ row.id === selected ? 'danger' : null }><td>{ row.id }</td><td>{ row.label }</td></tr>{/for}").JS
@@ -365,8 +364,8 @@ func TestRowInputsFunctionText(t *testing.T) {
 	wantListCall(t, plain, 0, "(s, v) => (v[0] = s.item?.id === __d.selected ? 'danger' : null, v[1] = s.item?.id, v[2] = s.item?.label)")
 }
 
-// Plan 6.5: a row that holds a list is not described, and the list inside it
-// is. Its inputs read the outer row's variable and view data.
+// A row that holds a list is not described, and the list inside it is
+// (D170 item 4). Its inputs read the outer row's variable and view data.
 func TestRowInputsRowsInsideRows(t *testing.T) {
 	res := compileRows(t, "{#for row in rows}<ul>"+
 		"{#for cell in row.cells, j}<li>{ cell.text === highlight }{ cell.id === row.active }{ j }</li>{/for}"+

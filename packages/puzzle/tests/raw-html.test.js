@@ -236,7 +236,7 @@ describe('live-HTML node — compiled output', () => {
 		expect(el.querySelector('[onclick]')).toBe(null);
 	});
 
-	it('keeps position through {#if} flips, list reorders and cached rows', async () => {
+	it('keeps position through {#if} flips, list reorders and reused rows', async () => {
 		const el = await mountHost(base);
 		const cachedRowB = el.querySelector('.rows b');
 
@@ -245,7 +245,7 @@ describe('live-HTML node — compiled output', () => {
 		expect(inner(el, '.cond')).toBe('plain tail');
 		expect(inner(el, '.rows')).toBe('<li>three: <u>3</u></li><li>one: <b>1</b></li><li>two: <i>2</i></li>');
 		expect(inner(el, '.keyed')).toBe('<i>head2</i><span>three</span><span>one</span><span>two</span>');
-		// Row 1's record did not change: its cached row (and its markup) moved as-is.
+		// Row 1's record did not change: its reused row (and its markup) moved as-is.
 		expect(el.querySelector('.rows b')).toBe(cachedRowB);
 
 		mounted.fixture = {

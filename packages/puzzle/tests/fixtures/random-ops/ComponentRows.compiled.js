@@ -41,7 +41,7 @@ import { record } from './log.js';
 // way the child compares props), and to one with slot content (shown). The
 // fourth list's slot content reads only view state, so only the child shows
 // the item. The last list's row root is a component over records, so a
-// cached row reaches the patcher as an identical component vnode.
+// reused row reaches the patcher as an identical component vnode.
 export default class ComponentRows extends PuzzleView {
   data() {
     return { recs: this.ctx.store.findMany('item').toSorted((a, b) => a.rank - b.rank) };

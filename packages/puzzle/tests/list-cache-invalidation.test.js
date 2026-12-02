@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
-// What makes a list block build a row again that it would otherwise hand back
-// from the cache (D170).
+// What makes a list block build a row again that it would otherwise reuse
+// (D170).
 //
 // A row is compared with the values it stored the last time ITS BLOCK ran, not
 // with the last render. A block that was not invoked in a render — its `{#if}`
@@ -10,7 +10,7 @@
 // that shows the same values as before.
 //
 // The last block pins an errorView retry reaching a failed child that is
-// sitting under a cached row: the owner's refresh would otherwise short-circuit
+// sitting under a reused row: the owner's refresh would otherwise short-circuit
 // at the row root and never revisit the destroyed child below it (the retry's
 // one-shot walk — tests/failed-child-under-cached-vnode.test.js covers the
 // slot-content and no-errorView shapes).
@@ -117,13 +117,13 @@ describe('a block that skipped a render compares with what it last stored', () =
 		expect(view.instance.builds).toBe(1);
 	});
 
-	it('still caches a row for a list invoked on every render', async () => {
+	it('still reuses a row for a list invoked on every render', async () => {
 		const view = await mountView(Toggled);
 		handles.push(view);
 		expect(view.instance.builds).toBe(1);
 
-		// Two renders that change nothing the row shows: the row is handed back
-		// from the cache both times.
+		// Two renders that change nothing the row shows: the row is reused both
+		// times.
 		await view.instance.set({});
 		await view.instance.set({});
 		expect(view.instance.builds).toBe(1);
@@ -204,7 +204,7 @@ describe('a block that skipped a render compares with what it last stored', () =
 	});
 });
 
-describe('errorView retry through a cached list row', () => {
+describe('errorView retry through a reused list row', () => {
 	it('remounts a failed child sitting under a row whose inputs never changed', async () => {
 		let attempts = 0;
 		let shouldFail = true;
@@ -238,7 +238,7 @@ describe('errorView retry through a cached list row', () => {
 			}
 		}
 		// `{#for id in ids}<li key={id}><Child/></li>{/for}` — the row's item is a
-		// primitive that never changes, so every ordinary refresh caches it.
+		// primitive that never changes, so every ordinary refresh reuses it.
 		class Host extends PuzzleView {
 			data() {
 				return { ids: ['a'] };

@@ -9,8 +9,8 @@
         
 import { PuzzleView } from '@magic-spells/puzzle';
 
-// The wrapper row of plan 9.3: each row of this list stamps the caller's `row`
-// snippet with the row's item as its argument.
+// The wrapper row: each row of this list stamps the caller's `row` snippet
+// with the row's item as its argument.
 export default class RowList extends PuzzleView {
 	data({ props }) {
 		return { items: props.items };
