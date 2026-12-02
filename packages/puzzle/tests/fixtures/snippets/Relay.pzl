@@ -1,0 +1,33 @@
+<puzzle-view>
+  <div class="relay">
+    {#if forward}
+      <Component is={ next }><Children /></Component>
+    {:else}
+      <Component is={ next } inner forward={ pass }>
+        <Snippet fits="cell" value><button @click={ pick(value) }>Pick</button></Snippet>
+      </Component>
+    {/if}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import RelayLeaf from './RelayLeaf.compiled.js';
+
+export const picks = [];
+
+// Two of these, one inside the other, around a RelayLeaf. The outer one
+// declares the snippet. The inner one forwards it while `pass` is set on the
+// outer one, and declares the same snippet itself when it is not.
+export default class Relay extends PuzzleView {
+  created() {
+    this.setState({ pass: !this.props.inner });
+  }
+
+  data({ props }) {
+    return props.inner ? { next: RelayLeaf, forward: props.forward } : { next: Relay, forward: false };
+  }
+
+  events = { pick: (value) => picks.push([this.props.inner ? 'inner' : 'outer', value]) };
+}
+</script>

@@ -35,7 +35,8 @@ class Todo extends PuzzleModel {
 	};
 }
 
-const KEY = { key: (item) => ViewNode.keyOf(item) };
+// A row that hands its item to the child and shows nothing itself.
+const KEY = { key: (item) => ViewNode.keyOf(item), p: 1 };
 const handles = [];
 let dataRuns = {};
 
@@ -86,7 +87,8 @@ class List extends PuzzleView {
 				0,
 				this.getData().todos,
 				(s) => new ViewNode(this.constructor.Row, { key: s.k, todo: s.item }, []),
-				KEY
+				KEY,
+				(s, v) => (v[0] = s.item)
 			)
 		);
 	}

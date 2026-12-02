@@ -1,0 +1,31 @@
+<puzzle-view>
+  <div class="shape-list">
+    <h2 class="shape-title"><Slot name="title">no title</Slot></h2>
+
+    <ul class="shape-rows">
+      {#for item in items, index}
+        <li><Slot name="row" item={ item } index={ index } total={ items.length }>{ item.label }</Slot></li>
+      {/for}
+    </ul>
+
+    <ol class="shape-keyed">
+      {#for item in items}
+        <li key={ prefix + item.id }><Slot name="keyed" item={ item }>{ item.label }</Slot></li>
+      {/for}
+    </ol>
+
+    <p class="shape-own"><Slot name="mark" at="list" /></p>
+    <ShapeLeaf><Children/></ShapeLeaf>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import ShapeLeaf from './ShapeLeaf.compiled.js';
+
+export default class ShapeList extends PuzzleView {
+  data({ props }) {
+    return { items: props.items, prefix: props.prefix };
+  }
+}
+</script>

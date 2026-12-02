@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 //
-// What a CACHED row must still behave like (D170 Consequences — the
+// What a REUSED row must still behave like (D170 Consequences — the
 // browser-identity checks).
 //
-// A reorder that returns every row from the list block's cache is the sharpest
+// A reorder in which the list block reuses every row is the sharpest
 // test of the identity short-circuit: the patcher does nothing below a row, so
 // the three things that used to be re-established by a full rebuild have to
 // survive on their own —
@@ -42,9 +42,9 @@ const IDS = ['a', 'b', 'c'];
 
 /**
  * A keyed list whose DISPLAY ORDER is view state, so a reorder writes to no
- * record: every row's reference and revision are untouched and the list block
- * must hand back the very vnodes it built. `flip` is on the row root so the
- * third test can watch the move.
+ * record: nothing a row shows has changed and the list block must hand back
+ * the very vnodes it built. `flip` is on the row root so the third test can
+ * watch the move.
  */
 class Rows extends PuzzleView {
 	created() {
@@ -78,7 +78,8 @@ class Rows extends PuzzleView {
 						// identity short-circuit re-asserts it from the row's control list.
 						new ViewNode('input', { class: 'bound', type: 'text', value: s.item.text }, []),
 					]),
-				META
+				META,
+				(s, v) => ((v[0] = s.item.id), (v[1] = s.item.text))
 			)
 		);
 	}
@@ -130,8 +131,8 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-describe('a reorder over cached rows', () => {
-	it('keeps focus and typed text through a cached pass that does not reorder', async () => {
+describe('a reorder over reused rows', () => {
+	it('keeps focus and typed text through a pass that reuses every row and does not reorder', async () => {
 		const view = await mountAttached(seed());
 		const loose = view.find('[data-id="b"] .loose');
 
@@ -146,8 +147,8 @@ describe('a reorder over cached rows', () => {
 			if (event.type === 'list-rows') passes.push(event);
 		});
 		try {
-			// A parent render that changes nothing about the rows — the pass the row
-			// cache exists for.
+			// A parent render that changes nothing about the rows, so every row is
+			// reused.
 			view.instance.refresh();
 			await settled();
 		} finally {
@@ -160,7 +161,7 @@ describe('a reorder over cached rows', () => {
 		expect(document.activeElement).toBe(loose);
 	});
 
-	it('keeps the row NODES and their typed text through a reorder — exactly as an uncached list does', async () => {
+	it('keeps the row NODES and their typed text through a reorder — exactly as a list that builds every row does', async () => {
 		const view = await mountAttached(seed());
 		const row = view.find('[data-id="b"]');
 		const loose = row.querySelector('.loose');
@@ -178,7 +179,7 @@ describe('a reorder over cached rows', () => {
 			off();
 		}
 
-		// The precondition: this really was a fully cached pass.
+		// The precondition: this pass reused every row.
 		expect(passes.at(-1)).toMatchObject({ built: 0, cached: IDS.length });
 		// The rows MOVED — same elements, new order, nothing remounted.
 		const moved = view.find('[data-id="b"]');
@@ -189,9 +190,9 @@ describe('a reorder over cached rows', () => {
 
 		// Focus is the ONE thing a keyed reorder cannot carry, and it never could:
 		// the patcher's move pass re-inserts the row, and re-inserting an element
-		// blurs what is focused inside it. The control below proves the row cache
-		// did not introduce that — an uncached list of the same shape loses focus
-		// on the same op.
+		// blurs what is focused inside it. The control below proves that reusing
+		// rows did not introduce that: a list of the same shape that builds every
+		// row loses focus on the same op.
 		const cachedActive = document.activeElement;
 
 		const control = await mountAttached2(seed());
@@ -219,7 +220,7 @@ describe('a reorder over cached rows', () => {
 		view.instance.reverse();
 		await settled();
 
-		// The row came back cached and was MOVED, so the only thing that can
+		// The row was reused and MOVED, so the only thing that can
 		// correct the drift is the control list patch() re-asserts on the identity
 		// short-circuit.
 		expect(view.find('[data-id="a"] .bound')).toBe(bound);
@@ -262,7 +263,7 @@ describe('a reorder over cached rows', () => {
 				off();
 			}
 
-			// Every row cached, so this is the move path over vnodes the patcher
+			// Every row is reused, so this is the move path over vnodes the patcher
 			// short-circuits — the case FLIP has to keep working through.
 			expect(passes.at(-1)).toMatchObject({ built: 0, cached: IDS.length });
 			const after = [...view.findAll('li')];

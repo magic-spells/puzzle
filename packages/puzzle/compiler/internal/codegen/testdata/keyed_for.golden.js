@@ -9,7 +9,7 @@ export default class KeyedFor extends PuzzleView {
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, fields: ['name'] };
+const __L0 = { key: ViewNode.keyOf };
 
 KeyedFor.prototype.render = function () {
   const __d = this.getData();
@@ -22,6 +22,6 @@ KeyedFor.prototype.render = function () {
       }, [
         new ViewNode('text', { value: __s(s.item?.name, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.name' : 0) }),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item?.name))),
   ]);
 };

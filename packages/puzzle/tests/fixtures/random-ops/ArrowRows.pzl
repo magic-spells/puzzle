@@ -1,0 +1,30 @@
+<puzzle-view>
+  <div>
+    <ul>
+      {#for row in rows}
+        <li @click={ pick(row, showDone) }>{ row.label }</li>
+      {/for}
+    </ul>
+    <ol>
+      {#for row in rows}
+        <li>
+          <span>{ items.filter(x => x.done === showDone).length }</span>
+          <span>{ row.parts.map(p => p * scale).join('-') }</span>
+        </li>
+      {/for}
+    </ol>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import { record } from './log.js';
+
+// A handler that reads view data (showDone), which the compiler cannot cache
+// on the row, in a row that shows only a primitive. Arrows that read view data
+// sit in a list of their own, since an array beside them always counts as
+// changed.
+export default class ArrowRows extends PuzzleView {
+  events = { pick: record('pick') };
+}
+</script>

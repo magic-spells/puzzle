@@ -1,0 +1,24 @@
+<puzzle-view>
+  <div>
+    {#for row in rows}
+      <div key={ row.none }>
+        <Lister items={ row.cells }>
+          <Snippet item><i @click={ pick(row, item) }>{ item.text }</i><u @click={ pick(item, suffix) }>{ suffix }</u></Snippet>
+        </Lister>
+      </div>
+    {/for}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Lister from './Lister.compiled.js';
+import { record } from './log.js';
+
+// KeylessRows with a second handler that reads view state. The compiler does
+// not describe such a body, so it is stamped on a new state every time, and
+// the first handler, which is cached on that state, reads the current row.
+export default class DeclinedRows extends PuzzleView {
+  events = { pick: record('pick') };
+}
+</script>

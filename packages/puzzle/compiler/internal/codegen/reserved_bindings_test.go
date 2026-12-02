@@ -85,6 +85,13 @@ func TestReservedModuleScopeScriptBindings(t *testing.T) {
 			script:    "const SNIPPET_TAG = 1;",
 			wantIdent: "SNIPPET_TAG",
 		},
+		// A <Snippet> emits one module-scope `const __P<n>`, its parameter list.
+		{
+			name:      "declared __P0 with a snippet",
+			template:  withSnippet,
+			script:    "const __P0 = 1;",
+			wantIdent: "__P0",
+		},
 		{
 			name:      "declared __L0 with a lowered {#for}",
 			template:  looping,
@@ -121,17 +128,17 @@ func TestReservedModuleScopeScriptBindings(t *testing.T) {
 		{name: "declared __s without a coercing interpolation", template: raw, script: "const __s = 1;"},
 		{name: "declared __l without a lowered {#for}", template: coercing, script: "const __l = 1;"},
 		{name: "declared __f", template: coercing, script: "const __f = 1;"},
-		// D170's other reserved names are INSTANCE/CLASS properties (`this.__c`,
-		// `this.__lists`, `this.__dirty`, `this.__propRevs`, `Class.__roots`),
-		// never module-scope declarations — exactly like `__h`/`__d`/`__f`. A
-		// module-scope binding of the same spelling cannot collide, so it stays
-		// legal.
+		// D170's other reserved names are INSTANCE properties (`this.__c`,
+		// `this.__lists`, `this.__propRevs`), never module-scope declarations —
+		// exactly like `__h`/`__d`/`__f`. A module-scope binding of the same
+		// spelling cannot collide, so it stays legal.
 		{name: "declared __c", template: looping, script: "const __c = 1;"},
 		{name: "declared __lists", template: looping, script: "const __lists = 1;"},
-		{name: "declared __roots", template: looping, script: "const __roots = 1;"},
 		{name: "declared SLOT_TAG without a slot", template: coercing, script: "const SLOT_TAG = 1;"},
 		{name: "declared PORTAL_TAG without a portal", template: coercing, script: "const PORTAL_TAG = 1;"},
 		{name: "declared SNIPPET_TAG without a snippet", template: coercing, script: "const SNIPPET_TAG = 1;"},
+		{name: "declared __P1 with a single snippet", template: withSnippet, script: "const __P1 = 1;"},
+		{name: "declared __P0 without a snippet", template: coercing, script: "const __P0 = 1;"},
 		// Not module-scope bindings: a function-body declaration shadows, and a
 		// named class EXPRESSION binds inside the expression only.
 		{name: "function-scope __s", template: coercing, script: "function helper() { const __s = 1; return __s; }"},

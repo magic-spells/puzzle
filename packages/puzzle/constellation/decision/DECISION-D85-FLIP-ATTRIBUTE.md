@@ -11,8 +11,8 @@ connections:
   - FILE-VIEW-MANAGER
   - FILE-ANIMATE
   - FILE-SSG-SERIALIZER
-verified_at: '2026-11-29T20:34:23.789Z'
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D85 — FLIP keyed-reorder animation via a `flip` directive attribute

@@ -1,0 +1,15 @@
+<puzzle-view>
+  <em @click={ fire }>B:{ item.label }</em>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+export default class KindB extends PuzzleView {
+  data({ props }) {
+    return { item: props.item };
+  }
+
+  events = { fire: () => this.props.pick() };
+}
+</script>

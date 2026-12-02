@@ -24,8 +24,8 @@ export default class RawHost extends PuzzleView {
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, fields: ['html', 'label'] };
-const __L1 = { key: ViewNode.keyOf, fields: ['label'] };
+const __L0 = { key: ViewNode.keyOf };
+const __L1 = { key: ViewNode.keyOf };
 
 RawHost.prototype.render = function () {
   const __d = this.getData();
@@ -54,14 +54,14 @@ RawHost.prototype.render = function () {
         new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) + ': ' }),
         new ViewNode('#html', { value: __s(s.item?.html, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'raw(row.html)' : 0) }),
       ])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item?.label, v[1] = s.item?.html))),
     new ViewNode('div', { class: 'keyed' }, [
       new ViewNode('#html', { value: __s(__d.header, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'raw(header)' : 0) }),
       ...__l(this, this, 1, __d.rows, (s) =>
         new ViewNode('span', { key: s.k }, [
           new ViewNode('text', { value: __s(s.item?.label, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'row.label' : 0) }),
         ])
-      , __L1),
+      , __L1, (s, v) => (v[0] = s.item?.label)),
     ]),
   ]);
 };

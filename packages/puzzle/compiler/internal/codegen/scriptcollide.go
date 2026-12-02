@@ -472,6 +472,9 @@ func reservedBindingEmission(name string) (verb, what, why string) {
 		// D170: one module-scope meta const per item-form {#for} site.
 		return "declares", name, "this template has an item-form {#for}, whose list-block meta is hoisted to module scope"
 	}
+	if strings.HasPrefix(name, "__P") {
+		return "declares", name, "this template contains a <Snippet>, whose parameter list is hoisted to module scope"
+	}
 	return "imports", name, "the shared module for a {#svg} asset in this template"
 }
 

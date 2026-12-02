@@ -8,7 +8,8 @@ export default class ScopedSnippetShadow extends PuzzleView {
 
 import { ViewNode, SNIPPET_TAG, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: (user) => user?.id, roots: 1 };
+const __L0 = { key: (user) => user?.id };
+const __P0 = ['user'];
 
 ScopedSnippetShadow.prototype.render = function () {
   const __d = this.getData();
@@ -17,14 +18,15 @@ ScopedSnippetShadow.prototype.render = function () {
     new ViewNode(UserList, { key: s.k }, [
       new ViewNode(SNIPPET_TAG, {
         fits: '',
-        params: ['user'],
-        fn: ({ user }) => ([
+        params: __P0,
+        o: s,
+        in: (s1, v) => (v[0] = s1.a.user?.name, v[1] = __d.title),
+        fn: (s1) => ([
             new ViewNode('p', {}, [
-              new ViewNode('text', { value: __s(user?.name, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'user.name' : 0) + ' — ' + __s(__d.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'title' : 0) }),
+              new ViewNode('text', { value: __s(s1.a.user?.name, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'user.name' : 0) + ' — ' + __s(__d.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'title' : 0) }),
             ]),
           ]),
       }),
     ])
   , __L0));
 };
-ScopedSnippetShadow.__roots = ['title'];

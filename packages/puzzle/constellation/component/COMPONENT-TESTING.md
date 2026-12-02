@@ -27,8 +27,8 @@ connections:
   - FILE-VITEST-PLUGIN
   - DECISION-D196-NAMED-ROUTES
   - DECISION-D199-UPGRADE-PASS
-verified_at: '2026-11-29T03:26:43.066Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # App-author test utilities

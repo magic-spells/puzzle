@@ -88,15 +88,16 @@ connections:
   - FEATURE-VALIDATE-PK-PARITY
   - FILE-ADAPTER
   - DECISION-D161-AUTO-FETCHING-FINDS
-verified_at: '2026-11-29T03:28:53.164Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # Store record lifecycle
 
-A record's position is held by three non-enumerable flags on the instance (`model.js`):
-`_store`, `_synced`, `_deleted`. They are provenance, never data: `toJSON()` can't see
-them, every merge path refuses to copy them from payloads (`MERGE_SKIP`), and persistence
+A record's position is held by three hidden flags on the instance (`model.js`):
+`_store`, `_synced`, `_deleted`. They live in private fields
+([[DECISION-D206-RECORD-HIDDEN-STATE]]) and are provenance, never data: `toJSON()` can't
+see them, every merge path refuses to copy them from payloads (`MERGE_SKIP`), and persistence
 carries provenance out of band as a `__synced` marker. No payload can forge a position.
 `save()` and `delete()` exist only when the app installs the `@magic-spells/puzzle/adapter`
 capability (D157); the verbs that move records are [[FLOW-ADAPTER-SYNC]].

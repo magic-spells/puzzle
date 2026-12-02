@@ -1,0 +1,23 @@
+<puzzle-view>
+  <div class="tabs">
+    <Panel key={ tab }>
+      {#for todo in todos}
+        <li><Children todo={ todo } /></li>
+      {/for}
+    </Panel>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Panel from './Panel.compiled.js';
+
+// A keyed wrapper over a list of slot markers. A marker keeps the nodes of its
+// snippet while the todo is the same, so the wrapper that replaces a leaving
+// one gets the same vnodes.
+export default class StampPanel extends PuzzleView {
+  data({ props }) {
+    return { todos: props.todos, tab: props.tab };
+  }
+}
+</script>

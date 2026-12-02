@@ -1,0 +1,22 @@
+<puzzle-view>
+  <table>
+    {#for row in rows, i}
+      <tr class={ row.id === selected ? 'danger' : null } @click={ pick(row) }>
+        <td>{ i }</td>
+        <td>{ row.label }</td>
+        <td><button @click={ remove(row, i) }>x</button></td>
+      </tr>
+    {/for}
+  </table>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import { record } from './log.js';
+
+// The benchmark shape: plain objects in view state, a selection compared in
+// the row, the loop counter, and handlers that read only loop variables.
+export default class PlainRows extends PuzzleView {
+  events = { pick: record('pick'), remove: record('remove') };
+}
+</script>

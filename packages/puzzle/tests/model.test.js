@@ -272,6 +272,62 @@ describe('PuzzleModel', () => {
 		expect(JSON.parse(JSON.stringify(todo))).toEqual({ id: 't1', text: 'a' });
 	});
 
+	// D206: the hidden state is private to the record, not a property of it, so
+	// nothing that lists, copies or compares a record's properties can meet it.
+	it('hidden state stays out of every listing, copy and comparison', () => {
+		const store = new Store({ todo: Todo });
+		const todo = store.createRecord('todo', { id: 't1', text: 'a', createdAt: null });
+		todo._synced = true;
+		const fields = { id: 't1', text: 'a', createdAt: null, completed: false };
+
+		const listed = [];
+		for (const key in todo) listed.push(key);
+		expect(listed.sort()).toEqual(Object.keys(fields).sort());
+		expect(Reflect.ownKeys(todo).sort()).toEqual(Object.keys(fields).sort());
+		expect({ ...todo }).toEqual(fields);
+		expect(Object.assign({}, todo)).toEqual(fields);
+		expect(todo.toJSON()).toEqual(fields);
+		expect(JSON.parse(JSON.stringify(todo))).toEqual(fields);
+		// equal fields are equal records, whatever store or sync state each has
+		expect(new Todo(fields)).toEqual(todo);
+
+		// and the names still read and write the state
+		expect(todo._store).toBe(store);
+		expect(todo._type).toBe('todo');
+		expect(todo._synced).toBe(true);
+		expect(todo._deleted).toBe(false);
+		todo.destroy();
+		expect(todo._store).toBeNull();
+		expect(todo._type).toBe('todo');
+		expect(todo._deleted).toBe(true);
+	});
+
+	it('a record no store holds reads the empty state', () => {
+		const todo = new Todo({ id: 't1', text: 'a' });
+		expect(todo._store).toBeNull();
+		expect(todo._type).toBeUndefined();
+		expect(todo._synced).toBe(false);
+		expect(todo._deleted).toBe(false);
+	});
+
+	it('a payload cannot write hidden state, at construction or in a store', () => {
+		const forged = { id: 't1', text: 'a', _store: {}, _type: 'x', _synced: true, _deleted: true };
+		const loose = new Todo(forged);
+		expect(loose._store).toBeNull();
+		expect(loose._type).toBeUndefined();
+		expect(loose._synced).toBe(false);
+		expect(loose._deleted).toBe(false);
+		expect(loose.toJSON()).toEqual({ id: 't1', text: 'a' });
+
+		const store = new Store({ todo: Todo });
+		const held = store.createRecord('todo', { ...forged, createdAt: null });
+		expect(held._store).toBe(store);
+		expect(held._type).toBe('todo');
+		expect(held._synced).toBe(false);
+		expect(held._deleted).toBe(false);
+		expect(held.toJSON()).toEqual({ id: 't1', text: 'a', createdAt: null, completed: false });
+	});
+
 	// Prototype-pollution guard: JSON.parse produces a literal "__proto__" as a
 	// real OWN key, and the store's shape guards only reject null/array/non-object,
 	// so a payload like {"id":1,"__proto__":{}} reaches the constructor. A naive

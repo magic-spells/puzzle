@@ -11,8 +11,9 @@ connections:
   - DECISION-D176-EXPRESSION-LANGUAGE
   - DECISION-D186-DYNAMIC-URL-SAFETY
   - DECISION-D144-PORTAL
-verified_at: '2026-11-26T23:52:46.217Z'
-verified_sha: 54ef73f8f23d7eed3a5998b1e571212b4e24200d
+  - DECISION-D204-ROW-PROOF
+verified_at: '2026-12-01T21:30:33.753Z'
+verified_sha: 0d0f8b315e8ebfe13826a064d586d80d51b60077
 ---
 
 The contract for templates: the `@event` handler convention and modifiers, the template grammar, DOM islands, inline SVG, composition markers and `<Portal>`, list keying and row caching, cached handlers, accessibility warnings, raw blocks, snippets, component families, translations and `<Component>`. The expression grammar's tables (literals, method table, globals, operators) are normative here by reference: [[DOC-LANGUAGE-CORE]] "Expressions" ([[DECISION-D176-EXPRESSION-LANGUAGE]]). [[DOC-SPEC]] has the section index.
@@ -213,21 +214,37 @@ Three tags, one role each (D134): **`<Children>`** is the default marker (call-s
 - **Null keys warn** once, naming the item shape, and the list degrades to positional diffing; duplicate keys warn separately. Range loops key by the generated number, unique within the loop only.
 - **One key space per element (D58).** Keyed children of one element share one key space, so two sibling `{#for}` loops whose rows share a tag and a key (two range loops of `<span>`, item loops with overlapping ids) collide. The DOM stays right — each old child is claimed by at most one new row, and a repeat mounts fresh — but rows sharing a key can trade elements, component state and focus, or be unmounted and mounted again (exit animation, `destroyed()`/`mounted()`, local state lost). Give one loop its own keys (`{#for 1...count, n}<span key={ 'off' + n }>`) or wrap each loop in its own element.
 
-**Row state and caching (D170).** An item-form `{#for}` keeps one **row state per key** while the site shows that key: the item, the index, the record's stored render revision, the live scope object its handlers close over, the last rendered vnode subtree, static-subtree caches and nested loop blocks. On a parent render the site returns the **same vnode subtree** for an unchanged row, and the patcher skips it. A row changes when:
+**The row rule (D170).** An item-form `{#for}` keeps one row per key while the list shows that key. On a render of its view, **a row is drawn again only when a value it shows or hands on has changed**. Every other row is left exactly as it is, DOM, components and all. The compiler lists, for each `{#for}`, every value a row shows and every value it hands on, and the runtime compares them with the last render:
 
-- **Records** — a different reference, or an advanced **render revision** (the store's notification sequence for that record's last observable mutation: `createRecord`, `update()`, `removeRecord`, adapter upserts, save reconciliation).
-- **Plain objects and arrays** — always (they mutate in place unobserved). Primitives compare by value.
-- **The index** — only when the body reads the counter.
-- **A parent `data()` root the body reads** (`selectedId === todo.id`) changed this render; an object-valued root counts as changed every render.
-- **An unanalysable body** — it calls a clock-reading function (`timeago`; app functions are pure by contract, §6) or reads an **enclosing loop's item or counter** (every loop between reader and owner re-evaluates with the outer row). Or a **conservative** site: the body reads a relation, a computed getter, or any path deeper than one level off the item — a revision covers only the record's own fields — checked once per model class against its schema and relationship names.
-- **An opaque read of the item.** The item rides on identity only where the compiler sees what is read: a direct member access (`{ todo.text }`, `todo?.text`) or a whole-value read that is the whole expression (`{ todo }`, `todo={ todo }`, a handler argument). Passing it to a function, into a method's arguments, calling a method on it or a path off it (`todo.text.trim()`), using it as an operand, in a template literal, or in an array/object literal makes the site conservative.
+- **A value the row shows** (text, an attribute, a condition, an argument to a function): a string, number or boolean by value; a date by its time; any other object or array, a store record included, counts as changed every time. So `{ todo.title }` is compared as a string, and changing `title` in place on a plain object *is* seen on the next render.
+- **A value the row hands on** whole, as a component prop (`<TodoItem todo={ todo }>`), as the object behind a two-way bound control, or as a slot marker's argument (`<Children user={ user }/>`): the same object counts as unchanged, unless it is a store record whose revision moved (`createRecord`, `update()`, `removeRecord`, adapter upserts, save reconciliation). A copy is a different object, so a row that hands on an item replaced by an equal copy is drawn again.
+- **The counter** only when the row reads it. Handler arguments are not compared: they are read when the handler fires.
 
-Handler **arguments** are exempt, except that a parent root they read joins the site's dirty mask (§31): they evaluate at fire time against the live row.
+**A child component in a row** renders again when one of its props changed (and its `data()` runs again; a record prop counts as changed when its revision moved), when its own state or store data changed, or, if it takes slot content, when its row was drawn again. A child with no slot content and unchanged props is not rendered when its row is drawn again. So a field the child reads off a plain object that was changed in place does not reach the child until the object is replaced, even when the row shows that field too. Pass the child a new object, or pass the field itself as a prop.
+
+**A list drawn through a snippet** follows the same rule. A row that holds a slot marker hands its arguments on, and the snippet that fills the marker is drawn again only when a value its body shows or hands on has changed (§64).
+
+**Functions are taken as pure.** A function called in a row is not run by the check: its arguments are. A function that reads something other than its arguments (the clock, a module variable, the store) shows a stale value in a row that is not drawn again. Compute such a value in `data()` and pass it in. `timeago` reads the clock, and the compiler knows it: a row that calls it is drawn on every render.
+
+**Rows drawn on every render.** The compiler does not describe a row, and it is drawn every time its view renders, when the row:
+
+- holds another `{#for}` (its inner rows still follow the rule);
+- declares a `<Snippet>` (the snippet it declares still follows §64);
+- holds a handler that reads view data, calls a function, uses the variable of a range `{#for}` (`{#for 1...5, n}<button @click={ rate(row, n) }>`), or picks its handler with `? :` (`@click={ row.done ? undo(row) : finish(row) }`);
+- holds slot fallback content that reads view data;
+- passes an arrow to an app function;
+- calls `timeago`;
+- selects a `<Component>` from a module `let`/`var`;
+- holds an `island` whose content is not fixed.
+
+These rows are correct, just not faster.
 
 Contract rules:
 
-- **A record mutated by direct field assignment (`todo.title = 'x'`) is not observed** — no revision, no notification. Mutate through `update()` or a store path.
-- **A null key, and every repeat of a key within one pass, is uncached**: the first occurrence of a key keeps its row state, each repeat builds fresh, and development warns once.
+- **A record changed by direct field assignment (`todo.title = 'x'`) notifies nobody.** The row shows the new value on the next render of its view, but nothing asks for that render, and a child given the record does not refresh. Change a record through `update()` or a store path.
+- **A null key, and every repeat of a key within one pass, is drawn fresh each time**: the first occurrence of a key keeps its row, each repeat is built anew, and development warns once.
+- **A child whose `data()` fails is mounted again** by the next render that reaches its position, when no `errorView` holds it, even under a row that is not drawn again.
+- In development, the repo's own tests build every reused row a second time and fail on a difference ([[DECISION-D204-ROW-PROOF]]). An app does not run this check.
 
 Keyed-list behavior is otherwise plain keyed reconciliation: shared sibling key namespace, mixed keyed/unkeyed pairing, leaving rows and out animations, FLIP (§46), and controlled form values re-asserted against the live DOM every pass. **Not cached:** a range `{#for}`, a loop inside a `<Snippet>` body, and an item loop whose explicit `key=` reads render state (kept as `.map`) — nor anything nested inside one of those.
 
@@ -247,7 +264,7 @@ The `this.events` lookup still happens at fire time; what changes is **identity*
 remove: (s.h0 ??= (event) => this.events.deleteTodo(s.item)),
 ```
 
-`h0` counts from 0 per site; `s.item` is the row's *current* item, so one function serves every render of the row and stays right after updates, reorders and same-key replacement. Handlers reading a data root or calling a library function stay fresh, and the roots they read join the site's dirty mask. Closures over a **range** variable or a `<Snippet>` parameter stay fresh (re-created per iteration or expansion).
+`h0` counts from 0 per site; `s.item` is the row's *current* item, so one function serves every render of the row and stays right after updates, reorders and same-key replacement. A handler that reads a data root or calls a library function stays a fresh closure, and its row is drawn on every render (§28), so the closure always holds this render's data. A handler over a `<Snippet>` parameter caches the same way on what the snippet drew (§64): while the marker keeps that drawing, the handler reads the marker's current argument when it fires; once the snippet is drawn again, a child torn down with the old drawing, or calling back later, gets the arguments the old drawing was made with. Closures over a **range** variable stay fresh (re-created per iteration).
 
 Site numbering is per file and deterministic (`render()` and `renderSkeleton()` share the counter). `this.__h` is reserved on instances; row-scope caches live on the row state.
 
@@ -320,7 +337,16 @@ Slots render a passed-in template; **snippets render it repeatedly, with data** 
 - **Fallbacks:** a paired marker's body still renders when nothing fills it, so adding an argument-bearing marker breaks no caller. A stamp fills only when it renders a non-whitespace node (§24), so `{#if user.admin}…{/if}` shows the fallback where false. Plain content filling an argument-bearing marker renders the fallback and warns in development.
 - **Uniqueness:** at most one snippet per `fits` name per invocation (`default` included); a snippet and a `slot="x"` element may not target the same name; a default snippet may not coexist with plain default content. §24's per-render-path rule applies (one marker in `{#for}` is the N-stamp case). Argument-bearing markers are rejected inside islands.
 - **A snippet body is a composition LEAF:** `<Children>`, `<Outlet>`, `<Slot>` and `<Snippet>` are errors anywhere inside it, at any depth, including a `<Snippet>` on a component invocation inside the body. Components and `<Portal>` are legal (a marker inside that portal is still rejected). Nest by extraction into a component. `ref=` is rejected there (§38). §24's nested-fallback restriction does not apply.
-- **Semantics:** a snippet compiles to a function carried in the invocation's **children**, not its props (it closes over caller render data, so as a prop it would defeat §31's shallow compare). Each stamp calls it and gets fresh vnodes, patched through keyed reconciliation. A component re-render re-invokes; a caller re-render uses the slot-only update path. Both prerender modes share the expansion; a prepared takeover tree expands once.
+- **Semantics:** a snippet compiles to a function carried in the invocation's **children**, not its props (it closes over caller render data, so as a prop it would defeat §31's shallow compare). A component re-render stamps every marker again; a caller re-render uses the slot-only update path. Both prerender modes share the expansion; a prepared takeover tree expands once.
+- **A marker keeps what its snippet drew.** A marker that hands over arguments keeps the snippet's last drawing, and on a stamp **the snippet is drawn again only when a value its body shows or hands on has changed**, compared as §28 compares a row: a value it shows by value (a date by its time, any other object or array as changed every time), a value it hands on whole (a component prop, the object behind a two-way bound control) by identity and record revision. Otherwise the marker keeps the same nodes, DOM and components. So a list component whose rows the caller draws with a snippet redraws only the rows that changed, like a plain list. Handlers in a kept drawing read the marker's current arguments when they fire (§31).
+- **Snippets drawn on every stamp** (correct, just not faster):
+  - a marker with no arguments, or one inside a range `{#for}` or a loop kept as `.map`;
+  - a marker or a snippet in a `{#for}` row whose key is null;
+  - a snippet declared inside a range `{#for}` or a loop kept as `.map`;
+  - a snippet whose body holds an item `{#for}` (the collection is an object it shows);
+  - a snippet whose body has one of §28's reasons: a handler that reads view data, calls a function, uses the variable of a `{#for}` in the body, or picks its handler with `? :`; an arrow passed to an app function; `timeago`; a `<Component>` selected from a module `let`/`var`; an `island` whose content is not fixed.
+- **Functions are taken as pure**, as in a row. A function that reads something other than its arguments (the clock, a module variable, the store) shows a stale value in a snippet that is not drawn again. Compute such a value in `data()` and pass it in.
+- **A child in a snippet body** given a plain object follows §28: a field the child reads off a plain object that was changed in place does not reach the child until the object is replaced. Pass the child a new object, or pass the field itself as a prop.
 - **Forwarding:** a bare `<Children/>` inside a nested invocation forwards the caller's snippets with the default content (`DatePicker` rendering `<Calendar …><Children/></Calendar>` hands a `<Snippet fits="day">` to Calendar's `day` marker), transitively; an argument-bearing marker stamps locally and never forwards; a wrapper may do both. A snippet nothing stamps is never invoked.
 - **Development diagnostics:** parameter/argument mismatch, plain content in an argument-bearing marker, and a snippet output containing a marker — once per component and position. No "unused snippet" diagnostic.
 - **Cost:** gated by `__PUZZLE_HAS_SNIPPETS__` (D89) — zero bytes for an app without snippets or marker arguments.
@@ -390,7 +416,7 @@ const cards = { task: TaskCard, backtest: BacktestCard };
 
 - **Selection:** the required `is={ expression }` evaluates to an imported compiled Puzzle component constructor. `null` or `undefined` renders nothing, including none of this tag's children. Any other non-component value is an error. Children forward as ordinary default-slot content.
 - **Selector scope:** only `is` may read module-scope imports and simple declared bindings from `<script>` directly (`is={ TaskCard }`, `is={ cards[key] }`). The script scan recognizes simple declarations, including later `const`/`let`/`var` declarators; destructured bindings need a simple module alias or exposure through `data()`. Loop/snippet/arrow bindings take precedence, then module bindings, then `data()`/prop fields. Every other prop, spread operand and child expression uses normal template scope. `is` still obeys §6's closed grammar.
-- **Row caching:** imports and `const` selector bindings keep normal cached-row behavior (§28); mutating a const map's entries in place is not observed by a cached row. A selector read of a module `let`/`var` binding makes enclosing cached loop sites volatile, so each parent render re-evaluates the selection.
+- **Row caching:** imports and `const` selector bindings are taken as fixed, so a list row keeps normal reuse (§28), and mutating a const map's entries in place is not seen by a reused row. A selector that reads a module `let`/`var` binding makes its row drawn on every render, so each parent render evaluates the selection again.
 - **Props and events:** every other attribute behaves as on a normal component invocation: reactive props, callback props (`@close={ close }`) and ordered `{...props}` spreads. A loop row's key wins over any key in a spread. `name` and `from` are ordinary forwarded props. A stable constructor reuses its instance and patches props. Component `bind:` is the reserved-namespace error (§6).
 - **Swaps:** changing the selected constructor tears down the outgoing instance and its descendants completely (subscriptions, listeners, refs, local state) before mounting the incoming one in the same position with current props. Only a constructor change uses immediate teardown and bypasses hide hooks and leave transitions; removing the tag itself runs the child's normal hide/leave path. Nested `<Component>` tags follow the same rule.
 - **Ranges:** the selection lives in a stable start/end-comment range with no wrapper element. A component whose template root is `<Component>` occupies the whole range, recursively through nested component roots; keyed moves, conditional replacements and error recovery keep its position and boundaries.

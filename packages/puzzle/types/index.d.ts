@@ -1250,6 +1250,10 @@ export declare function dynamicComponent(value: unknown, props?: Record<string, 
  * `__l`, and ONLY when it lowers at least one such loop — the same conditional
  * import `displayValue as __s` uses, so a loop-free app never carries the list
  * runtime. Never called from user code.
+ *
+ * `inputs` writes the values a row shows into `out`, the first `meta.p` of
+ * them values the row only hands on. A row is built again when one of them has
+ * changed. Without `inputs` every row is built on every call.
  */
 export declare function listRows(
 	view: object,
@@ -1259,13 +1263,10 @@ export declare function listRows(
 	factory: (row: any) => ViewNode,
 	meta: {
 		key: (item: any, index: number) => any;
-		counter?: boolean;
 		ctrl?: boolean;
-		roots?: number;
-		fields?: string[];
-		deep?: boolean;
-		volatile?: boolean;
-	}
+		p?: number;
+	},
+	inputs?: (row: any, out: any[]) => unknown
 ): ViewNode[];
 
 /**

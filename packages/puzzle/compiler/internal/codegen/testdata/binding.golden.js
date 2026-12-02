@@ -36,7 +36,7 @@ export default class Binding extends PuzzleView {
 
 import { ViewNode, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, ctrl: true, fields: ['completed'] };
+const __L0 = { key: ViewNode.keyOf, ctrl: true, p: 1 };
 
 Binding.prototype.render = function () {
   const __d = this.getData();
@@ -63,7 +63,7 @@ Binding.prototype.render = function () {
         checked: s.item?.completed,
         '@change:bind': this.__bind(s.item ?? 0, 'completed', 'c'),
       }, [])
-    , __L0)),
+    , __L0, (s, v) => (v[0] = s.item, v[1] = s.item?.completed))),
     new ViewNode('select', {
       value: __d.sort,
       '@change:bind': this.__bind(null, 'sort', 'v'),

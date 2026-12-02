@@ -9,7 +9,7 @@ export default class ExprMethods extends PuzzleView {
 
 import { ViewNode, displayValue as __s, listRows as __l } from '@magic-spells/puzzle';
 
-const __L0 = { key: ViewNode.keyOf, counter: true, fields: ['qty'], deep: true };
+const __L0 = { key: ViewNode.keyOf };
 
 ExprMethods.prototype.render = function () {
   const __d = this.getData();
@@ -63,7 +63,7 @@ ExprMethods.prototype.render = function () {
           }, [
             new ViewNode('text', { value: __s(s.i + 1, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'i + 1' : 0) + '. ' + __s(s.item?.name?.trim(), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.name.trim()' : 0) + ' — ' + __s(s.item?.tags?.map((tag) => tag?.toUpperCase())?.join('/'), typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.tags.map(tag => tag.toUpperCase()).join(\'/\')' : 0) + ' ' + __s(s.item?.qty, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'item.qty' : 0) }),
           ])
-        , __L0))
+        , __L0, (s, v) => (v[0] = s.i + 1, v[1] = s.item?.name, v[2] = s.item?.tags, v[3] = s.item?.qty)))
       : new ViewNode('#'),
   ]);
 };

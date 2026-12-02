@@ -211,8 +211,8 @@ func TestObjectLiteralFunctionArgumentsCompile(t *testing.T) {
 	if strings.Contains(got, "__d.count:") || strings.Contains(got, "__d.height") {
 		t.Errorf("an object literal key was scoped:\n%s", got)
 	}
-	// A whole row item handed to a function is opaque: the site is `deep`.
-	wantAll(t, got, "deep: true")
+	// A whole row item handed to a function is shown whole: the row lists it.
+	wantListCall(t, got, 0, "(s, v) => (v[0] = s.item, v[1] = s.item?.id)")
 	nodeCheck(t, got)
 }
 
@@ -230,7 +230,7 @@ func TestLoopGuardImports(t *testing.T) {
 	mapped := compileSrc(t, coreSrc(`  <Card><Snippet rows>{#for r in rows}<li>{ r.name }</li>{/for}</Snippet></Card>`))
 	wantAll(t, mapped,
 		"loopItems as __e",
-		"(__e(rows).map((r) =>",
+		"(__e(s.a.rows).map((r) =>",
 	)
 	if strings.Contains(mapped, "loopRange") {
 		t.Errorf("no range loop, no loopRange import:\n%s", mapped)

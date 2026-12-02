@@ -161,14 +161,12 @@ func (c *compiler) componentSelectionScope(scope scopeMap, used map[string]bool)
 func (c *compiler) componentSelectorValue(attr *parser.DynamicAttr, scope scopeMap) (string, error) {
 	used := map[string]bool{}
 	collectSelectorBindings(attr.ExprAST, c.moduleBindings, used)
-	// Only reassigned let/var bindings invalidate cached rows. Imports and const
-	// maps are stable; mutating a const map's entries is not observed by the cache.
+	// Only a reassigned let/var binding can change under a reused row. Imports
+	// and const maps are stable; mutating a const map's entries is not observed.
 	if len(c.loops) > 0 && c.analyzing == 0 {
 		for name := range used {
 			if _, local := scope[name]; !local && c.mutableModuleBindings[name] {
-				for _, site := range c.loops {
-					site.volatile = true
-				}
+				c.decline(declineSelector)
 				break
 			}
 		}

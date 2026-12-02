@@ -259,12 +259,15 @@ func TestStaticCacheExclusions(t *testing.T) {
 	}
 }
 
-// A <Snippet> body is stamped fresh per expansion and owns no cache, so nothing
-// inside one is wrapped — even a subtree that would qualify anywhere else.
-func TestStaticCacheNeverInsideSnippetBody(t *testing.T) {
+// A <Snippet> body caches on the snippet's own state, never on the view: one
+// view-level slot would hand the same vnode to every stamp.
+func TestStaticCacheInsideSnippetBodyIsOnItsState(t *testing.T) {
 	got := compileSrc(t, cacheSrc(`  <List><Snippet a><div class="q"><span>x</span><b>y</b></div></Snippet></List>`))
-	if strings.Contains(got, "__c[") || strings.Contains(got, ".c[") {
-		t.Errorf("a snippet body must emit no cache wrapper:\n%s", got)
+	if !strings.Contains(got, "(s.c[0] ??= new ViewNode('div', { class: 'q' }, [") {
+		t.Errorf("a static subtree in a snippet body must be cached on the snippet's state:\n%s", got)
+	}
+	if strings.Contains(got, "__c[") {
+		t.Errorf("a snippet body must not take a view-level slot:\n%s", got)
 	}
 }
 

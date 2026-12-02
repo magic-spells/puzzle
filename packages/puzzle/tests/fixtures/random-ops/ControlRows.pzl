@@ -1,0 +1,19 @@
+<puzzle-view>
+  <div>
+    <Lister items={ rows }>
+      <Snippet item><span><input type="checkbox" checked={ item.done } /><input value={ item.text } /></span><b @click={ pick(item) }>{ item.text }</b></Snippet>
+    </Lister>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Lister from './Lister.compiled.js';
+import { record } from './log.js';
+
+// A snippet body that holds bound controls below one of its roots. A stamp
+// that is kept is not patched, so its root answers for the controls under it.
+export default class ControlRows extends PuzzleView {
+  events = { pick: record('pick') };
+}
+</script>

@@ -17,8 +17,8 @@ connections:
   - DECISION-D166-SNIPPETS
   - DOC-SPEC-TEMPLATE
   - DOC-TESTING
-verified_at: '2026-11-21T19:10:06.943Z'
-verified_sha: 2166a6dbdbd6d290441b38f41a12245f62b12980
+verified_at: '2026-12-01T18:54:58.283Z'
+verified_sha: 313b6ebf8f44618be97dea37ec6347a7f27886fb
 ---
 
 # Composition markers, snippets, slots, and Portal
@@ -39,11 +39,22 @@ default marker, `<Slot name="x">` as a named slot, `<Outlet>` as the router outl
   against actual emission. `slot-filled` pins the slot-filled rule.
 - `marker-fallbacks` / `lazy-slot-fallback`: a fallback body renders only while nothing
   fills the position. A filled marker never evaluates its fallback, in the browser or in
-  prerendered output; an unfilled fallback is built once per marker and a clean cached row
+  prerendered output; an unfilled fallback is built once per marker and a reused row
   keeps its fallback vnodes and DOM (fixtures shaped like the VirtualList piece's row).
 - `snippets` / `snippets-compiled` / `snippet-tag-escape`: marker/ref exclusions inside a
-  body, marker-site uniqueness, per-stamp args and fresh vnodes, caller and component
-  refreshes, diagnostics, serialization, warning-free hybrid/static takeover.
+  body, marker-site uniqueness, per-stamp args, caller and component refreshes,
+  diagnostics, serialization, warning-free hybrid/static takeover. A snippet written by
+  hand (no `in`) gets a new state and fresh vnodes on every stamp. "The nodes a marker
+  keeps" drives `stamp()` directly: a body that threw is built again on the next stamp.
+- `snippets-compiled` mounts one compiled snippet per stamp shape (no parameters,
+  fewer parameters than the marker hands over, a marker inside a `.map` loop, one
+  declaration stamped by two markers) and checks that every marker gets its own nodes,
+  cached handlers and arguments (`tests/fixtures/snippets/Shape*`). Two blocks pin kept
+  builds ([[DECISION-D166-SNIPPETS]]): each build reads its own arguments, so a child torn
+  down with an earlier build, or calling back after it is gone, gets that build's
+  arguments, and a cell that never changes gets the next build's (`PaneHost`, `Closer`,
+  `Pane`); and a build is kept only for the view instance that declared the snippet,
+  never for another instance of the same view (`Relay`, `RelayLeaf`).
 - `portal`: mounting into the framework outlet, teardown, and the `outside` modifier.
 - `conditional-router-slot`: hide/show of an outlet through direct, element and component
   wrappers; hidden navigation, reused nested chains, initially absent outlets, single

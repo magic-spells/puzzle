@@ -1,0 +1,18 @@
+<puzzle-view>
+  <div>
+    <Checker items={ rows }>
+      <Snippet item><b @click={ pick(item) }>{ item.label }</b></Snippet>
+    </Checker>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Checker from './Checker.compiled.js';
+import { record } from './log.js';
+
+// A row that holds both a slot marker and a bound control, over plain items.
+export default class CheckRows extends PuzzleView {
+  events = { pick: record('pick') };
+}
+</script>

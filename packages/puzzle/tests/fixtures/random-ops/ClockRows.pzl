@@ -1,0 +1,14 @@
+<puzzle-view>
+  <ul>
+    {#for row in rows}
+      <li><span>{ row.label }</span> <time>{ timeago(row.at) }</time></li>
+    {/for}
+  </ul>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// A clock function in a row: its value can change with no input changing.
+export default class ClockRows extends PuzzleView {}
+</script>

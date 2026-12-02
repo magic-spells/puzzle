@@ -41,6 +41,10 @@ export default class SnippetsHost extends PuzzleView {
 
 import { ViewNode, SNIPPET_TAG, displayValue as __s } from '@magic-spells/puzzle';
 
+const __P0 = ['group'];
+const __P1 = ['user', 'group'];
+const __P2 = ['group'];
+
 SnippetsHost.prototype.render = function () {
   const __d = this.getData();
 
@@ -51,28 +55,34 @@ SnippetsHost.prototype.render = function () {
     }, [
       new ViewNode(SNIPPET_TAG, {
         fits: 'heading',
-        params: ['group'],
-        fn: ({ group }) => ([
-            new ViewNode('text', { value: __s(group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) + ' / ' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
+        params: __P0,
+        o: this,
+        in: (s, v) => (v[0] = s.a.group?.title, v[1] = __d.suffix),
+        fn: (s) => ([
+            new ViewNode('text', { value: __s(s.a.group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) + ' / ' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
           ]),
       }),
       new ViewNode(SNIPPET_TAG, {
         fits: 'row',
-        params: ['user', 'group'],
-        fn: ({ user, group }) => ([
+        params: __P1,
+        o: this,
+        in: (s, v) => (v[0] = s.a.group?.title, v[1] = s.a.user?.name, v[2] = __d.suffix),
+        fn: (s) => ([
             new ViewNode('button', {
               class: 'person',
-              '@click': (event) => this.events.rename(user?.id),
+              '@click': (s.h0 ??= (event) => this.events.rename(s.a.user?.id)),
             }, [
-              new ViewNode('text', { value: __s(group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) + ':' + __s(user?.name, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'user.name' : 0) + ':' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
+              new ViewNode('text', { value: __s(s.a.group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) + ':' + __s(s.a.user?.name, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'user.name' : 0) + ':' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
             ]),
           ]),
       }),
       new ViewNode(SNIPPET_TAG, {
         fits: '',
-        params: ['group'],
-        fn: ({ group }) => ([
-            new ViewNode('text', { value: 'default:' + __s(group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) + ':' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
+        params: __P2,
+        o: this,
+        in: (s, v) => (v[0] = s.a.group?.title, v[1] = __d.suffix),
+        fn: (s) => ([
+            new ViewNode('text', { value: 'default:' + __s(s.a.group?.title, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'group.title' : 0) + ':' + __s(__d.suffix, typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__ ? 'suffix' : 0) }),
           ]),
       }),
     ]),

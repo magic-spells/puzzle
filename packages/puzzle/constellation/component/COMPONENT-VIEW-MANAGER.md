@@ -12,15 +12,18 @@ connections:
   - FILE-COMPONENT-SLOT
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
   - DECISION-D180-COMPONENT-SLOT
-verified_at: '2026-11-29T20:34:23.789Z'
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+  - DECISION-D204-ROW-PROOF
+  - DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 notes:
   - kind: state
     text: >-
       A clone stays patchable only if it carries the live links of the vnode it replaces.
-      `carryLinks(from, to)` is the one helper for that (el, component, instance and the takeover
-      fields); `keepOutgoing`, `stripSlotAttr` and `expandNode` call it, and `keepOutgoing` then
-      adds the range fields (`nodes`, `portal`, `slotEnd`). A clone never copies `key`: the ViewNode
+      `carryLinks(from, to)` is the one helper for that (el, component, instance, a list row's
+      `controls`, and the takeover fields); `stripSlotAttr` and `expandNode` call it.
+      `linked(vnode)` is the full copy: `carryLinks` plus the range fields (`nodes`, `portal`,
+      `slotEnd`); `keepOutgoing` and `ownTree` use it. A clone never copies `key`: the ViewNode
       constructor derives it from `attrs.key`.
 ---
 
@@ -47,7 +50,7 @@ the views can read it without importing each other.
   where the map holds the last. Pairing yields `pos`, each new child's old index
   (-1: none): `inPlace` and the patch loop read old indices, and FLIP's
   `[old, new]` pairs are built from `pos` after the claims below. The
-  duplicate-key detector (`seenNewKeys`) is dev-only.
+  duplicate-key scan is dev-only and runs first, before the nothing-moved check.
 - **Each old child is claimed by at most one new row.** Keyed children of one
   element share one key space, so two sibling `{#for}` loops whose rows share a
   tag and a key (range rows all key 1, 2, 3…) can pair two new rows with one old
@@ -95,7 +98,7 @@ the views can read it without importing each other.
   new row); it re-inserted every row between a swap's ends, pushed foreign
   siblings to the front, and needed a registry of mid-leave elements to skip so
   a fade-out did not reorder the survivors.
-- **The replace arm unmounts before it mounts.** A cached row or `__c[n]` subtree
+- **The replace arm unmounts before it mounts.** A reused row or `__c[n]` subtree
   is the SAME object in both trees, so mounting first would let the outgoing
   unmount destroy the new child. The insertion ref is the first old-range node
   still in the parent afterward, else the sibling captured after the range.
@@ -115,25 +118,59 @@ the views can read it without importing each other.
   in, at mount and on patch, because a `<select>`'s options and a range's
   `min`/`max`/`step` can land after its `value`. A `<select>`'s `value` takes the
   generic attr path and reaches `syncControlValue` only after its children are
-  patched.
+  patched. The element patch and the component patch both end with
+  `reassertControls`, which puts the vnode's own value back and then the
+  values in its `controls` list: the controls below a list row's root, or
+  below a root of a kept snippet build. So a row's controls are re-asserted
+  also when the row reaches the patcher as a slot-expansion clone, and a row
+  that is itself a control is not in its own list.
 
 ## Identity short-circuit ([[DECISION-D170-INCREMENTAL-VDOM-LISTS]])
 
-When old and new vnode are the same object, `patch()` skips the subtree. That is
-what makes cached rows and static subtrees free. Three things ride with it: a
-live component's `el` is refreshed from the instance (a child may replace its
-root); a component vnode with no live instance falls through to recovery; and
-controlled values are re-asserted from the row's `controls` list. An owner whose
-`__walk` flag is set walks reused element vnodes for one render instead, so a
-failed child under a cached row is reached.
+
+When old and new vnode are the same object, `patch()` asks `reuse(vnode, owner)`
+and skips the subtree when it returns true. That is what makes reused rows,
+kept snippet builds and static subtrees free. `reuse()` is the one place that
+holds every duty a skipped vnode still has, each with its reason in the code:
+
+- a live component's `el` is refreshed from the instance (a child may replace
+  its root), and `placed()` marks a routed pin as placed;
+- controlled values are re-asserted (`reassertControls(vnode, owner)`: the
+  vnode's own value, then the `controls` list of a row or of a kept build's
+  root);
+- it returns false for a component with no live instance (the recovery arm
+  mounts a fresh child), for a live component marked `__walk`, and for any
+  element while the pass is `walking`.
+
+**Walking.** A failed child can sit below a reused element. `walkFrom(owner)`
+sets the one-shot `__walk` flag on the owner and every view above it.
+`PuzzleView.__showErrorView` calls it for the view above any view that fails,
+on its first mount or on an update; the takeover-failed arm calls it for the
+owner, and the errorView retry marks the owner it refreshes. For that render
+the patcher walks reused elements instead of skipping them, so a child that
+failed under a reused row or a kept snippet build is mounted again when no
+errorView holds its place.
+
+**Nothing moved.** `patchKeyedChildren` first checks for the common render:
+same length, every child the same object as before or a rebuilt vnode with the
+old child's key and tag and no `el`, and no `flip` row. Then each child is
+patched against the old child at its index, back to front; a same object
+returns at `patch()`'s first test, `reuse()`. Anything else takes the full
+keyed path. The dev duplicate-key scan runs before this check, so an early
+return still warns.
+
+**Slot expansion skips.** `expandNode` sets `vnode.noSlot` on a vnode with no
+marker below it, so the next expansion of that same object returns at once.
+Fresh vnodes are not marked, so a newly built row costs one walk.
 
 Because vnodes are reusable, `mountComponent` treats a pinned destroyed
-`vnode.instance` as absent, and ordinary `unmount` nulls `vnode.component`/
-`instance`. The two error branches keep their links on purpose (D115).
+`vnode.instance` as absent, adopts a takeover pin once (it nulls
+`vnode.instance` after adopting it), and ordinary `unmount` nulls
+`vnode.component`/`instance`. The two error branches keep their links on purpose
+(D115).
 
-List rows come from `listRows` (`listBlock.js`): one row state per key holding
-the item, index, record revision, handler scope, cached subtree and nested blocks.
-Row-cache rules are [[DOC-SPEC-TEMPLATE]] §28.
+List rows come from `listRows` (`listBlock.js`, [[FILE-LIST-BLOCK]]). Row
+rules are [[DOC-SPEC-TEMPLATE]] §28.
 
 ## Components
 
@@ -157,6 +194,11 @@ changed props rerun `data()`, slot-only changes only rerender.
   destroys it and refreshes the parent, reaching the same recovery arm.
 - **Unmount leave gate** is `child.__isMounted && (animations.out || __hasHideHooks)`.
   Keep `__isMounted` first: a never-mounted child takes the synchronous `destroy()`.
+  A child that takes the leave first calls `child.__own(new Map())`
+  ([[DECISION-D205-LEAVING-TREE-OWNS-ITS-VNODES]]): `ownTree` gives it and every
+  view inside it copies of their trees and slot content, made with `linked()`
+  and read through `outgoingOf`, so the next mount of the caller's vnodes cannot
+  be torn down when the leave ends.
 - **`aborted`** (`{ range, trees } | null`): when a patch or a first mount throws
   partway, the manager records the bracketed range and the trees it can no longer
   trust, and later diffs against them are forbidden; `renderFresh` releases those
@@ -196,6 +238,12 @@ children form a bucket keyed by `fits`. Semantics: [[DOC-SPEC-TEMPLATE]] §24/§
   dropping them would shift every later unkeyed sibling. The compiled fallback is
   the lazy `attrs.fallback` thunk, stored in the marker's `children` so a reused
   marker keeps its vnodes.
+- **A marker with a snippet calls `stamp(snippet.attrs, marker.attrs)`**
+  (`listBlock.js`, [[DECISION-D166-SNIPPETS]]), behind
+  `__PUZZLE_HAS_SNIPPETS__`, and splices what it returns with `fill`. A kept
+  build returns the same vnodes, so each of its roots costs one `reuse()`. The
+  element around the marker is still a new clone on every expansion, so it
+  costs one shallow patch.
 - **Routed pins survive a missing outlet.** Each outermost pass records routed
   pins found in `slotChildren`; unmount, subtree release and owner `clear()` park
   a recorded pin off-document instead of destroying it, and the next mount adopts

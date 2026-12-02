@@ -1,0 +1,9 @@
+<puzzle-view>
+  <p class="shape-leaf"><Slot name="mark" at="leaf" /></p>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+export default class ShapeLeaf extends PuzzleView {}
+</script>

@@ -1,0 +1,15 @@
+<puzzle-view>
+  <span @click={ fire }>A:{ item.label }</span>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+export default class KindA extends PuzzleView {
+  data({ props }) {
+    return { item: props.item };
+  }
+
+  events = { fire: () => this.props.pick() };
+}
+</script>

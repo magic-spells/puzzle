@@ -3,7 +3,7 @@ name: >-
   D57 — HMR is a state-preserving reload: snapshot/restore across the SSE reload, not per-module
   swap
 status: verified
-verified_at: '2026-11-29T20:34:23.789Z'
+verified_at: '2026-12-02T01:36:09.048Z'
 connections:
   - DECISION-D27-FAST-DEV-REBUILDS
   - DECISION-D161-AUTO-FETCHING-FINDS
@@ -18,7 +18,7 @@ code_refs:
   - client-runtime/app.js
   - client-runtime/views/PuzzleView.js
   - client-runtime/datastore/store.js
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D57 — HMR is a state-preserving reload, not a per-module swap

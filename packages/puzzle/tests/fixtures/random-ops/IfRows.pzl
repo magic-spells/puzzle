@@ -1,0 +1,23 @@
+<puzzle-view>
+  <ul>
+    {#for row in rows}
+      <li>
+        {#if row.open}<p>{ row.detail }</p>{:else}<p>{ row.summary }</p>{/if}
+        {#case row.kind}{:when 'a', 'b'}<i>ab</i>{:when 'c'}<i>c { row.extra }</i>{:else}<i>other</i>{/case}
+        <span>{ row.on && row.left }</span>
+        <span>{ row.flag ? row.right : mark }</span>
+        <span>{ row.note ?? mark }</span>
+        {#if isBig(row.n)}<strong>{ row.big }</strong>{/if}
+      </li>
+    {/for}
+  </ul>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// Conditionals in a row: {#if}/{:else}, {#case}, the && ?: ?? operators with
+// view data on one side, and a condition that is a function call. Each
+// position shows a field of its own, so a value left out of one shows.
+export default class IfRows extends PuzzleView {}
+</script>
