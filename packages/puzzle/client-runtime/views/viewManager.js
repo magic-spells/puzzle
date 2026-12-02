@@ -71,6 +71,9 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const LISTENERS = Symbol('puzzle-listeners');
 
+// The view that owns an element's plain `@event` handlers (see plainListener).
+const OWNER = Symbol('puzzle-owner');
+
 // Suffix for the `once`-modifier "spent" flag stored alongside the handler on the
 // LISTENERS object, keyed by the full attr name (D38). It deliberately SURVIVES the
 // per-patch handler swap; it is cleared only when the listener is actually removed.
@@ -2473,6 +2476,22 @@ function setAttr(el, name, value, owner = null) {
 	if (name === 'key' || name === 'island' || name === 'ref' || name === 'flip') return;
 
 	if (name.startsWith('@')) {
+		// A plain '@event' (no modifiers) stores its handler on the element under
+		// its own attr name and attaches the one shared `plainListener`, which looks
+		// the handler up when the event fires. A changed handler is a property
+		// write; only the first bind and the null toggle touch addEventListener.
+		if (!name.includes(':')) {
+			const host = /** @type {any} */ (el);
+			if (typeof value === 'function') {
+				if (!host[name]) el.addEventListener(name.slice(1), plainListener);
+				host[name] = value;
+				host[OWNER] = owner;
+			} else if (host[name]) {
+				el.removeEventListener(name.slice(1), plainListener);
+				host[name] = null;
+			}
+			return;
+		}
 		// '@event' or '@event:mod:mod' (event modifiers). The bare event drives
 		// addEventListener; the LISTENERS map keys by the FULL modified name so a
 		// plain and a modified binding on the same event never collide.
@@ -2517,9 +2536,7 @@ function setAttr(el, name, value, owner = null) {
 				typeof owner?.__withCommittedScope === 'function'
 					? (/** @type {Event} */ event) => owner.__withCommittedScope(() => value(event))
 					: value;
-			const handler = mods.length
-				? withModifiers(name, event, mods, bound, listeners, el)
-				: bound;
+			const handler = withModifiers(name, event, mods, bound, listeners, el);
 			target.addEventListener(event, handler, opts);
 			listeners[name] = handler;
 		} else {
@@ -2611,6 +2628,10 @@ function removeAttr(el, name) {
 	if (name === 'key' || name === 'island' || name === 'ref' || name === 'flip') return;
 
 	if (name.startsWith('@')) {
+		if (!name.includes(':')) {
+			setAttr(el, name, null);
+			return;
+		}
 		// Split the same way setAttr does so the correct DOM event type detaches
 		// even when the key carries modifiers ('@event:mod' → event 'event').
 		const [event, ...mods] = name.slice(1).split(':');
@@ -2632,6 +2653,22 @@ function removeAttr(el, name) {
 	el.removeAttribute(name);
 	if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)
 		devperfMutation();
+}
+
+/**
+ * The one native listener behind every plain `@event` binding. `this` is the
+ * bound element; its handler sits under the attr name, its view under OWNER.
+ * D146: the handler runs with the owner's destination eval scope fenced off, so
+ * `this.params`/`this.route` report the committed route.
+ *
+ * @this {any}
+ * @param {Event} event
+ */
+function plainListener(event) {
+	const handler = this['@' + event.type];
+	const owner = this[OWNER];
+	if (typeof owner?.__withCommittedScope === 'function') owner.__withCommittedScope(() => handler(event));
+	else handler(event);
 }
 
 /**
