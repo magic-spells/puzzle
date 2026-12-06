@@ -169,28 +169,23 @@ func detectAutoBind(tag string, attrs []parser.Attr, scope scopeMap) *autoBind {
 	return nil
 }
 
-// autoBindKV emits the synthesized listener without touching compiler state.
-// Member roots resolve exactly like template expressions: loop bindings stay
-// bare, while data roots read through __d.
-func autoBindKV(bind *autoBind, scope scopeMap) string {
+// autoBindKV emits the synthesized listener. The target is a dotted path,
+// written exactly as a template expression reads it: the root resolves (a data
+// root through __d, a {#for} local through its scope entry, so a row inside a
+// lowered list block binds `s.item`) and each further step (D192) is optional,
+// so a missing middle object stays inert exactly like a missing root.
+func (c *compiler) autoBindKV(bind *autoBind, scope scopeMap) string {
 	target := "null"
 	if bind.target != "" {
-		// the target is a dotted path; only its first step is a name that
-		// resolves (data root or loop local). the rest are plain member reads.
-		root, rest, _ := strings.Cut(bind.target, ".")
-		target = "__d." + root
-		if local, ok := scopeRef(scope, root); ok {
-			// A {#for} local resolves through its scope map entry, so a row
-			// inside a lowered list block binds `s.item` (D170 emission contract).
-			target = local
+		steps := strings.Split(bind.target, ".")
+		var owner expr.Node = identNode(steps[0])
+		for _, step := range steps[1:] {
+			owner = &expr.Member{Object: owner, Property: step}
 		}
-		// a deeper path (D192) reads each further step optionally, so a missing
-		// middle object stays inert exactly like a missing root.
-		if rest != "" {
-			for _, step := range strings.Split(rest, ".") {
-				target += "?." + step
-			}
-		}
+		// The listener keeps the object it writes to, so the row hands it on: a
+		// row given another object must be built again (rowinputs.go).
+		c.list(rowInput{n: owner, guard: c.guard, handed: true}, scope)
+		target = c.lister(scope).js(owner, precArrow)
 		// A member-path bind whose owner is missing must stay inert, not fall into
 		// __bind's `target == null` branch, which belongs to the bare-local form
 		// and would write the field as a stray top-level local. Coalescing to a

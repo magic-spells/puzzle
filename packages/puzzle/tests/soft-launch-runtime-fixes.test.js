@@ -52,9 +52,9 @@ const fakeStorage = () => {
 	return { getItem: (k) => data.get(k) ?? null, setItem };
 };
 
-// ---- Fix 1: safeAssign skips the full pollution family --------------------------
+// ---- Fix 1: safeMerge skips the full pollution family ---------------------------
 
-describe('Fix 1 — safeAssign/safeMerge unified skip-set (model.js)', () => {
+describe('Fix 1 — safeMerge skip-set, MERGE_SKIP (model.js)', () => {
 	it('a loadMany payload carrying constructor/prototype keys never shadows the model class', async () => {
 		mockFetch([{ id: 't1', constructor: 'x', prototype: 'y', text: 'hi' }]);
 		const store = apiStore();
@@ -71,7 +71,7 @@ describe('Fix 1 — safeAssign/safeMerge unified skip-set (model.js)', () => {
 	it('update({ constructor }) does not shadow the class (update path stays callable)', () => {
 		const store = makeStore();
 		const todo = store.createRecord('todo', { id: 't1', text: 'a' });
-		// Before the fix, safeAssign let `constructor` land as an own prop; the very
+		// Before the fix, safeMerge let `constructor` land as an own prop; the very
 		// next update()'s `this.constructor._collectErrors` then threw.
 		expect(() => todo.update({ text: 'b', constructor: 'x' })).not.toThrow();
 		expect(todo.constructor).toBe(Todo);
@@ -82,7 +82,7 @@ describe('Fix 1 — safeAssign/safeMerge unified skip-set (model.js)', () => {
 	it('a __proto__ key in a fresh record still cannot re-prototype it', () => {
 		const store = makeStore();
 		const todo = store.createRecord('todo', { id: 'p1', text: 'x' });
-		// safeAssign already guarded __proto__; assert the family guard kept it.
+		// safeMerge already guarded __proto__; assert the family guard kept it.
 		expect(todo instanceof Todo).toBe(true);
 		expect(typeof todo.update).toBe('function');
 	});

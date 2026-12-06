@@ -9,8 +9,8 @@ connections:
   - COMPONENT-PUZZLE-MODEL
   - COMPONENT-STORE
   - DOC-MODELS
-verified_at: '2026-11-29T03:28:53.164Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 code_refs:
   - client-runtime/model.js
   - tests/model-computed-getter.test.js
@@ -22,8 +22,8 @@ code_refs:
 
 Computed properties ([[DECISION-D06-COMPUTED-GETTERS]]) are plain prototype
 getters; model methods are plain prototype functions. Every record write path —
-`safeAssign` (construction), `safeAssignTracked` (`update()`), `safeMerge`
-(server echo, `loadMany`/`loadOne`, `_upsert`) — funnels through
+`safeMerge` (construction, server echo, `loadMany`/`loadOne`, `_upsert`) and
+`safeAssignTracked` (`update()`) — funnels through
 `assignSkipping` in `client-runtime/model.js`, which assigns `target[key] = v`.
 
 - A key resolving to a **getter-only** property throws in strict mode mid-loop:
@@ -47,8 +47,9 @@ relationship names.
   getter/method and stays assignable.
 - Accessors with a setter are untouched (D49 relationship setters, author
   `set x(v)`).
-- `POLLUTION_SKIP` (`__proto__`/`constructor`/`prototype`) and reserved record
-  fields are skipped before the walk; only the `update()` path warns about a
+- The names in `MERGE_SKIP` (`__proto__`/`constructor`/`prototype` and the
+  reserved record fields) are skipped before the walk; only the `update()`
+  path warns about a
   reserved key (an author patch mistake; a server payload carrying one is
   routine).
 - The skip runs in production; only the warn-once `WeakMap<Model, Set>` is

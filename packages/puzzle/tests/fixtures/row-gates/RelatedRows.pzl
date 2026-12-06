@@ -1,0 +1,25 @@
+<puzzle-view>
+  <div>
+    <h1>{ title }</h1>
+    <ul>
+      {#for row in rows}
+        <li>{ row.author.name }: { row.shout }</li>
+      {/for}
+    </ul>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// Record rows that show a field of a related record and a getter.
+export default class RelatedRows extends PuzzleView {
+  created() {
+    this.setState({ title: 'Rows' });
+  }
+
+  data() {
+    return { rows: this.ctx.store.findMany('row') };
+  }
+}
+</script>

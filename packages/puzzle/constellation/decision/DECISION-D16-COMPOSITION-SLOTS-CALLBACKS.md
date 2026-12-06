@@ -1,7 +1,7 @@
 ---
 name: 'D16 — Component composition: content markers + callback props; no `$emit`'
 status: verified
-verified_at: '2026-11-29T03:24:22.658Z'
+verified_at: '2026-12-02T01:36:09.048Z'
 connections:
   - COMPONENT-VIEW-MANAGER
   - COMPONENT-CODEGEN
@@ -13,7 +13,7 @@ connections:
   - DECISION-D166-SNIPPETS
 code_refs:
   - compiler/internal/codegen/codegen.go
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D16 — Component composition: content markers + callback props; no `$emit`

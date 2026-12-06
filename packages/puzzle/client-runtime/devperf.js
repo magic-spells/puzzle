@@ -131,14 +131,11 @@ const totals = {
 	storeNotifications: 0,
 	componentPropBailouts: 0,
 	componentPropReruns: 0,
-	// List blocks (D170): rows returned from the row cache, rows rebuilt, and the
-	// passes over a site that could not cache its record rows at all — a relation,
-	// a computed getter or a deep path in the body (see listBlock.isConservative).
-	// The last one is the answer to "why is this list still rebuilding every row?".
+	// List blocks (D170): rows reused, and rows rebuilt.
 	listRowsCached: 0,
 	listRowsBuilt: 0,
-	listSitesConservative: 0,
-	// Static subtrees (D170 §3.3) newly allocated into a view's `__c`. A template
+	// Static subtrees (D170) newly allocated into a view's `__c`, and the
+	// cells of its slot markers, which are kept there too. A template
 	// whose cached sites are working reports these on the FIRST render of an
 	// instance and zero on every render after it — the counterpart to the island
 	// measurement on COMPONENT-VIEW-MANAGER, which recorded 20,000 child vnodes
@@ -758,13 +755,11 @@ export function devperfSlotRender(view) {
  * @param {PuzzleView} view
  * @param {number} cached
  * @param {number} built
- * @param {number} conservative 1 when the site could not cache its rows, else 0
  */
-export function devperfListRows(view, cached, built, conservative) {
+export function devperfListRows(view, cached, built) {
 	if (DEV) {
 		totals.listRowsCached += cached;
 		totals.listRowsBuilt += built;
-		totals.listSitesConservative += conservative;
 		const state = viewState(view);
 		emit(
 			'list-rows',
@@ -773,7 +768,6 @@ export function devperfListRows(view, cached, built, conservative) {
 				viewName: state.name,
 				cached,
 				built,
-				conservative,
 			},
 			view
 		);

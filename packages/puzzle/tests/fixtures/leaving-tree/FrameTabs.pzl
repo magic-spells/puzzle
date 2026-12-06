@@ -1,0 +1,27 @@
+<puzzle-view>
+  <div class="tabs">
+    <Frame key={ tab }>
+      {#for todo in todos}
+        <li><Item todo={ todo } /></li>
+      {/for}
+    </Frame>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Frame from './Frame.compiled.js';
+import Item from './Item.compiled.js';
+
+// Tabs.pzl with a wrapper inside a wrapper: when Frame's leave ends, its root
+// Panel starts a leave of its own.
+export default class FrameTabs extends PuzzleView {
+  created() {
+    this.setState({ tab: 'one' });
+  }
+
+  data() {
+    return { todos: this.ctx.store.findMany('todo') };
+  }
+}
+</script>

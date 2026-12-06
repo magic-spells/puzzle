@@ -15,7 +15,7 @@ import (
 // by reference on later renders; the patcher's identity short-circuit skips it:
 //
 //	(this.__c[0] ??= new ViewNode('header', …))   // view level
-//	(s.c[0] ??= new ViewNode('svg', …))           // inside a row body
+//	(s.c[0] ??= new ViewNode('svg', …))           // inside a row or snippet body
 //
 // Static means: only static attributes (the framework-owned `ref`, `key`,
 // `island` and `flip` included — they are per-instance stable) plus `@event`
@@ -32,11 +32,10 @@ import (
 // once it is inside one), and only when it is worth the wrapper bytes: three or
 // more vnodes — or a STATIC `island` element's children array at any size, since
 // an island's children are seeded once at mount, so rebuilding them is pure
-// waste however small the seed is. Two body kinds are excluded outright: a
-// snippet body, stamped per expansion and owning no cache, and a NON-LOWERED
-// loop body (a range {#for}, or an item loop that fell back to `.map`) — such a
-// body owns no row scope, so the one slot it would take is shared by every
-// iteration, mounting a single vnode at N DOM positions.
+// waste however small the seed is. One body kind is excluded outright: a
+// NON-LOWERED loop body (a range {#for}, or an item loop that fell back to
+// `.map`) — such a body owns no row scope, so the one slot it would take is
+// shared by every iteration, mounting a single vnode at N DOM positions.
 
 // minCachedVnodes is the D170 static-subtree-cache size threshold: a lone
 // static text or leaf element costs more in wrapper bytes than it saves in
@@ -65,18 +64,18 @@ func (c *compiler) staticCachePrefix(n *parser.Element, scope scopeMap) string {
 }
 
 // cachingAllowed reports whether a cache wrapper may be emitted here at all:
-// not inside an already-wrapped subtree (maximality), not inside a snippet body
-// (no owner to cache on), and not inside a NON-LOWERED loop body — a range
-// {#for} or a `.map` fallback — where the one slot would be shared by every
-// iteration and the vnode mounted at N DOM positions.
+// not inside an already-wrapped subtree (maximality), and not inside a
+// NON-LOWERED loop body — a range {#for} or a `.map` fallback — where the one
+// slot would be shared by every iteration and the vnode mounted at N DOM
+// positions.
 func (c *compiler) cachingAllowed() bool {
-	return c.staticCacheDepth == 0 && c.snippetDepth == 0 && c.mapDepth == 0
+	return c.staticCacheDepth == 0 && c.mapDepth == 0
 }
 
 // nextCacheSlot allocates the next cache index on the current owner: the view
 // instance at view level (one counter per file, shared by render() and
-// renderSkeleton()) or the innermost row scope inside a lowered loop (one
-// counter per site).
+// renderSkeleton()) or the innermost row or snippet state (one counter per
+// site).
 func (c *compiler) nextCacheSlot() string {
 	if site := c.rowScope(); site != nil {
 		slot := "(" + site.scope + ".c[" + strconv.Itoa(site.cacheSites) + "] ??= "
@@ -105,10 +104,16 @@ func (c *compiler) nextCacheSlot() string {
 // A fully static island is wrapped as a whole element instead
 // (staticCachePrefix) — cachingAllowed() keeps the two from nesting.
 func (c *compiler) islandChildrenCache(attrs []parser.Attr, children []parser.Node, isComponent bool, scope scopeMap) string {
-	if isComponent || !c.cachingAllowed() || len(children) == 0 || !hasIslandAttr(attrs) {
+	if isComponent || len(children) == 0 || !hasIslandAttr(attrs) {
 		return ""
 	}
-	if ok, count := c.staticChildren(children, scope); !ok || count == 0 {
+	ok, count := c.staticChildren(children, scope)
+	if !ok {
+		// A reused row would hand a remount the seed of the render that built
+		// it, so a row holding a dynamic seed is not described (rowinputs.go).
+		c.decline(declineIsland)
+	}
+	if !ok || count == 0 || !c.cachingAllowed() {
 		return ""
 	}
 	return c.nextCacheSlot()
@@ -203,7 +208,7 @@ func (c *compiler) staticElementAttrs(el *parser.Element, scope scopeMap) bool {
 			// Includes `ref`, `key`, `island` and `flip`: framework-owned, but
 			// per-instance stable, so they survive caching (D170, static subtree caches).
 		case *parser.EventAttr:
-			ev, err := c.compileEvent(at, scope, nil)
+			ev, err := c.compileEvent(at, scope)
 			if err != nil || !ev.cacheable && c.rowStable(ev, scope) == nil {
 				return false
 			}

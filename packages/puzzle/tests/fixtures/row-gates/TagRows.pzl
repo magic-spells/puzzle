@@ -1,0 +1,25 @@
+<puzzle-view>
+  <div>
+    <h1>{ title }</h1>
+    <ul>
+      {#for row in rows}
+        <li><button @click={ tag(row.id, mode) }>{ row.label }</button></li>
+      {/for}
+    </ul>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// Plain rows whose handler reads view data (`mode`). Such a handler is not
+// cached on the row, so the compiler does not describe the row.
+export default class TagRows extends PuzzleView {
+  created() {
+    this.seen = [];
+    this.setState({ rows: [], mode: 'a', title: 'Rows' });
+  }
+
+  events = { tag: (id, mode) => this.seen.push([id, mode]) };
+}
+</script>

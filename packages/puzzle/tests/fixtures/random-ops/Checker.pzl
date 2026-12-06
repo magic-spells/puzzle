@@ -1,0 +1,18 @@
+<puzzle-view>
+  <ul>
+    {#for item in items}
+      <li><span><input type="checkbox" checked={ item.done } /></span><Children item={ item }>{ item.label }</Children></li>
+    {/for}
+  </ul>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// Each row holds a bound checkbox beside a slot marker.
+export default class Checker extends PuzzleView {
+  data({ props }) {
+    return { items: props.items };
+  }
+}
+</script>

@@ -23,7 +23,7 @@ RawBlockLayout.prototype.render = function () {
       }, [
         new ViewNode('text', { value: '{ item.title }' }),
       ])
-    , __L0)),
+    , __L0, () => {})),
     new ViewNode('ol', {}, __l(this, this, 1, __d.items, (s) =>
       new ViewNode('li', {
         key: s.k,
@@ -31,7 +31,7 @@ RawBlockLayout.prototype.render = function () {
       }, [
         new ViewNode('text', { value: '{ item.title }' }),
       ])
-    , __L1)),
+    , __L1, () => {})),
     new ViewNode('pre', {}, [
       new ViewNode('text', { value: '\nconst a = 1;\n  const b = 2;\n' }),
     ]),

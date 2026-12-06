@@ -130,8 +130,8 @@ describe('slot filled rule (D173 V14)', () => {
 		}
 		class Host extends PuzzleView {
 			render() {
-				const fn = ({ item }) =>
-					item === 'a' ? [h('b', { class: 'stamp' }, [text(item)])] : [placeholder()];
+				const fn = (s) =>
+					s.a.item === 'a' ? [h('b', { class: 'stamp' }, [text(s.a.item)])] : [placeholder()];
 				return h('div', {}, [
 					h(List, {}, [h(SNIPPET_TAG, { fn, params: ['item'] })]),
 				]);

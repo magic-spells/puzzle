@@ -1,0 +1,20 @@
+<puzzle-view>
+  <div>
+    <Shelf items={ rows } open={ open }>
+      <Snippet item><RowItem item={ item.meta } @pick={ pick(item) } /></Snippet>
+    </Shelf>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Shelf from './Shelf.compiled.js';
+import RowItem from './RowItem.compiled.js';
+import { record } from './log.js';
+
+// A snippet body that hands a plain object and a handler to a child, stamped
+// by markers that sit out the renders while the shelf is closed.
+export default class ShelfRows extends PuzzleView {
+  events = { pick: record('pick') };
+}
+</script>

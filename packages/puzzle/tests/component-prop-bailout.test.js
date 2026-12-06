@@ -165,7 +165,8 @@ function makeRecordRowClasses(count) {
 }
 
 function makeRecordList(rowClasses) {
-	const meta = { key: (todo) => ViewNode.keyOf(todo) };
+	// The row hands its item to the child and shows nothing itself.
+	const meta = { key: (todo) => ViewNode.keyOf(todo), p: 1 };
 	return Object.defineProperty(
 		class extends PuzzleView {
 			selectById = (id) => {
@@ -197,7 +198,8 @@ function makeRecordList(rowClasses) {
 								},
 								[]
 							),
-						meta
+						meta,
+						(s, v) => (v[0] = s.item)
 					)
 				);
 			}
@@ -252,18 +254,16 @@ describe('patchComponent prop bailout', () => {
 		expect(view.find(`[data-id="${TARGET_ROW}"]`).textContent).toBe('changed:70');
 	});
 
-	// THE D170 MEASUREMENT, in the shape a compiled `{#for}` now emits: rows come
+	// THE D170 MEASUREMENT, in the shape a compiled `{#for}` emits: rows come
 	// from a list block, the row's callback is cached on the row state, and the
 	// item is the record itself. One record edit wakes one child.
 	//
-	// This case used to pin the opposite number — all 20 children re-running
-	// data() for one DOM mutation — because the framework's own list idiom
-	// allocated a fresh closure per row per render. Both halves of that are gone:
-	// the handler is identity-stable across renders, and the 19 untouched rows
-	// return their CACHED vnode, which patch() short-circuits before it ever
-	// reaches patchComponent. D62's rejection of function-equality hacks in the
-	// comparator stands untouched — the fix landed in what the compiler emits,
-	// not in what equality means.
+	// The handler is identity-stable across renders, and the 19 untouched rows
+	// are REUSED, so patch() short-circuits on each before it ever reaches
+	// patchComponent. A fresh closure per row per render would have all 20
+	// children re-run data() for one DOM mutation. D62's rejection of
+	// function-equality hacks in the comparator stands: the rule is in what the
+	// compiler emits, not in what equality means.
 	it('wakes only the child whose RECORD changed when the row handler is cached', async () => {
 		const store = new Store({ todo: Todo });
 		const rowClasses = makeRecordRowClasses(ROW_COUNT);

@@ -1,0 +1,17 @@
+<puzzle-view>
+  <section class="panel"><Children/></section>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import { made } from './log.js';
+
+// A wrapper with a hide hook and no animation: its removal still waits a tick.
+export default class HookPanel extends PuzzleView {
+  created() {
+    made.push(this);
+  }
+
+  viewDidHide() {}
+}
+</script>

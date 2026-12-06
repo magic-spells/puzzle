@@ -1,0 +1,23 @@
+<puzzle-view>
+  <div>
+    <Checker items={ recs }>
+      <Snippet item><b @click={ pick(item) }>{ item.label }</b></Snippet>
+    </Checker>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Checker from './Checker.compiled.js';
+import { record } from './log.js';
+
+// CheckRows over store records: a reused row with a slot marker and a bound
+// control.
+export default class CheckRecords extends PuzzleView {
+  data() {
+    return { recs: this.ctx.store.findMany('item').toSorted((a, b) => a.rank - b.rank) };
+  }
+
+  events = { pick: record('pick') };
+}
+</script>

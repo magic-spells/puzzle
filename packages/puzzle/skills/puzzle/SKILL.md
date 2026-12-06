@@ -213,8 +213,8 @@ that render removes does not run. Don't name a component `Params`, `Props` or
 `Shared`.
 
 Names starting with `__` belong to the compiler: don't define `__`-prefixed
-fields or methods on a component (`__c`, `__lists`, `__dirty`, `__rgen`,
-`__propRevs`, a static `__roots`, …) or bind them in a `<script>` (`__l`,
+fields or methods on a component (`__c`, `__lists`, `__walk`,
+`__propRevs`, …) or bind them in a `<script>` (`__l`,
 `__e`, `__r`, `__L0`, …; binding one the compiled template also emits,
 such as `__l` beside a `{#for}`, is a compile error).
 
@@ -269,7 +269,7 @@ to the method, never to a same-named call. App functions register through the
 like the built-ins: `{ specialFormat(product.title) }`. Don't register one under a
 standard name (it wins, with a dev warning, and changes what the name means).
 Keep an app function a pure function of its arguments: a cached `{#for}` row
-does not re-run its calls, so one that reads the clock or other ambient state
+or a kept snippet does not re-run its calls, so one that reads the clock or other ambient state
 freezes. Compute such values in `data()`.
 
 ### Rendering HTML: `raw` and `newline_to_br` (puzzle ≥ 0.8.0) — security

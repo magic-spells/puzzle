@@ -1,0 +1,18 @@
+<puzzle-view>
+  <ul>
+    {#for row in rows}
+      <li><input value={ row.label } /></li>
+    {/for}
+  </ul>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// Plain rows with a two-way bound input. The bind writes to the row's item.
+export default class BoundRows extends PuzzleView {
+  created() {
+    this.setState({ rows: [] });
+  }
+}
+</script>

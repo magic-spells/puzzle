@@ -1,0 +1,28 @@
+<puzzle-view>
+  <div class="tabs">
+    <HookPanel key={ tab }>
+      {#for todo in todos}
+        <Wrap><Item todo={ todo } /></Wrap>
+      {/for}
+    </HookPanel>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import HookPanel from './HookPanel.compiled.js';
+import Wrap from './Wrap.compiled.js';
+import Item from './Item.compiled.js';
+
+// Tabs.pzl with a wrapper that has a hide hook and no animation, over rows
+// that are a component with slot content of its own.
+export default class HookTabs extends PuzzleView {
+  created() {
+    this.setState({ tab: 'one' });
+  }
+
+  data() {
+    return { todos: this.ctx.store.findMany('todo') };
+  }
+}
+</script>

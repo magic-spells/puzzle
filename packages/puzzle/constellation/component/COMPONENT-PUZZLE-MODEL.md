@@ -10,8 +10,8 @@ connections:
   - DECISION-D48-SCHEMA-VALIDATION
   - DECISION-D114-CALENDAR-DATE-FORMATTERS
   - DECISION-D125-SAVE-RECONCILE-REVISION
-verified_at: '2026-11-29T03:12:29.786Z'
-verified_sha: a19268bcccd98b30ae3facce7b1a27be3937df02
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 notes:
   - kind: gotcha
     text: >-
@@ -35,11 +35,12 @@ notes:
 
 ## Payload safety
 
-- Pollution-safe copies: every write path skips `__proto__`/`constructor`/`prototype`; server and storage merges (`safeMerge`) also skip `_store`, `_type`, `_synced`, `_deleted`. Internals are non-enumerable.
+- **Hidden state** ([[DECISION-D206-RECORD-HIDDEN-STATE]]): a record keeps its store, type name, synced flag, removed flag and render revision in private fields. `_store`, `_type`, `_synced`, `_deleted` and `[RENDER_REV]` are getters and setters on `PuzzleModel.prototype`, not properties of the record, so no key listing, spread, `toJSON()` or equality check sees them. Each getter reads `undefined` on an object the class did not build, so a clone that keeps the prototype (lodash `cloneDeep`, Ramda `clone`) is a copy outside any store. A `Proxy` around a record and `Object.create(record)` read `undefined` too, so they do not reach the store.
+- Pollution-safe copies: every write path, the constructor included, copies through one skip set (`MERGE_SKIP`): `__proto__`/`constructor`/`prototype`, and the hidden names `_store`, `_type`, `_synced`, `_deleted`, which are setters a payload key would otherwise reach.
 - **A payload key never shadows a method or getter**: a key resolving to a getter-only accessor or a function anywhere on the prototype chain up to `Object.prototype` (`update`, an author method, `toString`) is dropped on every write path. An own data property, or an accessor with a setter (relationships), stays assignable. At registration `assertSchemaNames` (dev) throws for a schema entry that is a reserved field or a prototype method, before relationships are installed.
 - **`update()` drops reserved keys instead of throwing mid-patch.** Collision warnings are dev-only.
 
 ## Dates and render revisions
 
 - **Declared `date()` fields** revive through `client-runtime/dates.js` ([[DECISION-D114-CALENDAR-DATE-FORMATTERS]]) at every JSON boundary (`_upsert` — so loads, upserts and fetches — save responses, storage restore). A bare `YYYY-MM-DD` becomes a `CalendarDate`, a `Date` subclass whose `toJSON` re-emits the local calendar date; a subclass (not a flag) survives spreads and keeps `instanceof Date`. Without it a date-only field would serialize as a UTC instant and users east of UTC would save the previous day.
-- **Render revision** (D170): a non-enumerable `RENDER_REV` Symbol slot the Store writes in `_notify`. The Symbol lives in `renderRev.js`, NOT model.js, because PuzzleView must never import model.js (D147's duck-typed record test). It is invisible to `toJSON`, `Object.keys`, merges and schema checks, and is not public API. A direct field assignment advances no revision and notifies nobody; a loop site reading a relation or computed getter is marked conservative by the compiler.
+- **Render revision** (D170): a number the Store writes in `_notify`, held in a private field and read under the `RENDER_REV` Symbol (D206). It is `undefined` until a store holds the record. The Symbol lives in `renderRev.js`, NOT model.js, because PuzzleView must never import model.js (D147's duck-typed record test); model.js imports it to declare the accessor. It is invisible to `toJSON`, `Object.keys`, merges and schema checks, and is not public API. A child given a record as a prop renders again when that record's own revision moves, that is, on a store mutation of it. A direct field assignment advances no revision and notifies nobody. A list row compares the values it shows by value, so a field read through a relation or a computed getter is compared like any other.

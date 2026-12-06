@@ -111,8 +111,8 @@ describe('payload keys naming an Object.prototype method', () => {
 
 	it('a "toString" payload key does not blank the render', () => {
 		// The collision walk used to stop BEFORE Object.prototype, on the premise
-		// that its dangerous names were covered by POLLUTION_SKIP — which holds
-		// only the three re-prototyping names. So `toString` landed as an own DATA
+		// that its dangerous names were covered by MERGE_SKIP — which holds only
+		// the re-prototyping names and the hidden state. So `toString` landed as an own DATA
 		// property, the record lost its only callable primitive conversion, and
 		// `String(record)` threw "Cannot convert object to primitive value" —
 		// blanking any template that interpolates the whole record.

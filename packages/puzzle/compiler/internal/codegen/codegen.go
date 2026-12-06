@@ -157,6 +157,11 @@ type Result struct {
 	// ClassName is the class the render tail is attached to; puzzle check
 	// names the view type with it.
 	ClassName string
+
+	// sites are the lowered {#for} sites in source order, each with the list of
+	// what its row shows or why it is not described (rowinputs.go). Its tests
+	// read them here. snippets are the same for each <Snippet>.
+	sites, snippets []*loopSite
 }
 
 // Warning is a positioned, non-fatal codegen diagnostic. See Result.Warnings.
@@ -398,9 +403,10 @@ func compile(sec *parser.Sections, opts Options, inlined *[]string, res *Result)
 	for _, src := range c.svgOrder {
 		emitted = append(emitted, c.svgIdent[src])
 	}
-	// One `const __L<n>` per lowered {#for} site (D170) — module-scope
-	// declarations exactly like the import locals, so the same collision rule
-	// applies and only the names THIS file emits are reserved.
+	// One `const __L<n>` per lowered {#for} site (D170) and one `const __P<n>`
+	// per <Snippet> — module-scope declarations exactly like the import locals,
+	// so the same collision rule applies and only the names THIS file emits are
+	// reserved.
 	emitted = append(emitted, c.listMetaNames()...)
 	if err := checkReservedScriptBindings(sec.Scripts, scriptToks, emitted, opts.Filename, sec.ScriptsPos); err != nil {
 		return "", err
@@ -456,12 +462,7 @@ func compile(sec *parser.Sections, opts Options, inlined *[]string, res *Result)
 	if opts.ModulePath != "" {
 		b.WriteString(className + ".__pzlModule = " + jsString(opts.ModulePath) + ";\n")
 	}
-	// 3c. root dirty-mask names (D170, root dirty mask): the parent data roots some
-	//     loop body reads, indexed by the `roots` bit each site meta carries.
-	//     Absent when no site carries a mask, which is the common case — a view
-	//     with no `__roots` skips the mask computation entirely.
-	b.WriteString(c.emitRootsStamp(className))
-	// 3d. share() key (D197): the camelcase name nested views find this view's
+	// 3c. share() key (D197): the camelcase name nested views find this view's
 	//     shared values under. A minified build renames the class, so the name
 	//     the runtime would derive from it is lost; stamped only when the script
 	//     declares share().
@@ -494,6 +495,7 @@ func compile(sec *parser.Sections, opts Options, inlined *[]string, res *Result)
 		}
 	}
 	res.ClassName = className
+	res.sites, res.snippets = c.listSites, c.snippets
 	return b.String(), nil
 }
 
@@ -570,19 +572,19 @@ type compiler struct {
 
 	// --- persistent list blocks + static subtree caches (D170 emission contract) ---
 
-	// loops is the stack of LOWERED {#for} sites being emitted, innermost last.
-	// Range loops and loops inside a <Snippet> body never push.
+	// loops is the stack of sites being emitted, innermost last: the LOWERED
+	// {#for} sites and the <Snippet> around the position. Range loops and loops
+	// inside a <Snippet> body never push.
 	loops []*loopSite
 	// listSites holds every lowered site in source order; compile() emits one
 	// `const __L<id> = {…};` per entry after the injected import line.
 	listSites []*loopSite
+	// snippets holds every <Snippet> in source order; compile() emits one
+	// `const __P<id> = […];` per entry after the list metas.
+	snippets []*loopSite
 	// viewCacheSites is the per-file `this.__c[n]` counter for view-level static
 	// subtree caches. render() and renderSkeleton() share it, like `__h`.
 	viewCacheSites int
-	// rootOrder/rootIndex are the file-level `__roots` array: the parent data
-	// roots some loop body reads, in first-read order.
-	rootOrder []string
-	rootIndex map[string]int
 	// analyzing > 0 during a look-ahead pass (conditional arity, {#for} body
 	// root extraction). Those passes resolve expressions in a scope that is not
 	// the one they will be emitted in and throw the text away, so their facts
@@ -594,9 +596,7 @@ type compiler struct {
 	// subtree analysis — raises it for those two tags, so the look-ahead passes
 	// count the same text vnodes emission produces.
 	preserveWS int
-	// snippetDepth > 0 inside a <Snippet> body: stamped fresh per expansion, so
-	// it owns no cache — loops keep `.map`, and neither static subtrees nor row
-	// handlers are cached there.
+	// snippetDepth > 0 inside a <Snippet> body, where loops keep `.map` (emitFor).
 	snippetDepth int
 	// staticCacheDepth > 0 while emitting inside an already-wrapped static
 	// subtree, so only the MAXIMAL qualifying subtree gets a wrapper.
@@ -609,6 +609,12 @@ type compiler struct {
 	// at N DOM positions, or one list block serving N lists. Nothing inside one
 	// is cached, and no loop inside one is lowered, at any nesting depth.
 	mapDepth int
+	// guard is the conditions the position being emitted sits under inside the
+	// innermost row, written as the prefix a listed value takes:
+	// `(a) && !(b) && ` (rowinputs.go).
+	guard string
+	// fallbackDepth > 0 inside a marker's fallback body within the innermost row.
+	fallbackDepth int
 }
 
 // item is a processed child: either a coalesced text run (textOK), a structural
@@ -926,6 +932,11 @@ func (c *compiler) emitVnode(it item, ind int, scope scopeMap) (string, error) {
 
 // emitSlot extends the existing marker shapes with a fresh args object while
 // keeping every no-args spelling byte-identical to its pre-D166 output.
+//
+// A marker that hands over arguments also names a cell, `st`, on the row or
+// the view around it: where the snippet that fills it keeps its last build
+// from one render to the next. One compiled marker inside a loop that is not a
+// list runs once per pass of the loop, so it has no cell (cachingAllowed).
 func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, error) {
 	if n.Name == "" && len(n.Args) == 0 && len(n.Children) == 0 {
 		return "new ViewNode(SLOT_TAG)", nil
@@ -936,11 +947,16 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 		attrs = append(attrs, "name: "+jsString(n.Name))
 	}
 	if len(n.Args) > 0 {
-		kvs, err := c.attrKVs("", n.Args, scope, false)
+		// The arguments are handed on, as a component's props are: the stamp
+		// compares what its body shows of them (rowinputs.go).
+		kvs, err := c.attrKVs("", n.Args, scope, true)
 		if err != nil {
 			return "", err
 		}
 		attrs = append(attrs, "args: "+attrObject(kvs, 0, true))
+		if c.cachingAllowed() {
+			attrs = append(attrs, "st: "+c.nextCacheSlot()+"{})")
+		}
 	}
 	if len(n.Children) > 0 {
 		// The fallback body (D141) is emitted as a thunk, never as the marker's
@@ -951,11 +967,14 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 		// renders. The runtime's fill() calls it at most once per marker vnode. The
 		// body is compiled in the enclosing scope exactly as before (row scopes,
 		// handler and static caches, list-block read tracking), only deferred.
+		c.fallbackDepth++
 		items, err := c.processChildren(n.Children, scope)
 		if err != nil {
+			c.fallbackDepth--
 			return "", err
 		}
 		body, err := c.emitArray(items, ind+2, scope)
+		c.fallbackDepth--
 		if err != nil {
 			return "", err
 		}
@@ -968,50 +987,80 @@ func (c *compiler) emitSlot(n *parser.Slot, ind int, scope scopeMap) (string, er
 	return "new ViewNode(SLOT_TAG, " + attrsExpr + ")", nil
 }
 
-// emitSnippet emits the pinned D166 caller-side contract. The arrow receives
-// one destructured object and closes over the caller's render scope; every
-// declared parameter is added to the body scope and shadows outer bindings.
+// emitSnippet emits a <Snippet> as a one-row list (D166): a render function
+// that takes the snippet's state, and the inputs function a row gets.
+//
+//	new ViewNode(SNIPPET_TAG, {
+//	  fits: 'row',
+//	  params: __P0,
+//	  o: this,
+//	  p: 1,
+//	  in: (s, v) => (v[0] = s.a.row, v[1] = __d.mode),
+//	  fn: (s) => ([ … ]),
+//	})
+//
+// The marker's arguments are at `s.a`, so a parameter `row` is `s.a.row` in
+// the body, where it shadows outer bindings. The body caches its handlers and
+// static subtrees on the state, as a row's does. `p` counts the inputs the
+// body hands on, and `ctrl` says it holds a controlled form value, as a list
+// meta does.
+//
+// `o` is the snippet's owner: the state of the row it is declared in, or the
+// view. The handlers the body caches are bound to it, so what a marker keeps
+// of the snippet is kept for that owner only.
+//
+// A body that is not described has none of `o`, `p`, `ctrl` and `in`, and is
+// stamped on a new state every time.
 func (c *compiler) emitSnippet(n *parser.Snippet, ind int, scope scopeMap) (string, error) {
-	bodyScope := scope
-	// A parameter is destructured by its AUTHORED name (the marker-argument
-	// contract), but the identifier it binds locally is mangled when it would
-	// shadow an enclosing row scope object — `<Snippet s>` inside a lowered row.
-	decls := make([]string, len(n.Params))
-	for i, param := range n.Params {
-		var local string
-		bodyScope, local = c.bareBinding(bodyScope, param)
-		decls[i] = param
-		if local != param {
-			decls[i] = param + ": " + local
-		}
+	owner := "this"
+	if row := c.rowScope(); row != nil {
+		owner = row.scope
 	}
-	// A snippet body is stamped fresh at every expansion, so it owns no cache to
-	// key by site id: loops inside keep today's `.map(…)`, static subtrees are
-	// not wrapped, and a row handler is not cached on the enclosing row scope
-	// (D170 emission contract). The surrounding depth is restored after the body.
+	c.decline(declineSnippet)
+	// The state takes the next row scope name. An authored binding around the
+	// snippet that is spelled the same way keeps its name, and the state takes
+	// the mangled one.
+	name := scopeName(len(c.loops))
+	if js, bound := scope[name]; bound && js == "" {
+		name = "__pzl" + name
+	}
+	params := make([]string, len(n.Params))
+	bodyScope := scope
+	for i, param := range n.Params {
+		params[i] = jsString(param)
+		bodyScope = scopeAddAs(bodyScope, param, name+".a."+param)
+	}
+	site := &loopSite{id: len(c.snippets), scope: name, params: "[" + strings.Join(params, ", ") + "]"}
+	c.snippets = append(c.snippets, site)
+	if c.mapDepth > 0 {
+		site.decline(declineLoopVariable)
+	}
 	c.snippetDepth++
+	defer func() { c.snippetDepth-- }()
+	defer c.enter(site)()
 	items, err := c.processChildren(n.Body, bodyScope)
 	if err != nil {
-		c.snippetDepth--
 		return "", err
 	}
 	body, err := c.emitArray(items, ind+6, bodyScope)
-	c.snippetDepth--
 	if err != nil {
 		return "", err
 	}
-	params := make([]string, len(n.Params))
-	for i, param := range n.Params {
-		params[i] = jsString(param)
-	}
-	destructure := "{}"
-	if len(decls) > 0 {
-		destructure = "{ " + strings.Join(decls, ", ") + " }"
-	}
-	return "new ViewNode(SNIPPET_TAG, {\n" +
+	out := "new ViewNode(SNIPPET_TAG, {\n" +
 		sp(ind+2) + "fits: " + jsString(n.Fits) + ",\n" +
-		sp(ind+2) + "params: [" + strings.Join(params, ", ") + "],\n" +
-		sp(ind+2) + "fn: (" + destructure + ") => (" + body + "),\n" +
+		sp(ind+2) + "params: __P" + strconv.Itoa(site.id) + ",\n"
+	if site.declined == "" {
+		out += sp(ind+2) + "o: " + owner + ",\n"
+		if len(site.handed) > 0 {
+			out += sp(ind+2) + "p: " + strconv.Itoa(len(site.handed)) + ",\n"
+		}
+		if forBodyHasControl(n.Body) {
+			out += sp(ind+2) + "ctrl: true,\n"
+		}
+		out += sp(ind+2) + "in: " + site.inputsJS() + ",\n"
+	}
+	return out +
+		sp(ind+2) + "fn: (" + name + ") => (" + body + "),\n" +
 		sp(ind) + "})", nil
 }
 
@@ -1028,15 +1077,15 @@ func (c *compiler) emitIf(n *parser.If, ind int, scope scopeMap) (string, bool, 
 	f := c.factSink()
 	cond := c.cond(n.CondAST, scope, f)
 	c.absorb(f, scope)
-	set, err := c.branches(condBodies(n), scope)
+	set, err := c.branches(condBodies(n), c.condGuards(n.CondAST, scope), scope)
 	if err != nil {
 		return "", false, err
 	}
-	then, err := c.emitBranch(set.items[0], set.single, ind+4, scope)
+	then, err := c.emitBranch(set, 0, ind+4, scope)
 	if err != nil {
 		return "", false, err
 	}
-	els, err := c.emitBranch(set.items[1], set.single, ind+4, scope)
+	els, err := c.emitBranch(set, 1, ind+4, scope)
 	if err != nil {
 		return "", false, err
 	}
@@ -1049,14 +1098,18 @@ func (c *compiler) emitIf(n *parser.If, ind int, scope scopeMap) (string, bool, 
 	return "(" + out + ")", true, nil
 }
 
-// emitBranch emits one conditional branch starting at column ind: its one
-// vnode when every branch is a single vnode, else its array.
-func (c *compiler) emitBranch(items []item, single bool, ind int, scope scopeMap) (string, error) {
-	if single {
-		js, _, err := c.emitItem(items[0], ind, scope)
+// emitBranch emits branch i of a conditional starting at column ind, under
+// that branch's guard: its one vnode when every branch is a single vnode, else
+// its array.
+func (c *compiler) emitBranch(set branchSet, i, ind int, scope scopeMap) (string, error) {
+	outer := c.guard
+	c.guard = set.guards[i]
+	defer func() { c.guard = outer }()
+	if set.single {
+		js, _, err := c.emitItem(set.items[i][0], ind, scope)
 		return js, err
 	}
-	return c.emitArray(items, ind+2, scope)
+	return c.emitArray(set.items[i], ind+2, scope)
 }
 
 // condBodies lists an `{#if}`'s or `{#case}`'s branch bodies in emission order;
@@ -1078,6 +1131,7 @@ func condBodies(n parser.Node) [][]parser.Node {
 // branchSet is a conditional's processed branches (see branches).
 type branchSet struct {
 	items  [][]item // each branch, padded when stable
+	guards []string // the guard each branch's values are listed under
 	maxLen int      // the longest branch's static vnode count
 	stable bool     // every branch has provably fixed occupancy
 	single bool     // every branch is exactly one vnode
@@ -1087,14 +1141,21 @@ type branchSet struct {
 // (condStaticLen). When every branch has provably fixed occupancy, each shorter
 // one is padded with placeholders to the longest one's static count, so
 // toggling between branches cannot shift and remount trailing siblings.
-func (c *compiler) branches(bodies [][]parser.Node, scope scopeMap) (branchSet, error) {
-	set := branchSet{items: make([][]item, len(bodies)), stable: true}
+// guards holds the guard each branch is listed under (rowinputs.go); it is nil
+// for an arity look-ahead, which lists nothing.
+func (c *compiler) branches(bodies [][]parser.Node, guards []string, scope scopeMap) (branchSet, error) {
+	set := branchSet{items: make([][]item, len(bodies)), guards: guards, stable: true}
 	lens := make([]int, len(bodies))
 	// Padded to a longest branch of one vnode, a branch is one vnode when it
 	// already was or when it was empty and becomes a lone placeholder.
 	single := true
 	for i, body := range bodies {
+		outer := c.guard
+		if guards != nil {
+			c.guard = guards[i]
+		}
 		branch, err := c.processChildren(body, scope)
+		c.guard = outer
 		if err != nil {
 			return branchSet{}, err
 		}
@@ -1155,7 +1216,7 @@ func (c *compiler) condStaticLen(items []item, scope scopeMap) (n int, stable, o
 			// when they emit them, so this pass's facts are suppressed (see
 			// forBodyRoot).
 			c.analyzing++
-			set, err := c.branches(condBodies(node), scope)
+			set, err := c.branches(condBodies(node), nil, scope)
 			c.analyzing--
 			if err != nil {
 				return 0, false, false, err
@@ -1188,7 +1249,8 @@ func (c *compiler) emitCase(n *parser.Case, ind int, scope scopeMap) (string, bo
 	// Padding applies only when every branch has provably fixed occupancy; an
 	// item-form loop, explicit-key range loop, or slot marker makes the whole case
 	// emit unpadded. Nested conditionals still decide their own padding independently.
-	set, err := c.branches(condBodies(n), scope)
+	whens, arms := c.caseGuards(n, scope)
+	set, err := c.branches(condBodies(n), arms, scope)
 	if err != nil {
 		return "", false, err
 	}
@@ -1197,11 +1259,14 @@ func (c *compiler) emitCase(n *parser.Case, ind int, scope scopeMap) (string, bo
 	b.WriteString("((__c) =>\n")
 	for i, cl := range n.Clauses {
 		conds := make([]string, len(cl.ValuesAST))
+		outer := c.guard
 		for k, v := range cl.ValuesAST {
+			c.guard = whens[i][k]
 			conds[k] = "__c === (" + c.value(v, scope) + ")"
 		}
+		c.guard = outer
 		condStr := strings.Join(conds, " || ")
-		arm, err := c.emitBranch(set.items[i], set.single, ind+6, scope)
+		arm, err := c.emitBranch(set, i, ind+6, scope)
 		if err != nil {
 			return "", false, err
 		}
@@ -1212,7 +1277,7 @@ func (c *compiler) emitCase(n *parser.Case, ind int, scope scopeMap) (string, bo
 		}
 		b.WriteString(sp(ind+4) + "? " + arm + "\n")
 	}
-	arm, err := c.emitBranch(set.items[len(n.Clauses)], set.single, ind+6, scope)
+	arm, err := c.emitBranch(set, len(n.Clauses), ind+6, scope)
 	if err != nil {
 		return "", false, err
 	}
@@ -1313,11 +1378,12 @@ func (c *compiler) emitFor(f *parser.For, ind int, scope scopeMap) (string, erro
 			sp(ind+2) + body + "\n" + sp(ind) + ")", nil
 	}
 	// Item form lowers to a persistent list block (D170, list blocks) unless the
-	// site cannot own one: a <Snippet> body is stamped fresh per expansion, a
-	// non-lowered loop body is emitted once and evaluated per iteration (so one
-	// block would serve every iteration's list), and an explicit key that reads
-	// render-scope state cannot become a module-scope arrow. All three keep
-	// today's `.map(…)`.
+	// site cannot own one: a <Snippet> body's state belongs to the component
+	// that stamps it, which decides how long it lasts; a non-lowered loop body
+	// is emitted once and evaluated per iteration (so one block would serve
+	// every iteration's list); and an explicit key that reads render-scope
+	// state cannot become a module-scope arrow. All three compile to
+	// `.map(…)`.
 	if c.snippetDepth == 0 && c.mapDepth == 0 {
 		keyFn, lowerable, err := c.listKeyFn(f, scope)
 		if err != nil {
@@ -1449,7 +1515,7 @@ func (c *compiler) forBodyRoot(f *parser.For, scope scopeMap) (parser.Node, bool
 	// A look-ahead: the body is processed in the ENCLOSING scope (its own loop
 	// locals are not bound yet) and every emitted byte is discarded — only the
 	// root node and the explicit-key verdict are used. Facts collected here
-	// would register the loop's own locals as parent data roots.
+	// would list the loop's own locals as data reads of the row around it.
 	//
 	// Inside a <pre>/<textarea> the body's own whitespace still drops: a loop
 	// body is one root element and cannot hold text. Only this one children
@@ -1572,7 +1638,7 @@ func (c *compiler) attrKVs(tag string, attrs []parser.Attr, scope scopeMap, isCo
 		kvs = append(kvs, kv)
 	}
 	if bind := detectAutoBind(tag, attrs, scope); bind != nil {
-		kvs = append(kvs, autoBindKV(bind, scope))
+		kvs = append(kvs, c.autoBindKV(bind, scope))
 	}
 	return kvs, nil
 }
@@ -1622,7 +1688,15 @@ func (c *compiler) attrKV(tag string, a parser.Attr, scope scopeMap, isComponent
 		if startsWithObjectLiteral(at.Expr) {
 			return "", c.cgErr(at.Pos, objectLiteralMsg)
 		}
-		return jsKey(at.Name) + ": " + c.urlAttr(tag, at.Name, c.value(at.ExprAST, scope), nil, isComponent), nil
+		f := c.factSink()
+		js := c.valueInto(at.ExprAST, scope, f)
+		if isComponent && f != nil {
+			// A row hands a prop's value on to the child, which compares it by
+			// identity (rowinputs.go).
+			f.inputs[len(f.inputs)-1].handed = true
+		}
+		c.absorb(f, scope)
+		return jsKey(at.Name) + ": " + c.urlAttr(tag, at.Name, js, nil, isComponent), nil
 	case *parser.SpreadAttr:
 		if startsWithObjectLiteral(at.Expr) {
 			return "", c.cgErr(at.Pos, objectLiteralMsg)
@@ -1631,15 +1705,10 @@ func (c *compiler) attrKV(tag string, a parser.Attr, scope scopeMap, isComponent
 	case *parser.MixedAttr:
 		return jsKey(at.Name) + ": " + c.urlAttr(tag, at.Name, c.emitMixed(at.Parts, scope), at.Parts, isComponent), nil
 	case *parser.EventAttr:
-		facts := c.factSink()
-		ev, err := c.compileEvent(at, scope, facts)
+		ev, err := c.compileEvent(at, scope)
 		if err != nil {
 			return "", c.cgErr(at.Pos, err.Error())
 		}
-		// A row handler's arguments are part of the loop body: the roots they
-		// read must dirty the row, because a fresh closure over `__d` is exactly
-		// what keeps them correct (D170 emission contract).
-		c.absorb(facts, scope)
 		val, cacheable := ev.js, ev.cacheable
 		// A data-independent handler is the same function object on every render, so
 		// wrap it in the per-instance cache (v1.29, D62 / SPEC §31). Done BEFORE the
@@ -1661,6 +1730,11 @@ func (c *compiler) attrKV(tag string, a parser.Attr, scope scopeMap, isComponent
 			// every parent render.
 			val = fmt.Sprintf("(%s.h%d ??= %s)", site.scope, site.handlerSites, val)
 			site.handlerSites++
+		} else {
+			// A fresh closure keeps the view data of the render that built it, so
+			// a row holding one is not described (rowinputs.go). A cached handler
+			// reads its arguments when it fires and adds nothing to the list.
+			c.decline(declineHandler)
 		}
 		// DOM listener → '@name' key; component callback prop → bare `name`
 		// (D16, constellation/doc/DOC-EVENTS.md, "Component events: callbacks down, calls up").
@@ -1717,10 +1791,15 @@ func (c *compiler) emitMixedFacts(parts []parser.Part, scope scopeMap, facts *ex
 // inlineIf lowers an inline `{#if}` attribute part to `cond ? then : else`;
 // a missing else is the empty string. The operands are built left to right.
 func (c *compiler) inlineIf(pp *parser.InlineIfPart, scope scopeMap, facts *exprFacts) string {
-	out := c.cond(pp.CondAST, scope, facts) + " ? " + c.branchToStr(pp.Then, scope, facts) + " : "
+	out := c.cond(pp.CondAST, scope, facts) + " ? "
+	outer, guards := c.guard, c.condGuards(pp.CondAST, scope)
+	defer func() { c.guard = outer }()
+	c.guard = guards[0]
+	out += c.branchToStr(pp.Then, scope, facts) + " : "
 	if pp.Else == nil {
 		return out + "''"
 	}
+	c.guard = guards[1]
 	return out + c.branchToStr(pp.Else, scope, facts)
 }
 

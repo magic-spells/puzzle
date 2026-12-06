@@ -69,7 +69,7 @@ enforced, not merely advised.
   (2026-07-24), `0.3.0` (2026-07-25), `0.3.1` (2026-07-25), `0.4.0`
   (2026-07-28), `0.5.0` (2026-08-07), `0.6.0` (2026-08-15), `0.7.0`
   (2026-09-09), `0.8.0` (2026-10-01), `0.9.0` (2026-10-21), and **`0.10.0` (published
-  2026-11-26, the current `latest`)** are live on npm (six packages since 0.7.0 — the root plus five platform binaries — MIT,
+  2026-11-26)** are live on npm (six packages since 0.7.0 — the root plus five platform binaries — MIT,
   manual publish via
   `npm run release:prep` — there is no CI publish). Everything from D88 onward
   shipped in `0.3.0` — minor, not patch: two new export subpaths (`./testing`,
@@ -292,8 +292,8 @@ enforced, not merely advised.
   (`puzzle init` offers `default` and `static`). New examples: `auth`,
   `paginated-posts`. Production sizes: hello-world **23.9 KB gzip**, todos
   **27.8 KB gzip** (+0.9 KB and +0.8 KB over 0.9.0).
-- **`0.10.1` (npm `latest`, published 2026-11-30, tagged `v0.10.1` and
-  `packages/puzzle-lang/v0.10.1`; `release/0.10.1` is the newest release
+- **`0.10.1` (published 2026-11-30, tagged `v0.10.1` and
+  `packages/puzzle-lang/v0.10.1`; `release/0.10.1` is its release
   branch):** a patch, mostly list rendering. D203 the build file: SPA and
   hybrid builds write `puzzle-build.json` and `<meta name="puzzle-build">`,
   and a `lazy()` view that fails to load reloads the page when the deployed
@@ -304,8 +304,24 @@ enforced, not merely advised.
   row-cached handler is cached with the row; each model schema is normalized
   once; compiled templates are about half a percent smaller. The full list is
   the CHANGELOG's `## 0.10.1` section. Production sizes: hello-world
-  **23.8 KB gzip**, todos **27.7 KB gzip**. The next free decision number is
-  **D204**.
+  **23.8 KB gzip**, todos **27.7 KB gzip**.
+- **`0.11.0` (npm `latest`, published 2026-12-05 and `verify:published`-clean;
+  `release/0.11.0` is the newest release branch; check `git tag` for
+  `v0.11.0` before calling it tagged):** the render pipeline, with no template or API change. D204 the
+  row proof: the compiler lists, for each `{#for}`, the values a row shows and
+  the values it hands to a component, and a row is drawn again only when one
+  of them changed, so rows of plain objects, rows that show a relation, a
+  getter or a deep path, and rows drawn through a snippet (D166) are all
+  reused; functions called in a row or snippet are taken as pure. D205 a
+  leaving tree owns its vnodes. D206 a record keeps its store, type, synced
+  and deleted flags and render revision in private fields behind prototype
+  accessors (`_store`, `_type`, `_synced`, `_deleted` read as before; a
+  `Proxy` around a record or `Object.create(record)` reads them as
+  `undefined`). D207 the changed record itself is the store's pending
+  notification entry. Creating 10,000 records takes 6.6 ms against 16.1. The
+  frame wait before a render stays (D63). The full list is the CHANGELOG's
+  `## 0.11.0` section. Production sizes: hello-world **24.0 KB gzip**, todos
+  **27.7 KB gzip**. The next free decision number is **D208**.
 - Product line: v1 through v1.81 (D134 = v1.64, D141 = v1.65, D144 = v1.66,
   D145 = v1.67, D147 = v1.68, D148 = v1.69, D150 = v1.70, the D145 errorView
   amendment = v1.71, D157 = v1.72, D158 = v1.73, D159 = v1.74, D160 = v1.75,

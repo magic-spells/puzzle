@@ -32,6 +32,7 @@ import {
 	metadataTagError,
 } from './ViewNode.js';
 import { mountHtml, patchHtml, htmlTail, unmountHtml } from './html.js';
+import { stamp } from './listBlock.js';
 import { mountComponentSlot, patchComponentSlot, moveComponentSlot, unmountComponentSlot } from './componentSlot.js';
 import { beginFlip, playFlip } from './flip.js';
 import {
@@ -80,13 +81,13 @@ const ONCE_SPENT = '\x00once';
 // capture flag — a mismatched remove silently leaves the document listener live.
 const OUTSIDE_OPTS = { capture: true };
 
-// The one-shot walk of the render in progress (PuzzleView#__walk). A render takes
-// the flag off its owner as it STARTS and holds it here for its own patch, putting
-// the enclosing render's value back when it ends: a child component re-rendered
-// from inside its parent's patch runs a render of its own, with its own flag.
+// Whether the render in progress walks (walkFrom). A render takes the flag off
+// its owner as it STARTS and holds it here for its own patch, putting the
+// enclosing render's value back when it ends: a child component re-rendered from
+// inside its parent's patch runs a render of its own, with its own flag.
 let walking = false;
 
-// Outgoing copies of reused vnodes (D170). A cached vnode (`this.__c[n]`, a
+// Outgoing copies of reused vnodes (D170). A reused vnode (`this.__c[n]`, a
 // row's `s.c[n]`, a list row, slot content) is the SAME object in the outgoing
 // and the incoming tree. When the incoming tree reaches it first — mounted into a
 // fresh parent, or adopting another old node's element — that overwrites the
@@ -190,29 +191,43 @@ export function moveManager(vm, container, ref) {
 
 /**
  * What a clone must carry to stay patchable: the live links of the vnode it
- * replaces (fresh, unmounted vnodes just copy nulls).
- * @param {ViewNode} from
- * @param {ViewNode} to
+ * replaces (fresh, unmounted vnodes just copy nulls), and a list row's
+ * `controls`. A row that holds a slot marker is cloned on every render, so the
+ * clone is the only vnode of that row the patcher ever sees
+ * (reassertControls).
+ * @param {ViewNode & { controls?: ViewNode[] | null }} from
+ * @param {ViewNode & { controls?: ViewNode[] | null }} to
  */
 function carryLinks(from, to) {
 	to.el = from.el;
 	to.component = from.component;
 	to.instance = from.instance;
+	if (from.controls) to.controls = from.controls;
 	if (typeof __PUZZLE_TAKEOVER__ === 'undefined' || __PUZZLE_TAKEOVER__) {
 		to.takeoverPreloaded = from.takeoverPreloaded;
 		to.takeoverFailed = from.takeoverFailed;
 	}
 }
 
-/** @param {ViewNode} vnode */
-function keepOutgoing(vnode) {
+/**
+ * A copy of `vnode` that holds every link it has now: its DOM, its component
+ * instance, and what a portal, live HTML or a `<Component>` range keeps.
+ * @param {ViewNode} vnode
+ * @returns {ViewNode}
+ */
+function linked(vnode) {
 	const copy = new ViewNode(vnode.tag, vnode.attrs, vnode.children);
 	carryLinks(vnode, copy);
 	if (vnode.tag === HTML_TAG) copy.nodes = vnode.nodes;
 	else if (vnode.tag === PORTAL_TAG) copy.portal = vnode.portal;
 	else if ((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) &&
 		vnode.tag === COMPONENT_SLOT_TAG) copy.slotEnd = vnode.slotEnd;
-	(outgoing ??= new Map()).set(vnode, copy);
+	return copy;
+}
+
+/** @param {ViewNode} vnode */
+function keepOutgoing(vnode) {
+	(outgoing ??= new Map()).set(vnode, linked(vnode));
 }
 
 // An old position is consumed once, so its snapshot is handed out once.
@@ -622,7 +637,7 @@ function partitionSlots(slotChildren) {
 	return { default: def ?? [], named };
 }
 
-// Call-site vnode → its mounted clone, so a cached row's control list (which
+// Call-site vnode → its mounted clone, so a reused row's control list (which
 // holds the call-site vnode, `el` never set) can reach the live element.
 /** @type {WeakMap<ViewNode, ViewNode>} */
 const slotClones = new WeakMap();
@@ -680,7 +695,7 @@ function stripSlotAttr(vnode) {
  * @returns {ViewNode}
  */
 function expandNode(vnode, parts) {
-	if (vnode.isText || vnode.isSlot) return vnode;
+	if (vnode.noSlot || vnode.isText || vnode.isSlot) return vnode;
 	// Inline-SVG seed (v1.14, D46): string children are verbatim markup, not a
 	// vnode array — no slot marker can live inside them, so return the node as-is.
 	if (typeof vnode.children === 'string') return vnode;
@@ -706,7 +721,10 @@ function expandNode(vnode, parts) {
 		parts.callSite = parentCallSite;
 		if (callSite.forwarded) out = [...(out ?? vnode.children), ...parts.snippetVnodes];
 	}
-	if (!out) return vnode;
+	if (!out) {
+		vnode.noSlot = true;
+		return vnode;
+	}
 
 	const clone = new ViewNode(vnode.tag, vnode.attrs, out);
 	carryLinks(vnode, clone);
@@ -753,7 +771,7 @@ function expandChildList(kids, parts) {
 					parts.callSite.forwarded = true;
 					// Forward every snippet even if a different marker in this wrapper already
 					// consumed it — snippet functions are reusable, and two consumers may stamp
-					// the same declaration. The original vnodes remain unmodified and uninvoked.
+					// the same declaration. Forwarding leaves the original vnodes as they are.
 					continue;
 				}
 				const snippet = parts.snippets && parts.snippets[markerName];
@@ -761,7 +779,7 @@ function expandChildList(kids, parts) {
 					if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 						warnSnippetShape(snippet, k.attrs.args || {}, markerName, parts.component);
 					}
-					const stampedNodes = snippet.attrs.fn(k.attrs.args || {});
+					const stampedNodes = stamp(snippet.attrs, k.attrs);
 					if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 						warnSnippetOutputMarker(stampedNodes, markerName, parts.component);
 					}
@@ -1082,6 +1100,39 @@ export function mount(vnode, parent, ref, ctx, owner = null) {
 }
 
 /**
+ * Have the next render of `owner`, and of every view above it, walk once
+ * (PuzzleView#__walk). This is the whole account of the walk; the places that
+ * take part point here.
+ *
+ * Why: a position whose child failed is filled again by the next patch that
+ * reaches it. patch() returns at a vnode that is the SAME object as last render
+ * (reuse), so it never reaches a position below a reused row, a kept stamp, a
+ * static subtree or slot content. That vnode can stand at any level up to the
+ * root: a list row around a wrapper whose slot content holds the child.
+ *
+ * Who marks: a view that fails (PuzzleView#__showErrorView) and a
+ * takeover-failed placeholder (mountComponent) mark the view whose patch owns
+ * the position and every view above it, through this function. An errorView
+ * retry marks only the owner it refreshes (PuzzleView's #makeRetry): the failed
+ * child is in the tree that owner patches.
+ *
+ * How it runs: a render takes the mark off its owner as it starts and holds it
+ * in `walking` for its own patch. In that patch reuse() declines every vnode
+ * that is not a live component, so the patch goes down through them, and
+ * declines a live component that is marked too: patchComponent's parent update
+ * renders it again (a wrapper with slot content), and its own walk goes on
+ * down. A live component with no mark is still reused. The walk ends at the
+ * failed component, where patch() mounts a fresh child or leaves the error
+ * view that holds the position. A patch of a vnode against itself changes
+ * nothing else: every compare sees equal values.
+ *
+ * @param {PuzzleView | null} owner
+ */
+export function walkFrom(owner) {
+	for (let view = owner; view; view = view.__parent) view.__walk = true;
+}
+
+/**
  * First encounter of a component vnode: instantiate with the owner's ctx and
  * mount it at this position. mount() is async (awaits data()); the child's
  * anchor placeholder holds the slot synchronously, so `vnode.el` is a stable
@@ -1107,15 +1158,17 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 		parent.insertBefore(placeholder, ref ?? null);
 		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)
 			devperfMutation();
+		// The next render mounts a fresh child here, as it does after any failed
+		// mount. This vnode may be the one that render gets again (a reused list
+		// row keeps it), so it must not stay marked. It may sit below a reused
+		// vnode too (walkFrom).
+		vnode.takeoverFailed = false;
+		walkFrom(owner);
 		return placeholder;
 	}
-	// A pinned instance that is already DESTROYED counts as absent (D170,
-	// identity short-circuit). Vnodes are reusable now: a cached row vnode (or a
-	// takeover-preloaded one, which is where a non-routed `instance` pin comes
-	// from) can be unmounted by a branch toggle — destroying its instance — and
-	// returned by the cache and mounted again later. Adopting the corpse would
-	// mount a view whose #destroyed latch makes mounted(), setState() and every
-	// refresh inert, with no diagnostic.
+	// A pinned instance that is already DESTROYED counts as absent. Adopting the
+	// corpse would mount a view whose #destroyed latch makes mounted(), setState()
+	// and every refresh inert, with no diagnostic.
 	// Construct fresh instead; `preloaded` follows, so the fresh instance runs its
 	// own created()/data() exactly as a first mount does.
 	const pinned = vnode.instance != null && !vnode.instance.isDestroyed ? vnode.instance : null;
@@ -1129,6 +1182,10 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 	const child = pinned ?? new vnode.tag(ctx);
 	child.__parent = owner;
 	vnode.component = child;
+	// A takeover pin is adopted once. A vnode that is mounted again (a list row
+	// keeps it) gets a fresh instance, as it does on a page with no takeover.
+	// Probed inline: esbuild does not fold `if (takeoverPreloaded)`.
+	if ((typeof __PUZZLE_TAKEOVER__ === 'undefined' || __PUZZLE_TAKEOVER__) && vnode.takeoverPreloaded) vnode.instance = null;
 	// A parked routed view (D30 conditional outlet) moves in instead of mounting.
 	if ((typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) && (placed(child), pinned?.element)) {
 		child.__moveTo(parent, ref);
@@ -1184,13 +1241,6 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 				);
 				child.__showErrorView?.(err, info);
 				vnode.instance = null;
-				// The next patch that remounts this position may receive the element
-				// above it as the SAME object (a cached row, slot content) — at any
-				// level up to the root: a list row around a wrapper whose slot content
-				// holds this child. So the owner's next render, and the next render of
-				// every view above it that mounted it, walks its reused vnodes once
-				// (PuzzleView#__walk).
-				for (let view = owner; view; view = view.__parent) view.__walk = true;
 				// Gated: ungated this would ADD the property outside the constructor in a
 				// non-takeover build — exactly the hidden-class transition the gate above
 				// exists to avoid.
@@ -1205,87 +1255,83 @@ function mountComponent(vnode, parent, ref, ctx, owner) {
 // ---- patch ------------------------------------------------------------------
 
 /**
+ * The identity short-circuit (D170): everything a vnode needs when it is the
+ * SAME object as last render. patch() asks here first, so this is the one list
+ * of those duties.
+ *
+ * The same object means the same `el`, the same attrs object, the same children
+ * array and the same component instance: there is nothing to compare, and the
+ * DOM already matches — the only way this position held this exact object last
+ * render is that this same object described it. This is what makes a list
+ * block's reused rows and the compiler's cached static subtrees free to
+ * reconcile (999 of 1,000 rows on a one-record edit).
+ *
+ * Returns false when the vnode needs patch()'s ordinary path after all: an
+ * element during a walk (walkFrom), or a component whose live child is missing,
+ * destroyed or marked for a walk. A live, unmarked component is reused during
+ * a walk too. Otherwise it does the work below and returns true.
+ *
+ * @param {ViewNode & { controls?: ViewNode[] | null }} vnode
+ * @param {PuzzleView | null} owner
+ * @returns {boolean}
+ */
+function reuse(vnode, owner) {
+	const live = vnode.component;
+	// A component vnode with no LIVE instance is not describing the DOM at all.
+	// Two shapes reach that state: a destroyed instance — a failed position
+	// holding a bare comment placeholder or an error view (D115/D145) — and a null
+	// one, which is mountComponent's `takeoverFailed` arm parking a comment without
+	// ever constructing a child. Both reach patch()'s
+	// `dead == null || dead.isDestroyed` arm, where a fresh child mounts at the
+	// placeholder.
+	// A REUSED row vnode is the object that would otherwise strand either
+	// shape: returning true forever means a retry (which works by asking the
+	// parent to re-render) can never mount a fresh child. Element vnodes carry
+	// `component === null` too, hence the tag test — one property read on the hot
+	// path, with the getter reached only for components.
+	//
+	// A failed component can also sit BELOW a reused vnode — `<li><Avatar/></li>`
+	// as a reused row, `<Card><div><Widget/></div></Card>` as slot content the
+	// wrapper splices back in by reference — and returning true there strands it
+	// just the same. So for the one render that walks (walkFrom), an element
+	// takes the ordinary path, and so does a LIVE component that is marked.
+	if (live === null) {
+		if (walking || typeof vnode.tag === 'function') return false;
+	} else {
+		if (live.isDestroyed || live.__walk) return false;
+		// A live component's `el` still has to be refreshed. patchComponent
+		// re-reads `newVnode.el = child.element` on every parent render because a
+		// child can REPLACE its root between renders (a component-mode skeleton
+		// whose real template root has a different tag is the common one), and
+		// patchKeyedChildren uses `newChild.el` both as the node it moves and as
+		// the next insertion ref. Skipping the refresh leaves a reused row
+		// pointing at a detached node, which the next reorder then splices back
+		// into the list.
+		vnode.el = live.element;
+		if (typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) placed(live);
+	}
+	// Controlled form values are the one thing the patcher re-asserts on every
+	// pass even when nothing changed, because the LIVE DOM can drift out of band
+	// (typing into a change-committed input, clicking a checkbox, an IME
+	// composition the bind guard is holding back).
+	reassertControls(vnode, owner);
+	return true;
+}
+
+/**
  * Patch oldVnode's DOM to match newVnode. Transfers `el` onto newVnode.
  * Falls back to replace when tag or key differ.
  *
  * @param {ViewNode} oldVnode
- * @param {ViewNode & { controls?: ViewNode[] | null }} newVnode (a cached list row
+ * @param {ViewNode & { controls?: ViewNode[] | null }} newVnode (a list row
  *   carries the `controls` its block collected — listBlock.js)
  * @param {Node} parent
  * @param {object} ctx
  * @param {PuzzleView | null} [owner]
  */
 export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
-	// Identity short-circuit (D170). The SAME vnode object on both
-	// sides means the same `el`, the same attrs object, the same children array
-	// and the same component instance: there is nothing to compare, and the DOM
-	// already matches — the only way this position held this exact object last
-	// render is that this same object described it. This is the line that makes a
-	// list block's cached rows and the compiler's cached static subtrees free to
-	// reconcile (999 of 1,000 rows on a one-record edit).
-	//
-	// COMPONENT vnodes need two things this fast path would otherwise skip.
-	//
-	// (1) A vnode with no LIVE instance is not describing the DOM at all, and must
-	// fall through to the ordinary path. Two shapes reach that state: a destroyed
-	// instance — a failed position holding a bare comment placeholder or an error
-	// view (D115/D145) — and a null one, which is mountComponent's `takeoverFailed`
-	// arm parking a comment without ever constructing a child. Both reach patch()'s
-	// `dead == null || dead.isDestroyed` arm below. A destroyed instance recovers
-	// there: a fresh child mounts at its placeholder. A takeover-failed vnode still
-	// carries its flag, so the same object only parks a new placeholder — its row
-	// stays blank until the row is rebuilt with a fresh vnode (its record changes).
-	// A CACHED row vnode is the object that would otherwise strand the destroyed
-	// shape: returning here forever means a retry (which works by asking the
-	// parent to re-render) can never mount a fresh child. Element vnodes carry
-	// `component === null` too, hence the tag test — one property read on the hot
-	// path, with the getter reached only for components.
-	//
-	// A failed component can also sit BELOW a reused vnode — `<li><Avatar/></li>`
-	// as a cached row, `<Card><div><Widget/></div></Card>` as slot content the
-	// wrapper splices back in by reference, `<li><Card><Widget/></Card></li>` with
-	// both — and returning there strands it just the same. The failure handler
-	// marks the owning view and every view above it, and an errorView retry marks
-	// the owner it refreshes, with the one-shot `__walk` flag. For that one render
-	// (`walking`) an element falls through to the ordinary path, and a
-	// LIVE component that is itself marked is patched through patchComponent, whose
-	// parent update re-renders it — a wrapper with slot content does — so its own
-	// walk continues down to the dead component and remounts it. A same-object
-	// patch changes nothing else: every compare sees equal values.
-	//
-	// (2) A live component's `el` still has to be refreshed. patchComponent
-	// re-reads `newVnode.el = child.element` on every parent render because a
-	// child can REPLACE its root between renders (a component-mode skeleton whose
-	// real template root has a different tag is the common one), and
-	// patchKeyedChildren uses `newChild.el` both as the node it moves and as the
-	// next insertion ref. Skipping the refresh leaves a cached row pointing at a
-	// detached node, which the next reorder then splices back into the list.
-	//
-	// The remaining carve-out is controlled form values — the one thing the
-	// patcher re-asserts on every pass even when nothing changed, because the LIVE
-	// DOM can drift out of band (typing into a change-committed input, clicking a
-	// checkbox, an IME composition the bind guard is holding back). A cached
-	// subtree carrying such controls arrives with the `controls` list the list
-	// block collected when it built the row; everything else has nothing to
-	// re-assert and reads `undefined` here.
-	if (oldVnode === newVnode) {
-		const live = newVnode.component;
-		if (live !== null ? !live.isDestroyed && !live.__walk : typeof newVnode.tag !== 'function' && !walking) {
-			if (live !== null) {
-				newVnode.el = live.element;
-				if (typeof __PUZZLE_HAS_CONDITIONAL_SLOT__ === 'undefined' || __PUZZLE_HAS_CONDITIONAL_SLOT__) placed(live);
-			}
-			// The `controls` list is what reaches controls under a cached ROW ROOT.
-			// It collects from the row vnode down, so a controlled row root is in its
-			// own list — hence `else`, never both. A cached control reached through an
-			// ORDINARY patch has no list of its own (slot expansion clones the row
-			// vnode, and the clone carries no `controls`), so it re-asserts itself
-			// here; a fresh row would have restored it through patchAttrs.
-			if (newVnode.controls) reassertControls(newVnode.controls, owner);
-			else if (newVnode.el) syncControl(newVnode.el, newVnode, owner);
-			return;
-		}
-	}
+	// The identity short-circuit (D170): reuse() holds each duty and its reason.
+	if (oldVnode === newVnode && reuse(newVnode, owner)) return;
 	// A reused vnode the incoming tree already placed elsewhere this pass: this
 	// position holds its outgoing copy (keepOutgoing).
 	if (outgoing !== null && oldVnode !== newVnode) oldVnode = outgoingOf(oldVnode);
@@ -1299,8 +1345,8 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 		// child's element getter always tracks its current root, so prefer it; fall
 		// back to vnode.el for non-component (or not-yet-mounted) vnodes.
 		const anchor = (oldVnode.isComponent && oldVnode.component?.element) || oldVnode.el;
-		// UNMOUNT FIRST (D170). Vnodes are no longer single-use: a list block's
-		// cached row and a `this.__c[n]` static subtree are the SAME OBJECT in the
+		// UNMOUNT FIRST (D170). Vnodes are not single-use: a list block's
+		// reused row and a `this.__c[n]` static subtree are the SAME OBJECT in the
 		// outgoing and the incoming tree. Mounting first would overwrite that
 		// object's `component`/`el` with the new instance and the new element, and
 		// the outgoing unmount would then destroy the vnode it finds — the NEW child
@@ -1370,6 +1416,10 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 			return;
 		}
 		patchComponent(oldVnode, newVnode);
+		// A row that holds a slot marker arrives as a clone, never as the same
+		// object. Its controls sit in the child's slot content, which the child
+		// places by reference, so only the row's list reaches them.
+		reassertControls(newVnode, owner);
 		return;
 	}
 
@@ -1451,8 +1501,10 @@ export function patch(oldVnode, newVnode, parent, ctx, owner = null) {
 	// was unchanged (patchAttrs skips it) or churned entirely — either way the
 	// selection can desync — and a range's new `value` was clamped to its old
 	// `max` when a later attr raised it in this same pass. Re-assert the
-	// controlled value once attrs and children have settled (SPEC §5).
-	syncControl(el, newVnode, owner);
+	// controlled value once attrs and children have settled (SPEC §5). A list
+	// row re-asserts its whole list: the children pass stops at every child that
+	// is the same object as last render, and a control can sit below one.
+	reassertControls(newVnode, owner);
 }
 
 /**
@@ -1540,7 +1592,7 @@ export function isControlTag(tag) {
  * Re-assert every controlled value in ONE element's attrs against the live DOM.
  * mount() and patch() run it for every element once attrs and children have
  * settled (a select's options, a range's min/max); the identity short-circuit
- * runs it for a cached subtree, which has no attr or children pass of its own.
+ * runs it for a reused vnode, which has no attr or children pass of its own.
  * Anything that is not a control returns on its tag, without touching the DOM.
  *
  * @param {Node} el the vnode's live element
@@ -1556,20 +1608,31 @@ function syncControl(el, vnode, owner) {
 }
 
 /**
- * The identity short-circuit's one piece of work (D170): a cached
- * subtree that was NOT rebuilt still has to re-assert its controlled form values
- * against the live DOM, exactly as a full patch would. The list block collected
- * these vnodes when it built the row, so the cost is O(controls), not O(row). A
- * vnode with no live element (its subtree was unmounted) is skipped.
+ * Re-assert the controlled form values a vnode answers for, against the live
+ * DOM, exactly as a full patch of it would. reuse() runs it for a vnode that
+ * was not patched at all, and patch() ends with it.
  *
- * @param {ViewNode[]} controls
+ * Every vnode answers for itself, and has nothing to do unless it is a
+ * control.
+ *
+ * A list row also answers for every control below it. The list block collected
+ * those vnodes into `controls` when it built the row (listBlock.js), so the
+ * cost is O(controls), not O(row). The list is the only thing that reaches a
+ * control below a child of the row that is itself reused: the patch stops at
+ * that child. A control with no live element (its subtree was unmounted) is
+ * skipped.
+ *
+ * @param {ViewNode & { controls?: ViewNode[] | null }} vnode
  * @param {PuzzleView | null} owner
  */
-function reassertControls(controls, owner) {
+function reassertControls(vnode, owner) {
+	if (vnode.el) syncControl(vnode.el, vnode, owner);
+	const controls = vnode.controls;
+	if (!controls) return;
 	for (let i = 0; i < controls.length; i++) {
-		const vnode = controls[i];
-		const el = vnode.el ?? slotClones.get(vnode)?.el;
-		if (el) syncControl(el, vnode, owner);
+		const control = controls[i];
+		const el = control.el ?? slotClones.get(control)?.el;
+		if (el) syncControl(el, control, owner);
 	}
 }
 
@@ -1658,7 +1721,7 @@ function sameNode(a, b) {
  * @param {PuzzleView} child the instance holding the revision snapshot
  * @returns {boolean}
  */
-function propsEqual(a, b, child) {
+export function propsEqual(a, b, child) {
 	if (!a || !b) return a === b;
 	const same = a === b;
 	const ak = Object.keys(a);
@@ -1675,6 +1738,36 @@ function propsEqual(a, b, child) {
 		}
 	}
 	return true;
+}
+
+/**
+ * Give a view that starts a deferred leave (unmount), and every view inside
+ * it, copies of its slot content and its tree.
+ *
+ * The tree outlives this pass and can hold slot content its caller keeps (a
+ * list row, a static cache). The next mount of those vnodes overwrites their
+ * links, so the teardown at the end of the leave must read copies. A vnode
+ * reached twice (in a tree, and in the slot content of a view inside it) gets
+ * one copy, so a view inside the tree that renders again patches copies
+ * against copies.
+ *
+ * @param {ViewManager} vm the view's manager
+ * @param {Map<ViewNode, ViewNode>} copies every copy this leave has made
+ */
+export function ownTree(vm, copies) {
+	/** @param {ViewNode} vnode */
+	const own = (vnode) => {
+		let copy = copies.get(vnode);
+		if (!copy) {
+			// The next mount may have come first in this pass (keepOutgoing).
+			copies.set(vnode, (copy = linked(outgoing !== null ? outgoingOf(vnode) : vnode)));
+			if (typeof copy.children !== 'string') copy.children = copy.children.map(own);
+			copy.component?.__own(copies);
+		}
+		return copy;
+	};
+	vm.slotChildren = vm.slotChildren.map(own);
+	vm.currentTree &&= own(vm.currentTree);
 }
 
 // A selection swap also destroys descendants whose rendered root is another
@@ -1773,13 +1866,14 @@ function unmount(vnode, immediate = false) {
 		// rule for the router's leave paths, which never come through here.
 		if (!((typeof __PUZZLE_HAS_COMPONENT_SLOT__ === 'undefined' || __PUZZLE_HAS_COMPONENT_SLOT__) && immediateUnmount) &&
 			child.__isMounted && (child.animations?.out || child.__hasHideHooks)) {
+			child.__own(new Map());
 			child.destroyAnimated();
 		} else {
 			child.destroy();
 		}
 		// Drop the links to the instance this vnode just gave up (D170, identity
-		// short-circuit). A vnode is no longer single-use: the same object can come
-		// back from a list block's row cache or a static cache and be MOUNTED
+		// short-circuit). A vnode is not single-use: the same object can come
+		// back from a list block or a static cache and be MOUNTED
 		// again, and mountComponent must then construct a fresh instance rather
 		// than adopt the destroyed one it carried out. Nulling here is the cheap
 		// half of that contract (the destroyed-instance guard in mountComponent is
@@ -2122,6 +2216,49 @@ function keyIndex(children) {
  * @param {Node | null} [tail]
  */
 function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = null) {
+	// Checked before anything else, so a pass that ends early still warns.
+	if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
+		// tag -> Set<rawKey>, the partition keyIndex uses
+		const seen = new Map();
+		for (const { tag, key } of newChildren) {
+			if (key == null) continue;
+			let keys = seen.get(tag);
+			if (!keys) seen.set(tag, (keys = new Set()));
+			if (keys.has(key)) warnDuplicateKey(key);
+			else keys.add(key);
+		}
+	}
+
+	// Nothing moved: the same number of children, and each one is the same object
+	// as last render or a rebuilt vnode in its old place. That needs no pairing,
+	// no key map and no move pass. Each child is patched against the old child at
+	// its own index, back to front, the order the last pass below patches in.
+	//
+	// The first loop only reads shape, so a mismatch found late leaves nothing
+	// patched. What a child needs is asked at its own turn in the second loop:
+	// patching one child can change another (an afterUpdate() that flushes the
+	// store can destroy a sibling). A move, an insert, a removal or a `flip` row
+	// (rows below one that grew must animate) takes the full path.
+	if (oldChildren.length === newChildren.length) {
+		let i = newChildren.length;
+		while (i--) {
+			const old = oldChildren[i];
+			const child = newChildren[i];
+			// A different vnode with an `el` is a mounted one off its old place: it
+			// moved, as the `shifted` test below reads it.
+			if (
+				'flip' in child.attrs ||
+				(old !== child && (old.key !== child.key || old.tag !== child.tag || child.el != null))
+			) {
+				break;
+			}
+		}
+		if (i < 0) {
+			for (i = newChildren.length; i--; ) patch(oldChildren[i], newChildren[i], el, ctx, owner);
+			return;
+		}
+	}
+
 	/** @type {Map<unknown, Map<unknown, number>> | null} */
 	let oldKeyed = null;
 	let offset = 0; // old index - new index of the last keyed pair
@@ -2129,8 +2266,6 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	let shifted = false;
 	/** @type {Set<ViewNode> | null} */
 	let reused = null;
-	/** @type {Map<unknown, Set<unknown>> | null} */
-	let seenNewKeys = null; // dev-only duplicate-key detection: tag -> Set<rawKey>
 	// FLIP fast path (D85): one property check per new child during the pairing
 	// map we already run. Lists without any `flip` attr never call into flip.js
 	// — zero measurements, zero extra passes.
@@ -2165,13 +2300,6 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 	const pairChild = (newChild, i) => {
 		if (!hasFlip && 'flip' in newChild.attrs) hasFlip = true;
 		if (newChild.key != null) {
-			if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
-				seenNewKeys ??= new Map();
-				let seen = seenNewKeys.get(newChild.tag);
-				if (!seen) seenNewKeys.set(newChild.tag, (seen = new Set()));
-				if (seen.has(newChild.key)) warnDuplicateKey(newChild.key);
-				else seen.add(newChild.key);
-			}
 			const old = oldChildren[i + offset];
 			const at =
 				old?.key === newChild.key && old.tag === newChild.tag
@@ -2206,7 +2334,6 @@ function patchKeyedChildren(el, oldChildren, newChildren, ctx, owner, tail = nul
 		const old = new Set(oldChildren);
 		reused = new Set(newChildren.filter((c) => c.key == null && old.has(c)));
 		cursor = offset = 0;
-		seenNewKeys = null;
 		pos = newChildren.map(pairChild);
 	}
 

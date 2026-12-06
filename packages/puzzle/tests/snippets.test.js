@@ -3,14 +3,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PuzzleView } from '../client-runtime/views/PuzzleView.js';
 import { ViewNode, SLOT_TAG, SNIPPET_TAG } from '../client-runtime/views/ViewNode.js';
 import { expandSlots } from '../client-runtime/views/viewManager.js';
+import { stamp } from '../client-runtime/views/listBlock.js';
 import { serialize } from '../client-runtime/ssg/serialize.js';
+import { RENDER_REV } from '../client-runtime/renderRev.js';
 
 const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
 const text = (value) => new ViewNode('text', { value });
 const comp = (View, props = {}, children = []) => new ViewNode(View, props, children);
 const marker = (name, args, fallback = []) =>
 	new ViewNode(SLOT_TAG, { ...(name ? { name } : {}), ...(args ? { args } : {}) }, fallback);
-const snippet = (fits, params, fn) => new ViewNode(SNIPPET_TAG, { fits, params, fn });
+// A snippet's `fn` takes the stamp's state. The marker's arguments are at `a`.
+const snippet = (fits, params, body) =>
+	new ViewNode(SNIPPET_TAG, { fits, params, fn: (s) => body(s.a) });
 
 const mounted = [];
 const container = () => {
@@ -66,6 +70,40 @@ describe('snippets — runtime join (D166)', () => {
 		]);
 		expect(el.querySelector('aside').textContent).toBe('default:Core');
 		expect(el.querySelectorAll('#snippet')).toHaveLength(0);
+	});
+
+	it('hands a snippet written by hand a new state for every stamp: the arguments at `a`, and `c` for what the body caches', async () => {
+		const users = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Grace' }];
+		const group = { title: 'Core' };
+		const states = [];
+		const view = new Regions();
+		mounted.push(view);
+		await view.mount(container(), {
+			props: { users, group },
+			children: [
+				new ViewNode(SNIPPET_TAG, {
+					fits: 'row',
+					params: ['user'],
+					fn: (s) => {
+						states.push(s);
+						return [text(s.a.user.name)];
+					},
+				}),
+			],
+		});
+
+		expect(states).toEqual([
+			{ a: { user: users[0], group }, c: [] },
+			{ a: { user: users[1], group }, c: [] },
+		]);
+		expect(states[0].a.user).toBe(users[0]);
+		expect(states[1].c).not.toBe(states[0].c);
+
+		// The next render stamps again, and no stamp gets an earlier state.
+		view.refresh();
+		view.flushUpdates();
+		expect(states).toHaveLength(4);
+		expect(new Set(states).size).toBe(4);
 	});
 
 	it('stamps fresh vnodes for every keyed row and patches one changed stamp independently', async () => {
@@ -593,6 +631,48 @@ describe('snippets — development diagnostics', () => {
 		expect(warn).toHaveBeenCalledWith(
 			'[puzzle] snippet fits slot "row" returned a composition marker — markers inside <Snippet> bodies are compile errors and belong in the component\'s own template'
 		);
+	});
+});
+
+describe('snippets — the nodes a marker keeps', () => {
+	// The values are stored before the body runs, so only the missing nodes say
+	// that the body still has to be rendered.
+	it('renders the body again on the next stamp when it threw', () => {
+		let fail = false;
+		const row = {
+			params: ['label'],
+			in: (s, v) => (v[0] = s.a.label),
+			fn: (s) => {
+				if (fail) throw new Error('body failed');
+				return [text(s.a.label)];
+			},
+		};
+		const st = {};
+		const at = (label) => stamp(row, { args: { label }, st });
+
+		at('a');
+		fail = true;
+		expect(() => at('b')).toThrow('body failed');
+		fail = false;
+
+		expect(at('b')[0].attrs.value).toBe('b');
+	});
+
+	// The revisions the cell stored go with the declaration that stored them.
+	// `form` stands for a `createForm` controller (D192): it has no revision
+	// until its first change gives it 1, the number the first declaration left
+	// at that place. The new build must still see the change.
+	it('compares with nothing of another declaration when one takes the cell', () => {
+		const st = {};
+		const hands = () => ({ params: [], p: 1, in: (s, v) => (v[0] = s.a.item), fn: () => [text('x')] });
+		stamp(hands(), { args: { item: { [RENDER_REV]: 1 } }, st });
+
+		const form = {};
+		const next = hands();
+		const before = stamp(next, { args: { item: form }, st });
+		form[RENDER_REV] = 1;
+
+		expect(stamp(next, { args: { item: form }, st })).not.toBe(before);
 	});
 });
 

@@ -20,7 +20,7 @@
  *   data() read a written key through getData()/getState() (D23)
  */
 
-import { ViewManager, releasePins, moveManager, passes } from './viewManager.js';
+import { ViewManager, releasePins, moveManager, ownTree, passes, walkFrom } from './viewManager.js';
 import { playAnimation, prefersReducedMotion, isValidSpec, warnOnceForSpec } from './animate.js';
 import { observeVisible } from './visibility.js';
 import { registerView, unregisterView } from '../devstate.js';
@@ -192,12 +192,12 @@ export class PuzzleView {
 	// overlays state); a LATER setState wins over the derived value for that key until
 	// the next commit (setState writes #data directly). getData() hands out copies, so
 	// nothing outside the class holds #data and a commit can replace it.
-	/** @type {Record<string, any>} */
-	#data = {};
-	/** @type {Record<string, any>} */
-	#state = {};
-	/** @type {Record<string, any>} */
-	#derived = {};
+	/** @type {Record<string, any> | undefined} */
+	#data;
+	/** @type {Record<string, any> | undefined} */
+	#state;
+	/** @type {Record<string, any> | undefined} */
+	#derived;
 	#params = {};
 	/** @type {any} */
 	#props = {};
@@ -416,8 +416,8 @@ export class PuzzleView {
 	 * its position, which for slot content is the component that renders the
 	 * slot, not the template that wrote it. Set by the ViewManager before the
 	 * child's first data() run (and by the prerender walks). share() (D197) walks
-	 * it to find sharing ancestors, and a failed mount walks it to mark every
-	 * view above for a re-walk (D170). Null for a root view.
+	 * it to find sharing ancestors, and a failure marks every view on it for a
+	 * walk (viewManager's walkFrom). Null for a root view.
 	 *
 	 * INTERNAL, like `__walk`; declared so every view keeps one hidden class.
 	 *
@@ -433,51 +433,25 @@ export class PuzzleView {
 	 * entirely. Declared as a field, not lazily, so every view keeps one hidden
 	 * class whether or not its template has cached sites.
 	 *
+	 * A slot marker outside a list that hands over arguments keeps its cell here
+	 * too (`st: (this.__c[n] ??= {})`, listBlock's `stamp`).
+	 *
 	 * INTERNAL, like `__ref`/`__bind`: part of the compiler-facing surface, never
 	 * spelled in a template, not public typed API.
 	 *
-	 * @type {ViewNode[]}
+	 * @type {object[]}
 	 */
 	__c = [];
 
 	/**
-	 * Render counter (D170). Bumped once per render pass, in #computeDirty — the
-	 * one place that sees every render() and renderSkeleton() this view performs.
-	 * A list block records it at each invocation: the root dirty mask is a
-	 * PER-RENDER delta, so a block that was not invoked in the immediately
-	 * preceding render (its `{#if}` was false, or its enclosing row was cached)
-	 * never saw the bits that flipped meanwhile and must rebuild every row on its
-	 * next invocation.
+	 * One-shot flag (D170): this view's next render walks the vnodes it would
+	 * reuse, down to a child that failed below one. viewManager's walkFrom sets
+	 * it and holds the account; an errorView retry (#makeRetry) sets it on the
+	 * owner it refreshes. The render takes it off as it starts.
 	 *
-	 * INTERNAL, like `__c`. Declared as a field so every view keeps one hidden
-	 * class, and so a view that renders outside #renderNowInner (the prerender and
-	 * takeover passes, which build a tree directly) leaves it at 0 and changes
-	 * nothing for the blocks it runs.
-	 */
-	__rgen = 0;
-
-	/**
-	 * One-shot "walk, don't short-circuit" flag (D170). patch() returns at an
-	 * element vnode that is the SAME object on both sides — a cached list row, a
-	 * static subtree, or slot content a wrapper splices back in by reference — so
-	 * a child component whose mount failed somewhere below it is never revisited.
-	 * The failure handler (viewManager's mountComponent) sets this on the view whose
-	 * patch owns the failed position and on every view above it; an errorView retry
-	 * (#makeRetry) sets it on the owner it refreshes. The view's next render
-	 * consumes it as it starts and walks every element vnode, re-rendering a live
-	 * child that is marked too, until the walk reaches the destroyed child and
-	 * patch() mounts a fresh one.
-	 *
-	 * INTERNAL, like `__rgen`; declared so every view keeps one hidden class.
+	 * INTERNAL, like `__c`; declared so every view keeps one hidden class.
 	 */
 	__walk = false;
-
-	// Previous values of `constructor.__roots` — the top-level data() keys some
-	// loop body in this template reads (D170, root dirty mask). Null until the
-	// first render, which reports every root dirty. Only a view whose compiled
-	// class carries __roots ever allocates it.
-	/** @type {unknown[] | null} */
-	#prevRoots = null;
 
 	/** @param {Record<string, any>} [ctx] { store, router, formatters, idle } (SPEC §10) */
 	constructor(ctx = {}) {
@@ -531,8 +505,8 @@ export class PuzzleView {
 	setState(key, value) {
 		if (this.#destroyed || this.#leaving) return;
 		const patch = typeof key === 'object' && key !== null ? key : { [/** @type {string} */ (key)]: value };
-		Object.assign(this.#state, patch);
-		Object.assign(this.#data, patch);
+		Object.assign(this.#state ??= {}, patch);
+		Object.assign(this.#data ??= {}, patch);
 		// A write to a key the last committed data() read re-runs data() with the
 		// render (D23). A write made while data() itself is running never does: the
 		// run in progress already sees it, and re-running would loop.
@@ -769,6 +743,16 @@ export class PuzzleView {
 	}
 
 	/**
+	 * INTERNAL: this view, or a view around it, starts a deferred leave
+	 * (viewManager's ownTree).
+	 * @param {Map<ViewNode, ViewNode>} copies
+	 */
+	__own(copies) {
+		// No manager: mount() threw before it made one (development reads `events` first).
+		if (this.#vm) ownTree(this.#vm, copies);
+	}
+
+	/**
 	 * Reference-stable derived value (v1.29, D64; constellation/doc/DOC-SPEC.md §32).
 	 * Per-instance cache keyed by `key`: returns the previously cached value while
 	 * `deps` (an array) matches the prior call for that key positionally by
@@ -966,7 +950,11 @@ export class PuzzleView {
 			store.set(memoKey, fn);
 		}
 		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
-			if (target != null) {
+			// Not during a proof build (listBlock.js, proof mode): it builds a reused
+			// row a second time to compare, and a target it binds was not bound by
+			// this render. The memo above is shared on purpose — the compare needs
+			// the very function a real build gets.
+			if (target != null && !this.__proving) {
 				const last = (this.#bindMemberLast ??= new Map());
 				const previous = last.get(memoKey);
 				const pending = this.#bindMemberPending?.get(memoKey);
@@ -1119,6 +1107,8 @@ export class PuzzleView {
 
 		const placeholder = this.#vm?.plantFailurePlaceholder();
 		this.ctx.router?.__failedView?.(this);
+		// The position may sit below a vnode the next render reuses.
+		walkFrom(this.__parent);
 		this.destroy();
 		if (placeholder) this.__failedPlaceholder = placeholder;
 
@@ -1203,17 +1193,11 @@ export class PuzzleView {
 			this.#errorView = null;
 			face.destroy();
 			const owner = this.__parent;
-			// A failed child under a REUSED element vnode is unreachable by an
-			// ordinary refresh (D170): a cached list row, or slot content the owner
-			// (a wrapper) splices back in by reference, is the same object on both
-			// sides, the owner's patch takes the identity short-circuit at it, and the
-			// destroyed child underneath is never revisited — the face would vanish
-			// and data() would never re-run. Make the owner's next patch walk those
-			// elements for this one render. The owner alone: refresh() re-renders it
-			// directly, and the failed child is in the tree it patches, so no view
-			// above it needs to walk. (Bumping the owner's render counter would
-			// rebuild only rows of blocks the OWNER runs; slot content belongs to the
-			// caller's blocks, or to none.)
+			// An ordinary refresh does not reach a failed child below a vnode the
+			// owner reuses, so the owner's next render walks (viewManager's
+			// walkFrom). The owner alone: refresh() re-renders it directly, and the
+			// failed child is in the tree it patches, so no view above it needs to
+			// walk.
 			if (owner) owner.__walk = true;
 			try {
 				await owner?.refresh();
@@ -2894,12 +2878,6 @@ export class PuzzleView {
 		const isUpdate = this.#mounted;
 
 		if (isUpdate) this.beforeUpdate();
-		// Root dirty mask (D170) — computed AFTER beforeUpdate(), which is
-		// user code that may setState() into #data, and before render() reads it.
-		// `Class.__roots` is emitted only when some loop body in this template reads
-		// a top-level data() key, so a template without loops (or whose loops read
-		// nothing from the parent scope) skips all of this and leaves the mask 0.
-		this.#computeDirty();
 		// Before the first loaded swap, a declared skeleton stands in for the real
 		// template (v1.8, D39) — only created()-seeded state is readable there.
 		// renderSkeleton is compiled from <puzzle-skeleton> and attached by
@@ -2946,54 +2924,6 @@ export class PuzzleView {
 	}
 
 	/**
-	 * Which of this template's loop-read roots changed since the last render
-	 * (D170, root dirty mask). Bit `i` is index `i` of `Class.__roots`; the list
-	 * blocks are the only consumers, through `(view.__dirty & meta.roots) !== 0`.
-	 *
-	 * Primitives compare by `!==`. Anything object-typed (or a function) counts as
-	 * dirty unconditionally: it can be mutated in place, and a loop body reading
-	 * `selected.id` off a rebuilt object must not be cached against a stale row.
-	 * The FIRST render reports every bit set (-1), because no row has been built
-	 * against any of these values yet.
-	 *
-	 * The compiler caps `__roots` at 31 entries (bits 0–30 of a signed 32-bit
-	 * AND); a site reading a root past the cap is compiled `volatile` — always
-	 * dirty — so no bit ever wraps onto another root's.
-	 */
-	#computeDirty() {
-		// One bump per render pass, BEFORE the `__roots` bail-out: a template whose
-		// loops read no parent root emits no `__roots` but still has blocks, and they
-		// need the counter to tell a render they missed from one they ran in.
-		this.__rgen++;
-		const roots = /** @type {{ __roots?: string[] }} */ (this.constructor).__roots;
-		if (!Array.isArray(roots)) {
-			this.__dirty = 0;
-			return;
-		}
-		const data = this.#data;
-		const prev = this.#prevRoots;
-		if (prev === null) {
-			const first = new Array(roots.length);
-			for (let i = 0; i < roots.length; i++) first[i] = data[roots[i]];
-			this.#prevRoots = first;
-			this.__dirty = -1;
-			return;
-		}
-		let mask = 0;
-		for (let i = 0; i < roots.length; i++) {
-			const value = data[roots[i]];
-			if (
-				value !== prev[i] ||
-				(value !== null && (typeof value === 'object' || typeof value === 'function'))
-			) {
-				mask |= 1 << i;
-			}
-			prev[i] = value;
-		}
-		this.__dirty = mask;
-	}
-
-	/**
 	 * The instrumented span of one render: build the tree, then patch it in (or
 	 * empty the view's DOM when a hand-written render() returns null). Everything
 	 * between devperfRenderPrepare and devperfRenderEnd lives here so #renderNow can
@@ -3004,7 +2934,7 @@ export class PuzzleView {
 	 * @param {[PuzzleView, ReadRecord][] | undefined} readers
 	 */
 	#renderSpan(preparedTree, showSkeleton, readers) {
-		// Static-cache accounting (D170 §3.3), dev-only: how many `__c` sites this
+		// Static-cache accounting (D170), dev-only: how many `__c` sites this
 		// instance held before the tree was built, so the span can report how many
 		// this render had to ALLOCATE. Both reads sit inside the probe, so
 		// production keeps neither.

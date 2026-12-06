@@ -1,0 +1,19 @@
+<puzzle-view>
+  <div>
+    {#for item in items}
+      <ul><Slot name="row" item={ item } /></ul>
+    {/for}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// A list that leaves the content of each row to its caller: one slot marker
+// per row, handed the item.
+export default class CellList extends PuzzleView {
+  data({ props }) {
+    return { items: props.items };
+  }
+}
+</script>

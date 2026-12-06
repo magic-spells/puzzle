@@ -219,47 +219,31 @@ func TestThisSafetyNet(t *testing.T) {
 func TestLoweringFacts(t *testing.T) {
 	row := scopeMap{"todo": "s.item", "i": "s.i"}
 	type want struct {
-		fields                          string
-		deep, whole, opaque, bareInCall bool
-		roots                           string
-		volatile                        bool
+		local bool // `todo` is read as the row's binding
+		data  bool // view data is read
 	}
 	cases := []struct {
 		src  string
 		want want
 	}{
-		{"todo.text", want{fields: "text"}},
-		{"todo?.text", want{fields: "text"}},
-		{"(todo).text", want{fields: "text"}},
-		{"todo.author.name", want{deep: true}},
-		{"todo.text.trim()", want{deep: true}},
-		{"todo.tags.at(0)", want{deep: true}},
-		{"todo.at(0)", want{deep: true}},
-		{"todo[k]", want{deep: true, roots: "k"}},
-		{"todo", want{whole: true}},
-		{"fmt(todo)", want{opaque: true, bareInCall: true}},
-		{"todo + 1", want{opaque: true}},
-		{"`${todo}`", want{opaque: true}},
-		{"[todo]", want{opaque: true}},
-		{"items.filter(t => t.id === todo.id)", want{fields: "id", roots: "items"}},
-		{"items.filter(todo => todo.done)", want{roots: "items"}},
-		{"timeago(todo.at)", want{fields: "at", volatile: true}},
-		{"todo.size", want{fields: "size"}},
-		{"todo.tags.length", want{deep: true}},
-		{"a.b + c[d]", want{roots: "a,c,d"}},
+		{"todo.text", want{local: true}},
+		{"todo?.text", want{local: true}},
+		{"(todo).text", want{local: true}},
+		{"todo.text.trim()", want{local: true}},
+		{"todo[k]", want{local: true, data: true}},
+		{"todo", want{local: true}},
+		{"fmt(todo)", want{local: true}},
+		{"todo + 1", want{local: true}},
+		{"`${todo}`", want{local: true}},
+		{"[todo]", want{local: true}},
+		{"items.filter(t => t.id === todo.id)", want{local: true, data: true}},
+		{"items.filter(todo => todo.done)", want{data: true}},
+		{"a.b + c[d]", want{data: true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.src, func(t *testing.T) {
 			f := lowerFacts(t, tc.src, row)
-			r := f.locals["todo"]
-			if r == nil {
-				r = &localRead{}
-			}
-			got := want{
-				fields: strings.Join(r.fields, ","), deep: r.deep, whole: r.whole,
-				opaque: r.opaque, bareInCall: r.bareInCall,
-				roots: strings.Join(f.roots, ","), volatile: f.volatileRead,
-			}
+			got := want{local: f.locals["todo"], data: f.dataRead}
 			if got != tc.want {
 				t.Errorf("facts(%q)\n  got  %+v\n  want %+v", tc.src, got, tc.want)
 			}

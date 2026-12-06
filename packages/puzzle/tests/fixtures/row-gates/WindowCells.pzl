@@ -1,0 +1,24 @@
+<puzzle-view>
+  <div>
+    <h1>{ title }</h1>
+    <VirtualList items={ rows } rowHeight={ 40 } height={ 680 } itemKey="id" label="Rows">
+      <Snippet fits="row" item index><Cell row={ item } at={ index } @pick={ pick(item.id) }><b class={ item.id === selected ? 'on' : null }>{ item.label }</b></Cell></Snippet>
+    </VirtualList>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import VirtualList from './VirtualList.compiled.js';
+import Cell from './Cell.compiled.js';
+
+// StampCells over the registry's virtual-list piece, which shows 28 rows at
+// these sizes. The row component is also handed the row's index.
+export default class WindowCells extends PuzzleView {
+  created() {
+    this.setState({ selected: null, title: 'Rows' });
+  }
+
+  events = { pick: (id) => this.setState({ selected: id }) };
+}
+</script>

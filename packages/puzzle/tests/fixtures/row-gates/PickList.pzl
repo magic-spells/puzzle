@@ -1,0 +1,21 @@
+<puzzle-view>
+  <div>
+    {#for field in fields}
+      <select value={ field.value } @change={ keep }><Slot name="options" field={ field } /></select>
+    {/for}
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// A list of selects whose options the caller draws. Each row is the <select>
+// itself, and its handler turns every pick down.
+export default class PickList extends PuzzleView {
+  data({ props }) {
+    return { fields: props.fields };
+  }
+
+  events = { keep: () => {} };
+}
+</script>

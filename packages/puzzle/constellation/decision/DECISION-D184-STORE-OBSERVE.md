@@ -9,8 +9,8 @@ connections:
   - DOC-RELEASE-SURFACE
   - DECISION-D161-AUTO-FETCHING-FINDS
   - DECISION-D112-STORE-ID-KEY-NORMALIZATION
-verified_at: '2026-11-29T03:28:53.164Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D184 — store.observe
@@ -20,6 +20,7 @@ verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 Code outside a view (an agent bridge, an app service, a test) needs to know when records change. The subscription graph's only other entry is `withTracking`, which resets a subscriber's keys transactionally on every run and, on an adapter app, makes a tracked miss fetch. Code outside a view wants neither.
 
 ## Decision
+
 
 ```js
 const stop = store.observe('task', fn);      // any task created, updated or removed
@@ -32,8 +33,8 @@ const stop = store.observe('task', id, fn);  // one record
 - **The callback runs untracked**: the wrapper saves `_tracking`/`_trackingAdded`, nulls both around `fn()`, and restores them in a `finally`. A flush can land while an async `data()` is paused at an `await` with `_tracking` still naming its view; without this, reads inside the callback would subscribe that view and cause spurious refreshes.
 - Delivery is the existing batched flush (D63): `fn()` runs with no arguments, at most once per flush, errors and rejected thenables logged and isolated like any subscriber.
 - Each call wraps `fn` in its own closure, so observing the same function twice yields two independent observations. `stop()` drops exactly that (key, wrapper) link through `_dropSubscription`, is idempotent, and takes effect inside the current flush: delivery re-checks key membership at call time.
-- The record key is `type + REC_SEP + id` (a space), exactly as `_findOneLocal` subscribes and `_notify` emits it. String concatenation prints `7` and `'7'` the same, so the D112 number/string-insensitivity holds; an observed record that does not exist yet fires when it is created.
-- `_notify(type, id)` stamps both the collection key and the record key on every path (create, `update()` via `recordChanged`, upsert, save reconciliation, `removeRecord`), so a type observation fires on create, update and remove, and a record observation on its own create, update and remove.
+- The record key is `type + REC_SEP + id` (a space), exactly as `_findOneLocal` subscribes and the flush spells it. String concatenation prints `7` and `'7'` the same, so the D112 number/string-insensitivity holds; an observed record that does not exist yet fires when it is created.
+- `_notify(type, id)` queues both the collection key and the changed record on every path (create, `update()` via `recordChanged`, upsert, save reconciliation, `removeRecord`); the flush spells the record's key ([[DECISION-D207-RECORD-PENDING-ENTRY]]). So a type observation fires on create, update and remove, and a record observation on its own create, update and remove.
 - A non-string type, a non-function callback, or a null/undefined id in the three-argument form throws in development (`__PUZZLE_DEV__`).
 - DevTools `snapshot:subscriptions` reports an observer as the literal `'fn'`, the wire id for function subscribers.
 

@@ -1,0 +1,23 @@
+<puzzle-view>
+  <table>
+    {#for message in messages}
+      <tr>
+        <td>{ message.subject }</td>
+        <td>{ stamp(message.subject) }</td>
+      </tr>
+    {/for}
+  </table>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+
+// The planted fault of tests/list-proof.test.js: a store-record row that calls
+// `stamp`, an app function the test registers, which does not give the same
+// answer twice.
+export default class Inbox extends PuzzleView {
+  data() {
+    return { messages: this.ctx.store.findMany('message') };
+  }
+}
+</script>

@@ -25,7 +25,9 @@ import LazyCardHost from './fixtures/lazy-fallback/LazyCardHost.compiled.js';
 
 const h = (tag, attrs = {}, children = []) => new ViewNode(tag, attrs, children);
 const text = (value) => new ViewNode('text', { value });
-const snippet = (fits, params, fn) => new ViewNode(SNIPPET_TAG, { fits, params, fn });
+// A snippet's `fn` takes the stamp's state. The marker's arguments are at `a`.
+const snippet = (fits, params, body) =>
+	new ViewNode(SNIPPET_TAG, { fits, params, fn: (s) => body(s.a) });
 
 const mounted = [];
 const container = () => {
@@ -38,6 +40,7 @@ afterEach(() => {
 	for (const view of mounted.splice(0)) view.destroy();
 	document.body.replaceChildren();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 // `probe` counts every evaluation of the `note` fallback body, `probeName`
@@ -98,7 +101,9 @@ describe('lazy marker fallbacks (D141)', () => {
 		expect(objectWarnings(warn)).toEqual([]);
 	});
 
-	it('builds an unfilled fallback once per marker and reuses it for a clean cached row', async () => {
+	it('builds an unfilled fallback once per marker, and not again for a reused row', async () => {
+		// Proof mode would build the fallback of a reused row again, and be counted.
+		vi.stubGlobal('__PUZZLE_PROVE_ROWS__', undefined);
 		const { formatters, probe, probeName } = probeFormatters();
 		const rows = new LazyRows({ formatters });
 		mounted.push(rows);
@@ -112,14 +117,15 @@ describe('lazy marker fallbacks (D141)', () => {
 		expect(probeName).toHaveBeenCalledTimes(2);
 		const firstName = el.querySelector('.lazy-name');
 
-		// setState re-renders without re-running data(). The `rows` loop wraps each
-		// item in a plain object, so the list block rebuilds those rows and their
-		// fallbacks. The primitive `names` rows are clean: the block hands back the
-		// same cached row vnodes, and each marker's fallback — built once, on first
-		// use — keeps its vnode identity, so there is no rebuild and no DOM churn.
+		// setState re-renders without re-running data(). No row of either loop
+		// shows a value that changed, so the block hands back the same row
+		// vnodes, and each marker's fallback — built once, on first use — keeps its
+		// vnode identity, so there is no rebuild and no DOM churn. (Until the rows
+		// were compared by the values they show, the `rows` loop, whose items are
+		// plain objects, built its rows and their fallbacks again: 4 calls.)
 		rows.setState('unrelated', 1);
 		rows.flushUpdates();
-		expect(probe).toHaveBeenCalledTimes(4);
+		expect(probe).toHaveBeenCalledTimes(2);
 		expect(probeName).toHaveBeenCalledTimes(2);
 		expect(el.querySelector('.lazy-name')).toBe(firstName);
 		expect(names(el)).toEqual(['name:x', 'name:y']);
@@ -147,6 +153,8 @@ describe('lazy marker fallbacks (D141)', () => {
 	});
 
 	it('builds a deferred fallback when a later render leaves the position unfilled', async () => {
+		// Proof mode would build the fallback of a reused row again, and be counted.
+		vi.stubGlobal('__PUZZLE_PROVE_ROWS__', undefined);
 		const { formatters, probe, probeName } = probeFormatters();
 
 		class Host extends PuzzleView {

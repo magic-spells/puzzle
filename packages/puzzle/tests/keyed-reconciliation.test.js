@@ -234,7 +234,7 @@ describe('two {#for} loops in one element — each old child is claimed once', (
 		expect(p.children[0]).toBe(first);
 	});
 
-	it('two record loops whose ids overlap, rows cached by listRows', () => {
+	it('two record loops whose ids overlap, rows reused by listRows', () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		class Admin extends PuzzleModel {
 			static schema = { id: Puzzle.number().primary(), name: Puzzle.string() };
@@ -251,11 +251,12 @@ describe('two {#for} loops in one element — each old child is claimed once', (
 		// </ul>
 		// `view` stands in for the compiled view's `this`, which holds the row blocks.
 		const view = {};
-		const META = { key: ViewNode.keyOf, fields: ['name'] };
+		const META = { key: ViewNode.keyOf };
+		const name = (s, v) => (v[0] = s.item.name);
 		const people = (admins, users) =>
 			h('ul', {}, [
-				...__l(view, view, 0, admins, (s) => h('li', { key: s.k, class: 'admin' }, [text(s.item.name)]), META),
-				...__l(view, view, 1, users, (s) => h('li', { key: s.k, class: 'user' }, [text(s.item.name)]), META),
+				...__l(view, view, 0, admins, (s) => h('li', { key: s.k, class: 'admin' }, [text(s.item.name)]), META, name),
+				...__l(view, view, 1, users, (s) => h('li', { key: s.k, class: 'user' }, [text(s.item.name)]), META, name),
 			]);
 
 		// [admin ids, user ids] per render; the second render changes nothing.

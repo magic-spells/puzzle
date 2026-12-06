@@ -327,6 +327,29 @@ describe('FLIP keyed reorder (D85)', () => {
 		expect(stubs.animations).toHaveLength(0); // every delta < 0.5px
 	});
 
+	it('unchanged order, one row grew: the rows below it animate', () => {
+		stubs = installStubs();
+		// A row is 20px for each character of its text, so a row whose text grows
+		// pushes every row below it down. No row moves in the list.
+		stubs.setLayout((el) => {
+			let top = 0;
+			for (let row = el.previousElementSibling; row; row = row.previousElementSibling) {
+				top += row.textContent.length * 20;
+			}
+			return { left: 0, top };
+		});
+		const { vm, list, container } = mountList(['a', 'b', 'c'], (i) => ({ key: i[0], flip: true }));
+		const [, b, c] = container.querySelectorAll('li');
+
+		vm.render(list(['aa', 'b', 'c']));
+
+		expect(stubs.animations.map((a) => a.target)).toEqual([b, c]);
+		expect(stubs.animations.map((a) => a.keyframes[0].transform)).toEqual([
+			'translate(0px, -20px)',
+			'translate(0px, -20px)',
+		]);
+	});
+
 	it('flip={false} / flip={null} disable the row (conditional flip)', () => {
 		stubs = installStubs();
 		stubs.setLayout(vertical(20));

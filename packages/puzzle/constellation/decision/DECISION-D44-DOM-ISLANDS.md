@@ -1,7 +1,7 @@
 ---
 name: 'D44 — DOM islands: the `island` attribute freezes an element''s children after mount'
 status: verified
-verified_at: '2026-11-29T20:34:23.789Z'
+verified_at: '2026-12-02T01:36:09.048Z'
 connections:
   - COMPONENT-TEMPLATE-PARSER
   - COMPONENT-CODEGEN
@@ -13,7 +13,7 @@ connections:
   - DECISION-D170-INCREMENTAL-VDOM-LISTS
 code_refs:
   - client-runtime/views/viewManager.js
-verified_sha: a245af8de1b335341cc8dd390cc3ff8fccd38181
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # D44 — DOM islands: the `island` attribute

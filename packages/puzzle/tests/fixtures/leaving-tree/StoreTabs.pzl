@@ -1,0 +1,25 @@
+<puzzle-view>
+  <div class="tabs">
+    <Panel key={ ui.tab }>
+      {#for todo in todos}
+        <Card><Item todo={ todo } /></Card>
+      {/for}
+    </Panel>
+  </div>
+</puzzle-view>
+
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+import Panel from './Panel.compiled.js';
+import Card from './Card.compiled.js';
+import Item from './Item.compiled.js';
+
+// Tabs.pzl with the tab in the store, over rows that are a component with slot
+// content: one write swaps the wrapper and renders the old rows again.
+export default class StoreTabs extends PuzzleView {
+  data() {
+    const { store } = this.ctx;
+    return { ui: store.findOne('ui', '1'), todos: store.findMany('todo') };
+  }
+}
+</script>

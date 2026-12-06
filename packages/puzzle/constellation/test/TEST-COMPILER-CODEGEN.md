@@ -30,8 +30,10 @@ connections:
   - DOC-TESTING
   - TEST-TODOS-INTEGRATION
   - DECISION-D173-CORE-SEMANTICS
-verified_at: '2026-11-29T03:24:22.658Z'
-verified_sha: b1a93350122402e98eabda60cdda947c48136c14
+  - DECISION-D170-INCREMENTAL-VDOM-LISTS
+  - DECISION-D166-SNIPPETS
+verified_at: '2026-12-02T01:36:09.048Z'
+verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
 # Codegen emission and golden files
@@ -49,15 +51,23 @@ reach them).
   parameters, handler lowering, the `this` safety net, the handler/library collision
   warning); `core_semantics_test.go` (D173 member guards, loose equality, a library call
   in every value position, `|` as a compile error in every header, `.size` as an ordinary
-  member); `row_facts_test.go`, `listblock_test.go` and `static_cache_test.go` (D170);
-  `markup_test.go`/`markup_call_test.go` (`raw`/`newline_to_br` placement);
-  `presets_test.go` (literal date presets and zones); `url_test.go` (D186 dynamic URL
-  bindings); `component_test.go` and `binding_scope_test.go` (D180 `is` scope: module
-  bindings and imports for `is`, data scope for every other prop, loop-local precedence,
-  ASI-terminated declarators, generated-name hygiene, positioned errors for a
-  missing/non-expression `is` and for `flip`, the reserved `Component` name);
-  `sharekey_test.go` (the D197 `__share` stamp and the positional-`data()` and
-  reserved-name warnings). The rest
+  member); `rowinputs_test.go` (D170: what a row lists, its guards, shown vs handed on,
+  slot marker arguments handed on, each decline reason, the emitted inputs function, rows
+  inside rows, and that every listed value is valid JavaScript); `row_facts_test.go` (a
+  whole record passed to a function is listed whole; handler arguments are not listed);
+  `snippet_test.go` (D166: the compiled snippet form with its `o`, `p` and `in`, the
+  hoisted `__P<n>`, a snippet declared in a row or in a non-lowered loop, the state name,
+  `ctrl` on a described body that holds a control (`TestSnippetWithAControl`), and the
+  marker cell `st` on a row, on the view, absent with no arguments and absent inside a
+  non-lowered loop (`TestMarkerCell`)); `listblock_test.go` and
+  `static_cache_test.go` (D170); `markup_test.go`/`markup_call_test.go`
+  (`raw`/`newline_to_br` placement); `presets_test.go` (literal date presets and zones);
+  `url_test.go` (D186 dynamic URL bindings); `component_test.go` and
+  `binding_scope_test.go` (D180 `is` scope: module bindings and imports for `is`, data
+  scope for every other prop, loop-local precedence, ASI-terminated declarators,
+  generated-name hygiene, positioned errors for a missing/non-expression `is` and for
+  `flip`, the reserved `Component` name); `sharekey_test.go` (the D197 `__share` stamp and
+  the positional-`data()` and reserved-name warnings). The rest
   are named for what they pin: handler caching, class names, attributes, conditional
   arity, loop keys, inline SVG, scoped styles, script collisions, module stamps, refs,
   reserved bindings, skeleton min-duration, raw blocks, display coercion, text-run
@@ -65,6 +75,7 @@ reach them).
 - **JS lane over compiled fixtures**: `tests/core-semantics.test.js` (D173 runtime
   semantics of compiled output) and `tests/handler-this.test.js` (a non-arrow handler
   using `this`, JS and TS) mount fixtures that `npm run pretest` compiles with `pzlc`.
+  The row suites in [[TEST-DOM-PATCHING]] do the same for list rows.
 
 **The Go and JS suites are coupled.** The golden tests also compile the real
 `examples/todos/app` sources and compare them with the committed fixtures under
