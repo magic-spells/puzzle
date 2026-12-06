@@ -69,7 +69,7 @@ enforced, not merely advised.
   (2026-07-24), `0.3.0` (2026-07-25), `0.3.1` (2026-07-25), `0.4.0`
   (2026-07-28), `0.5.0` (2026-08-07), `0.6.0` (2026-08-15), `0.7.0`
   (2026-09-09), `0.8.0` (2026-10-01), `0.9.0` (2026-10-21), and **`0.10.0` (published
-  2026-11-26, the current `latest`)** are live on npm (six packages since 0.7.0 — the root plus five platform binaries — MIT,
+  2026-11-26)** are live on npm (six packages since 0.7.0 — the root plus five platform binaries — MIT,
   manual publish via
   `npm run release:prep` — there is no CI publish). Everything from D88 onward
   shipped in `0.3.0` — minor, not patch: two new export subpaths (`./testing`,
@@ -292,7 +292,7 @@ enforced, not merely advised.
   (`puzzle init` offers `default` and `static`). New examples: `auth`,
   `paginated-posts`. Production sizes: hello-world **23.9 KB gzip**, todos
   **27.8 KB gzip** (+0.9 KB and +0.8 KB over 0.9.0).
-- **`0.10.1` (npm `latest`, published 2026-11-30, tagged `v0.10.1` and
+- **`0.10.1` (published 2026-11-30, tagged `v0.10.1` and
   `packages/puzzle-lang/v0.10.1`; `release/0.10.1` is its release
   branch):** a patch, mostly list rendering. D203 the build file: SPA and
   hybrid builds write `puzzle-build.json` and `<meta name="puzzle-build">`,
@@ -305,9 +305,9 @@ enforced, not merely advised.
   once; compiled templates are about half a percent smaller. The full list is
   the CHANGELOG's `## 0.10.1` section. Production sizes: hello-world
   **23.8 KB gzip**, todos **27.7 KB gzip**.
-- **`0.11.0` (on `release/0.11.0`, stamped and benchmarked, not yet published
-  or tagged; check `npm view @magic-spells/puzzle version` before trusting
-  this line):** the render pipeline, with no template or API change. D204 the
+- **`0.11.0` (npm `latest`, published 2026-12-05 and `verify:published`-clean;
+  `release/0.11.0` is the newest release branch; check `git tag` for
+  `v0.11.0` before calling it tagged):** the render pipeline, with no template or API change. D204 the
   row proof: the compiler lists, for each `{#for}`, the values a row shows and
   the values it hands to a component, and a row is drawn again only when one
   of them changed, so rows of plain objects, rows that show a relation, a
