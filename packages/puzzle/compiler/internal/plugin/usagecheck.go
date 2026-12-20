@@ -170,7 +170,7 @@ func usageMismatchMessage(name string, missing []string, hint string, location *
 // test folder, a package the walk cannot reach). A project file outside both
 // walks must move.
 func (p *Plugin) mismatchHint(path string) string {
-	const move = "Move it under the project root, outside node_modules, dist/, build/, vendor/ and dot-directories, so the usage scan reads it."
+	const move = "Move it under the project root, outside node_modules, dist/, build/, vendor/, dot-directories and other projects' app/ folders, so the usage scan reads it."
 	real := resolveSymlinks(path)
 	inPackages := strings.Contains(filepath.ToSlash(real), "/node_modules/")
 	outside := p.appRoot != "" && !strings.HasPrefix(real, p.appRoot+string(filepath.Separator))

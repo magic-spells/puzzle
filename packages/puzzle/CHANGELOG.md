@@ -222,6 +222,13 @@ one is *not* a compile error; it silently builds a different product.
 
 ### Fixed
 
+- **The usage scan skips other projects kept inside the project.** An
+  `app/` folder outside the project's own `app/` (a set of tutorial or
+  example projects beside the app) is no longer read for template usage. Its
+  `t()` calls printed the "templates use the t function" i18n warning in an
+  app that never calls `t`, and its functions were kept in the app's bundle.
+  A `.pzl` the app imports from such a folder is still checked: the build
+  fails naming the file if it needs something this build left out.
 - **The Slider thumb shows in dark mode (puzzle-pieces).** The thumb was
   `bg-surface`, the same dark tone as the track in dark mode, so it
   disappeared. It is now `bg-brand-ink`, white in both themes. Re-copy the
