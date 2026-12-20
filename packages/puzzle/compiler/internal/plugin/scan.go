@@ -261,20 +261,27 @@ func scanScriptUsage(src string, usage *fileUsage) {
 }
 
 // skipScanDir reports whether a directory should be pruned from the PROJECT
-// walk: installed packages, build output, vendor trees, and dot-directories
-// hold no first-party source worth scanning. Installed packages are the package
-// walk's job (scanpkg.go), which reads only the .pzl files of the ones that
-// declare Puzzle. node_modules and dot-directories are pruned
-// at any depth; `dist`, `build` and `vendor` only directly under the scan root
-// (atRoot), because deeper down a folder of that name is the app's own source —
+// walk: installed packages, build output, vendor trees, dot-directories and
+// other projects' sources hold no first-party source worth scanning. Installed
+// packages are the package walk's job (scanpkg.go), which reads only the .pzl
+// files of the ones that declare Puzzle. node_modules and dot-directories are
+// pruned at any depth; `dist`, `build` and `vendor` only directly under the
+// scan root, because deeper down a folder of that name is the app's own source —
 // pruning app/components/vendor/ compiled `raw` and its formatters out of a
-// component the app renders.
-func skipScanDir(name string, atRoot bool) bool {
+// component the app renders. An `app` folder anywhere else than root/app (and
+// not inside it) is another project's source — a tutorial or example project
+// kept in the repo — whose templates would otherwise put their functions and
+// features in this app's bundle. A .pzl the app imports from one is still
+// caught by the per-file check (usagecheck.go).
+func skipScanDir(root, path string) bool {
+	name, parent := filepath.Base(path), filepath.Dir(path)
 	switch name {
 	case "node_modules":
 		return true
 	case "dist", "build", "vendor":
-		return atRoot
+		return parent == root
+	case "app":
+		return parent != root && !strings.HasPrefix(path, filepath.Join(root, "app")+string(filepath.Separator))
 	}
 	return strings.HasPrefix(name, ".")
 }
