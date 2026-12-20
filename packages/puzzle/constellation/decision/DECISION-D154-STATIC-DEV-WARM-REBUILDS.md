@@ -20,12 +20,11 @@ code_refs:
 notes:
   - kind: state
     text: >-
-      The initial build no longer waits for Tailwind before it starts. The first read of the
-      Tailwind layer (the styles compose step) waits, with the same limit, for Tailwind's first
-      output, so the usage scan, browser bundle and public copy run while Tailwind starts. If the
-      poll sees that first write after the build used it, the recompose finds the same bytes and
-      writes nothing. This replaces the Decision line "The initial build waits (bounded) for
-      Tailwind's first output."
+      Each rebuild starts the prerender bundle first and runs it alongside the browser bundle,
+      public copy, locale write and stylesheet. It waits for it just before the node render. A
+      deferred wait keeps any early return from leaving the prerender context mid-build.
+      Browser-bundle errors are still reported first. Saves about the shorter bundle's time: large
+      on a cold start, about 20 ms on a warm save.
 ---
 
 # D154 — warm static dev rebuilds
