@@ -63,18 +63,17 @@ type pkgEntry struct {
 type pkgWalk struct {
 	s     *UsageScanner
 	root  string
-	allow map[string]bool
-	usage *Usage
+	files *[]scanFile
 	seen  map[string]bool
 	lists map[string]bool
 	pkgs  map[string]bool
 }
 
-// scanPackages folds the usage of every counted package's .pzl files into
-// usage. Like the project walk it is fail-soft: an unreadable directory or
-// manifest contributes nothing and never fails the scan.
-func (s *UsageScanner) scanPackages(root string, allow map[string]bool, usage *Usage, seen map[string]bool) {
-	w := &pkgWalk{s: s, root: root, allow: allow, usage: usage, seen: seen, lists: map[string]bool{}, pkgs: map[string]bool{}}
+// scanPackages adds every counted package's .pzl files to files. Like the
+// project walk it is fail-soft: an unreadable directory or manifest
+// contributes nothing and never fails the scan.
+func (s *UsageScanner) scanPackages(root string, files *[]scanFile, seen map[string]bool) {
+	w := &pkgWalk{s: s, root: root, files: files, seen: seen, lists: map[string]bool{}, pkgs: map[string]bool{}}
 	for dir := root; ; {
 		w.list(filepath.Join(dir, "node_modules"))
 		parent := filepath.Dir(dir)
@@ -220,7 +219,7 @@ func hasAppConfig(dir string) bool {
 	return err == nil
 }
 
-// readPZL folds every .pzl under a counted package into the usage.
+// readPZL adds every .pzl under a counted package to the scan.
 func (w *pkgWalk) readPZL(real string) {
 	_ = filepath.WalkDir(real, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -252,7 +251,7 @@ func (w *pkgWalk) readPZL(real string) {
 			return nil
 		}
 		if filepath.Ext(path) == ".pzl" && d.Type().IsRegular() {
-			w.s.visit(w.root, path, d, w.allow, w.usage, w.seen, true)
+			visit(path, d, w.files, w.seen, true)
 		}
 		return nil
 	})
