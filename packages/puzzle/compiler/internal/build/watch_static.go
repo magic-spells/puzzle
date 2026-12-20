@@ -557,7 +557,22 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 	// return here cannot leave one behind for commitGraph to adopt.
 	b.nextGraph = nil
 
-	// 1. The app pass — compile everything, collect <style>, report errors.
+	// 1. The node prerender bundle starts now, beside steps 2–5: it reads none of
+	//    their output and writes only into the warm tree (a stable Outfile the
+	//    context can own). The deferred Wait keeps every early return from leaving
+	//    the context mid-Rebuild.
+	var preResult api.BuildResult
+	var pre sync.WaitGroup
+	pre.Add(1)
+	go func() {
+		defer pre.Done()
+		end := prof.Phase("prerender bundle")
+		preResult = b.preCtx.Rebuild()
+		end()
+	}()
+	defer pre.Wait()
+
+	// 2. The app pass — compile everything, collect <style>, report errors.
 	endBundle := prof.Phase("browser bundle")
 	appResult := b.appCtx.Rebuild()
 	endBundle()
@@ -582,7 +597,7 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 		}
 	}
 
-	// 2. Public assets, into the private staging tree (plain writes, no atomic
+	// 3. Public assets, into the private staging tree (plain writes, no atomic
 	//    dance: nothing can observe staging until the swap).
 	endPublic := prof.Phase("public copy")
 	publicFiles, err := copyPublic(b.root, staging, copyIntoStaging)
@@ -598,7 +613,7 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 		}
 	}
 
-	// 3. The stylesheet, composed into staging rather than written over the
+	// 4. The stylesheet, composed into staging rather than written over the
 	//    dist/styles.css the server is currently handing out.
 	endStyles := prof.Phase("styles compose")
 	tailwindCSS := ""
@@ -615,18 +630,15 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 		return fmt.Errorf("writing styles.css: %w", writeErr)
 	}
 
-	// 4. The same reserved-name guards the one-shot build applies once public/
+	// 5. The same reserved-name guards the one-shot build applies once public/
 	//    has landed.
 	if err := checkStaticReserved(b.root, staging); err != nil {
 		return err
 	}
 
-	// 5. The node prerender bundle, then the render run itself. The bundle lands
-	//    in the warm tree (a stable Outfile the context can own); the render
+	// 6. The prerender bundle from step 1, then the render run itself, which
 	//    writes its pages into staging.
-	endPrerenderBundle := prof.Phase("prerender bundle")
-	preResult := b.preCtx.Rebuild()
-	endPrerenderBundle()
+	pre.Wait()
 	if len(preResult.Errors) > 0 {
 		return formatBuildErrors("puzzle build --static: prerender bundle failed", preResult.Errors)
 	}
@@ -666,7 +678,7 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 		}
 	}
 
-	// 5b. Every page the render skipped gets its last-good HTML back, taken from
+	// 6b. Every page the render skipped gets its last-good HTML back, taken from
 	//     the tree currently being served. A page that is missing there — a first
 	//     rebuild, a hand-deleted dist/, a route the previous render skipped —
 	//     means this staging tree would ship incomplete, so the whole rebuild
@@ -680,7 +692,7 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 		}
 	}
 
-	// 6. Per-page entries, and the page context that bundles them.
+	// 7. Per-page entries, and the page context that bundles them.
 	endEntries := prof.Phase("page entries")
 	entryFiles, err := b.syncPageEntries(summary)
 	endEntries()
@@ -705,7 +717,7 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 		b.warnedCSS = warnUnloadedCSS(b.root, appResult.Metafile, pagesMetafile, b.warm)
 	}
 
-	// 7. Refresh the reverse dependency graph from the two metafiles this rebuild
+	// 8. Refresh the reverse dependency graph from the two metafiles this rebuild
 	//    just produced. Both are complete even after a subset render — the page
 	//    pass always bundles every entry and the prerender bundle is never
 	//    filtered — so a partial rebuild leaves the next one just as well
