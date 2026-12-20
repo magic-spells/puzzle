@@ -214,26 +214,6 @@ func TestRecomposeRecreatesExternallyDeletedStylesheet(t *testing.T) {
 	}
 }
 
-func TestWaitForInitialTailwindOnlyBlocksStaticMode(t *testing.T) {
-	tests := []struct {
-		name     string
-		required bool
-		want     int
-	}{
-		{name: "spa", required: false, want: 0},
-		{name: "static", required: true, want: 1},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			calls := 0
-			waitForInitialTailwind(tt.required, func() { calls++ })
-			if calls != tt.want {
-				t.Fatalf("wait calls = %d, want %d", calls, tt.want)
-			}
-		})
-	}
-}
-
 func readFile(t *testing.T, p string) string {
 	t.Helper()
 	b, err := os.ReadFile(p)

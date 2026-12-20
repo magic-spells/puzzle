@@ -26,14 +26,16 @@ package plugin
 // generated module is never stale.
 //
 // A scanner is safe for use from one goroutine at a time, which is what the
-// build/dev callers do (the walk itself is serial).
+// build/dev callers do (the walk is serial; only the parses run in parallel).
 
 import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/magic-spells/puzzle/packages/puzzle-lang/parser"
 )
@@ -104,6 +106,7 @@ func (s *UsageScanner) Scan(scanRoot string) (Usage, error) {
 	// Files seen this pass, so entries for deleted files are dropped rather than
 	// contributing their usage forever.
 	seen := make(map[string]bool, len(s.entries))
+	var files []scanFile
 
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -116,55 +119,88 @@ func (s *UsageScanner) Scan(scanRoot string) (Usage, error) {
 			return nil
 		}
 		if IsScanInput(path) {
-			s.visit(root, path, d, allow, &usage, seen, false)
+			visit(path, d, &files, seen, false)
 		}
 		return nil
 	})
 	if err != nil {
 		return Usage{}, err
 	}
-	s.scanPackages(root, allow, &usage, seen)
+	s.scanPackages(root, &files, seen)
 	for path := range s.entries {
 		if !seen[path] {
 			delete(s.entries, path)
 		}
 	}
+	s.parseChanged(root, allow, files)
+	for _, f := range files {
+		if filepath.Ext(f.path) == ".pzl" {
+			usage.PZLFiles[f.path] = true
+		}
+		fu := s.entries[f.path].usage
+		if f.pkg {
+			fu.hasLazy = false
+		}
+		mergeFileUsage(&usage, fu)
+	}
 	return usage, nil
 }
 
-// visit folds one scan input into usage, through the memo. A path already
-// visited this pass (a package inside the project tree that both walks reach)
-// is counted once. pkg marks a file the package walk reached: its lazy() text
-// match is dropped, because the lazy bit is an app route-table fact and a
-// package template that merely mentions `lazy(` must not pull the resolver in.
-func (s *UsageScanner) visit(root, path string, d fs.DirEntry, allow map[string]bool, usage *Usage, seen map[string]bool, pkg bool) {
+// scanFile is one scan input, in walk order so the merge is deterministic.
+// pkg marks a file the package walk reached: its lazy() text match is dropped,
+// because the lazy bit is an app route-table fact and a package template that
+// merely mentions `lazy(` must not pull the resolver in.
+type scanFile struct {
+	path  string
+	stamp scanStamp
+	pkg   bool
+}
+
+// visit records one scan input. A path already visited this pass (a package
+// inside the project tree that both walks reach) is counted once.
+func visit(path string, d fs.DirEntry, files *[]scanFile, seen map[string]bool, pkg bool) {
 	if seen[path] {
 		return
 	}
 	seen[path] = true
-	if filepath.Ext(path) == ".pzl" {
-		usage.PZLFiles[path] = true
-	}
-
 	stamp := scanStamp{}
 	if info, err := d.Info(); err == nil {
 		stamp = scanStamp{modUnixNano: info.ModTime().UnixNano(), size: info.Size()}
 	}
-	if prev, ok := s.entries[path]; ok && prev.stamp == stamp && stamp != (scanStamp{}) {
-		fu := prev.usage
-		if pkg {
-			fu.hasLazy = false
-		}
-		mergeFileUsage(usage, fu)
-		return
-	}
+	*files = append(*files, scanFile{path: path, stamp: stamp, pkg: pkg})
+}
 
-	fu := scanFileUsage(root, path, allow)
-	if pkg {
-		fu.hasLazy = false
+// parseChanged re-parses every file whose stamp moved since the previous Scan
+// (on the first Scan, every file) across a GOMAXPROCS-bounded worker pool. A
+// cold scan of a large site is hundreds of parses, each a pure function of one
+// file's bytes, so run serially it was most of a static dev session's setup.
+func (s *UsageScanner) parseChanged(root string, allow map[string]bool, files []scanFile) {
+	var todo []scanFile
+	for _, f := range files {
+		if prev, ok := s.entries[f.path]; !ok || prev.stamp != f.stamp || f.stamp == (scanStamp{}) {
+			todo = append(todo, f)
+		}
 	}
-	s.entries[path] = scanEntry{stamp: stamp, usage: fu}
-	mergeFileUsage(usage, fu)
+	parsed := make([]fileUsage, len(todo))
+	work := make(chan int)
+	var wg sync.WaitGroup
+	for range min(runtime.GOMAXPROCS(0), len(todo)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range work {
+				parsed[i] = scanFileUsage(root, todo[i].path, allow)
+			}
+		}()
+	}
+	for i := range todo {
+		work <- i
+	}
+	close(work)
+	wg.Wait()
+	for i, f := range todo {
+		s.entries[f.path] = scanEntry{stamp: f.stamp, usage: parsed[i]}
+	}
 }
 
 // mergeFileUsage folds one file's contribution into the project-wide result.

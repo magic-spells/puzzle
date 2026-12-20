@@ -399,14 +399,6 @@ func Serve(root string, opts Options) error {
 		}
 	}
 	endBuilderSetup()
-	// A static rebuild composes styles.css itself, into staging (and recomposes it
-	// alone for a styles-only change). The pipeline is still the thing that knows
-	// where the Tailwind layer comes from (the warm child's output file, or the
-	// one-shot fallback when that child is gone), so the builder reads it through
-	// the same accessor the SPA path composes from.
-	if staticBuilder != nil {
-		staticBuilder.SetTailwind(pl.tailwindCSS)
-	}
 	// The one-shot fallback for static mode runs Tailwind itself; a warm child
 	// alongside it would double-compose.
 	warmTailwind := tailwindEnabled && (builder != nil || staticBuilder != nil)
@@ -597,31 +589,44 @@ func Serve(root string, opts Options) error {
 		}
 	}
 
+	// A static rebuild composes styles.css itself, into staging (and recomposes it
+	// alone for a styles-only change). The pipeline is still the thing that knows
+	// where the Tailwind layer comes from (the warm child's output file, or the
+	// one-shot fallback when that child is gone), so the builder reads it through
+	// the same accessor the SPA path composes from.
+	//
 	// The warm child returns from StartWatch before it has compiled anything, so
-	// its output file is still the empty temp file we created. In static mode the
-	// initial build bakes that stylesheet into a full prerender, so building
-	// against the empty file would ship an unstyled site as the FIRST thing the
-	// developer sees and then throw the whole build away the moment the poll
-	// noticed the real write — wait for the first output instead (bounded — a
-	// child that never writes must not hold the server hostage). SPA mode does
-	// NOT wait: styles.css is served straight off disk and the poll recomposes it
-	// in place the moment the first output lands — one cheap atomic write, long
-	// before any browser tab loads — so the wait would only inflate startup.
-	waitForInitialTailwind(tw != nil && staticMode, func() {
-		endTailwindOutput := startupProfile.Phase("tailwind first output")
-		waitForTailwindOutput(ctx, twOutput, tw.Done(), tailwindFirstOutputWait)
-		endTailwindOutput()
-	})
+	// its output file is still the empty temp file we created. A static build
+	// bakes that stylesheet into a full prerender, so composing the empty file
+	// would ship an unstyled site as the FIRST thing the developer sees. The
+	// first read waits for the first output instead (bounded — a child that
+	// never writes must not hold the server hostage). Waiting at the read, not
+	// before the initial build, lets everything that build does before it
+	// composes styles overlap Tailwind's startup. SPA mode does NOT wait:
+	// styles.css is served straight off disk and the poll recomposes it in place
+	// the moment the first output lands, so a wait would only inflate startup.
+	if staticBuilder != nil {
+		var firstOutput sync.Once
+		staticBuilder.SetTailwind(func() (string, error) {
+			firstOutput.Do(func() {
+				if tw != nil {
+					endTailwindOutput := startupProfile.Phase("tailwind first output")
+					waitForTailwindOutput(ctx, twOutput, tw.Done(), tailwindFirstOutputWait)
+					endTailwindOutput()
+				}
+			})
+			return pl.tailwindCSS()
+		})
+	}
 
 	// Only now, with stylesChanged assigned, do the watchers on the warm child
 	// start: they read it with no synchronization of their own, and starting them
 	// here — rather than in the block that created the child, where the hook was
 	// still nil — is what orders the assignment above before those reads.
-	// pollFile seeds from the file as it stands: in static mode the wait above
-	// means it already holds the first output, so the write the initial build is
-	// about to consume does not also schedule a rebuild of its own; in SPA mode
-	// the seed may be the empty file, and the first real write triggers the
-	// in-place recompose that styles the served CSS.
+	// pollFile seeds from the file as it stands, which may still be the empty
+	// file: the first real write then triggers a recompose. In SPA mode that
+	// styles the served CSS; in static mode the recompose waits for the
+	// initial build to finish and then finds those bytes already on disk.
 	if tw != nil {
 		// (a) Update styles whenever the child rewrites its output file.
 		go pollFile(ctx, twOutput, tailwindPollInterval, stylesChanged)
@@ -1352,16 +1357,6 @@ func waitForTailwindOutput(ctx context.Context, path string, done <-chan struct{
 			return
 		case <-ticker.C:
 		}
-	}
-}
-
-// waitForInitialTailwind preserves the static-output correctness gate without
-// charging SPA startup for a stylesheet that can be published independently.
-// Keeping the mode decision in this tiny helper gives the performance contract
-// a deterministic test seam without depending on process timing.
-func waitForInitialTailwind(required bool, wait func()) {
-	if required {
-		wait()
 	}
 }
 
