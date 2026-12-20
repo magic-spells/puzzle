@@ -625,8 +625,8 @@ func Serve(root string, opts Options) error {
 	// still nil — is what orders the assignment above before those reads.
 	// pollFile seeds from the file as it stands, which may still be the empty
 	// file: the first real write then triggers a recompose. In SPA mode that
-	// styles the served CSS; in static mode it writes nothing, because the
-	// initial build already composed those bytes (or has not committed yet).
+	// styles the served CSS; in static mode the recompose waits for the
+	// initial build to finish and then finds those bytes already on disk.
 	if tw != nil {
 		// (a) Update styles whenever the child rewrites its output file.
 		go pollFile(ctx, twOutput, tailwindPollInterval, stylesChanged)
