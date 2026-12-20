@@ -17,6 +17,15 @@ verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 code_refs:
   - compiler/internal/build/watch_static.go
   - compiler/internal/dev/dev.go
+notes:
+  - kind: state
+    text: >-
+      The initial build no longer waits for Tailwind before it starts. The first read of the
+      Tailwind layer (the styles compose step) waits, with the same limit, for Tailwind's first
+      output, so the usage scan, browser bundle and public copy run while Tailwind starts. If the
+      poll sees that first write after the build used it, the recompose finds the same bytes and
+      writes nothing. This replaces the Decision line "The initial build waits (bounded) for
+      Tailwind's first output."
 ---
 
 # D154 — warm static dev rebuilds

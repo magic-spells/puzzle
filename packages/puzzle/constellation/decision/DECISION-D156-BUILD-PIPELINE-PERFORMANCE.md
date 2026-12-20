@@ -18,6 +18,13 @@ connections:
   - DOC-SPEC-BUILD
 verified_at: '2026-11-30T22:20:04.042Z'
 verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
+notes:
+  - kind: state
+    text: >-
+      The usage scan parses new and changed files in parallel, on a worker pool the size of the CPU
+      count, then merges them in walk order so the result stays the same. On a 221-page static site
+      the first scan went from about 530 ms to about 120 ms, and static dev builder setup from about
+      500 ms to about 150 ms. One-shot builds use the same scanner and get the same gain.
 ---
 
 # D156 — observable, change-aware, concurrent build pipeline
