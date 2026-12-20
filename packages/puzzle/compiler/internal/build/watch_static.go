@@ -564,11 +564,11 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 	var preResult api.BuildResult
 	var pre sync.WaitGroup
 	pre.Add(1)
+	endPre := prof.Phase("prerender bundle")
 	go func() {
 		defer pre.Done()
-		end := prof.Phase("prerender bundle")
 		preResult = b.preCtx.Rebuild()
-		end()
+		endPre()
 	}()
 	defer pre.Wait()
 

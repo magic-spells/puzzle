@@ -17,6 +17,14 @@ verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 code_refs:
   - compiler/internal/build/watch_static.go
   - compiler/internal/dev/dev.go
+notes:
+  - kind: state
+    text: >-
+      Each rebuild starts the prerender bundle first and runs it alongside the browser bundle,
+      public copy, locale write and stylesheet. It waits for it just before the node render. A
+      deferred wait keeps any early return from leaving the prerender context mid-build.
+      Browser-bundle errors are still reported first. Saves about the shorter bundle's time: large
+      on a cold start, about 20 ms on a warm save.
 ---
 
 # D154 — warm static dev rebuilds
