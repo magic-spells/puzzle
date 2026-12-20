@@ -222,6 +222,11 @@ one is *not* a compile error; it silently builds a different product.
 
 ### Fixed
 
+- **The Slider thumb shows in dark mode (puzzle-pieces).** The thumb was
+  `bg-surface`, the same dark tone as the track in dark mode, so it
+  disappeared. It is now `bg-brand-ink`, white in both themes. Re-copy the
+  piece with `puzzle add piece slider --force`, or change the class by hand.
+
 ## 0.11.0 — 2026-12-05
 
 Production sizes: hello-world **24.0 KB gzip** (23.8 in 0.10.1), todos
