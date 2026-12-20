@@ -306,8 +306,9 @@ enforced, not merely advised.
   the CHANGELOG's `## 0.10.1` section. Production sizes: hello-world
   **23.8 KB gzip**, todos **27.7 KB gzip**.
 - **`0.11.0` (npm `latest`, published 2026-12-05 and `verify:published`-clean;
-  `release/0.11.0` is the newest release branch; check `git tag` for
-  `v0.11.0` before calling it tagged):** the render pipeline, with no template or API change. D204 the
+  check `git tag` for `v0.11.0` before calling it tagged; `release/0.11.1` is
+  the working branch, stamped `0.11.1` and not yet published — its notes are
+  the CHANGELOG's `## 0.11.1` section):** the render pipeline, with no template or API change. D204 the
   row proof: the compiler lists, for each `{#for}`, the values a row shows and
   the values it hands to a component, and a row is drawn again only when one
   of them changed, so rows of plain objects, rows that show a relation, a
