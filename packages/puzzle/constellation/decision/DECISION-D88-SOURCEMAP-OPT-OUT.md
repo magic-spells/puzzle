@@ -28,7 +28,11 @@ Same shape as `build.dropConsole` (D60).
 - The static per-page pass decides up front (`staticPagesSourcemap(cfg, dev)`):
   linked for dev or opt-in, none otherwise — so each chunk's content hash covers
   the bytes that actually ship.
-- The temporary Node prerender bundle keeps its inline map (never shipped).
+- The temporary Node prerender bundle uses a linked map (`prerender.mjs.map`
+  beside it in `.puzzle-prerender/`), so `node --enable-source-maps` still maps a
+  data() or model error to its source. The map is deleted with the bundle and
+  never shipped. An inline map made node parse about 25 MB of base64 on every
+  render run.
 - `config.go` rejects a non-boolean value by name.
 
 ## Alternatives rejected

@@ -270,9 +270,11 @@ func prerenderBundleOptions(absRoot, stdin, outfile string, pl *plugin.Plugin, e
 		Platform: api.PlatformNode, // runs under node, not the browser
 		Format:   api.FormatESModule,
 		Target:   api.ES2022,
-		// Inline sourcemap so `node --enable-source-maps` maps a data()/model
-		// throw back to the user's .pzl/.js without a sidecar file in staging.
-		Sourcemap: api.SourceMapInline,
+		// Linked sourcemap so `node --enable-source-maps` maps a data()/model
+		// throw back to the user's .pzl/.js. The .map sits beside the bundle in
+		// .puzzle-prerender/ and goes with it; an inline map would make node
+		// parse tens of MB of base64 on every render run.
+		Sourcemap: api.SourceMapLinked,
 		// Build-time render: the runtime's dev-only HMR machinery folds away, and
 		// so does the router's takeover path — this bundle GENERATES the
 		// prerendered markup under node and never adopts it. It pulls in
