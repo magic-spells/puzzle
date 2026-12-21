@@ -220,6 +220,16 @@ one is *not* a compile error; it silently builds a different product.
 
 ## 0.11.1
 
+### Faster
+
+- **`puzzle dev` on a static site is ready sooner.** On a 221-page site the
+  first start goes from about 3.0 s to an estimated 1.9 s. The usage scan reads files
+  in parallel; startup no longer waits for Tailwind before it builds; the
+  browser and prerender bundles build at the same time; and the prerender
+  bundle's source map is a separate file, so Node loads a much smaller bundle.
+  HTML escaping is quicker too. `puzzle build` gets the faster scan and page
+  rendering as well.
+
 ### Fixed
 
 - **The usage scan skips other projects kept inside the project.** An
@@ -231,8 +241,10 @@ one is *not* a compile error; it silently builds a different product.
   fails naming the file if it needs something this build left out.
 - **The Slider thumb shows in dark mode (puzzle-pieces).** The thumb was
   `bg-surface`, the same dark tone as the track in dark mode, so it
-  disappeared. It is now `bg-brand-ink`, white in both themes. Re-copy the
-  piece with `puzzle add piece slider --force`, or change the class by hand.
+  disappeared. It now has a 2 px ring in the brand color around a
+  `bg-brand-ink` fill, so it stands out from the page and the track in every
+  palette, light and dark. Re-copy the piece with
+  `puzzle add piece slider --force`, or change the class by hand.
 
 ## 0.11.0 — 2026-12-05
 

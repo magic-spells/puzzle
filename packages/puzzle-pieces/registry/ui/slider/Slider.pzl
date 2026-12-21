@@ -188,7 +188,7 @@ const MAX_LABELS = 11;
 const ROOT_BASE = 'relative flex w-full min-h-11 touch-pan-y select-none items-center';
 const THUMB_BASE =
   'absolute top-1/2 z-10 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full ' +
-  'border border-border-strong bg-brand-ink shadow ' +
+  'border-2 border-brand bg-brand-ink shadow ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 outline-ring focus-visible:outline-ring';
 
 // A layout-neutral wrapper sits between the root and the track. With no ticks it
