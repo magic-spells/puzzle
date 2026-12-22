@@ -245,6 +245,9 @@ one is *not* a compile error; it silently builds a different product.
   `bg-brand-ink` fill, so it stands out from the page and the track in every
   palette, light and dark. Re-copy the piece with
   `puzzle add piece slider --force`, or change the class by hand.
+- **A bound `style` works under a strict `style-src` policy.** It is written
+  through the element's style object, so a page served with `style-src 'self'`
+  no longer drops it.
 
 ## 0.11.0 — 2026-12-05
 

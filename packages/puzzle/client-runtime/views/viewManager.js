@@ -2568,7 +2568,10 @@ function setAttr(el, name, value, owner = null) {
 		el.removeAttribute(name);
 	} else {
 		// `true` writes the attribute empty; a list joins with spaces (V9).
-		el.setAttribute(name, value === true ? '' : stringify(value, 0, ' '));
+		const text = value === true ? '' : stringify(value, 0, ' ');
+		// A strict style-src CSP blocks the style attribute but not the style object.
+		if (name === 'style') /** @type {HTMLElement} */ (el).style.cssText = text;
+		else el.setAttribute(name, text);
 	}
 	if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)
 		devperfMutation();
