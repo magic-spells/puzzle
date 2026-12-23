@@ -102,8 +102,9 @@ Run with `npx vitest run tests/router tests/route-tree-shared tests/auth-example
   you in, a named redirect to sign-in and back, a shared refresh, a 401 renewed by the
   error view, a restored session, and a sign-out that leaves nothing for the next user.
 - **Reused ancestors** (`router-ancestor-transaction`,
-  `router-prepared-commit-containment`, D146): overlapping prepares, conflicting-commit
-  convergence, exception safety, the mid-gate scope fence.
+  `router-prepared-commit-containment`, `handler-scope-navigation`, D146): overlapping
+  prepares, conflicting-commit convergence, exception safety, the mid-gate scope fence,
+  including handlers rendered by another view and callback props.
 - **`router.views` and `agent`** (`router-views`, D183): the frozen leaf list and the
   `agent` route field's resolution and dev checks.
 - **Link prefetch** (`router-prefetch`, D195): hover delay and cancel, touch and focus

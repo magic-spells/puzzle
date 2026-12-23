@@ -182,6 +182,11 @@ function trackReads(target, recordFor) {
 const shareKey = (View) =>
 	View.__share ?? View.name.replace(/^[A-Z]+(?=[A-Z][a-z]|$)|^./, (head) => head.toLowerCase());
 
+// Views with a prepared data() run in flight (D146), which #withCommittedScope
+// fences. Empty except while a navigation that reuses a view is loading.
+/** @type {Set<PuzzleView>} */
+const evaluating = new Set();
+
 export class PuzzleView {
 	// Two-layer component state (Change C, SPEC §4). #state holds values written
 	// via setState() (and created()-seeded state, which uses setState); #derived holds
@@ -1991,6 +1996,7 @@ export class PuzzleView {
 			return;
 		}
 		this.#destroyed = true;
+		evaluating.delete(this);
 		// Dev HMR (constellation/doc/DOC-SPEC.md §27, D57): leave the live-view registry so a
 		// snapshot never keys a torn-down instance. Paired with the mount() add.
 		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) unregisterView(this);
@@ -2755,6 +2761,7 @@ export class PuzzleView {
 		const mine = { ...scope };
 		this.#evalRuns.push(mine);
 		this.#evalScope = mine;
+		if (!this.#destroyed) evaluating.add(this);
 		return mine;
 	}
 
@@ -2771,12 +2778,17 @@ export class PuzzleView {
 		const at = this.#evalRuns.lastIndexOf(mine);
 		if (at === -1) return;
 		this.#evalRuns.splice(at, 1);
+		if (!this.#evalRuns.length) evaluating.delete(this);
 		this.#evalScope = this.#evalRuns[this.#evalRuns.length - 1] ?? null;
 	}
 
 	/**
 	 * Run fn with the DESTINATION eval scope (D146) fenced off, so `this.params` /
-	 * `this.route` inside it report the COMMITTED route.
+	 * `this.route` inside it report the COMMITTED route — on this view and on every
+	 * other view with a prepared run in flight. The view that runs fn is often not
+	 * the one whose code fn reaches: a handler written in one view and rendered by
+	 * another (slot content, a snippet) belongs to its author, and a child calls its
+	 * parent's callback props.
 	 *
 	 * #evalScope exists so a PREPARED data() run sees the navigation it is gating
 	 * (D47). For a synchronous data() that window is one call frame. For an ASYNC
@@ -2818,21 +2830,27 @@ export class PuzzleView {
 	 * @returns {T}
 	 */
 	#withCommittedScope(fn) {
-		this.#evalScope = null;
-		this.#fenceDepth++;
+		// Captured on the way in, so exactly the views fenced here are unfenced below.
+		const views = evaluating.size ? new Set(evaluating).add(this) : [this];
+		for (const view of views) {
+			view.#evalScope = null;
+			view.#fenceDepth++;
+		}
 		try {
 			return fn();
 		} finally {
-			this.#fenceDepth--;
-			this.#evalScope =
-				this.#fenceDepth > 0 ? null : (this.#evalRuns[this.#evalRuns.length - 1] ?? null);
+			for (const view of views) {
+				view.#fenceDepth--;
+				view.#evalScope =
+					view.#fenceDepth > 0 ? null : (view.#evalRuns[view.#evalRuns.length - 1] ?? null);
+			}
 		}
 	}
 
 	/**
 	 * INTERNAL bridge to #withCommittedScope for the ViewManager, which wraps every
-	 * patch-managed DOM listener so the owner's handler runs against committed
-	 * params/route. Underscore-prefixed by the codebase's internal convention.
+	 * patch-managed DOM listener so the handler, whichever view wrote it, runs
+	 * against committed params/route. Underscore-prefixed by the codebase's internal convention.
 	 *
 	 * @template T
 	 * @param {() => T} fn
