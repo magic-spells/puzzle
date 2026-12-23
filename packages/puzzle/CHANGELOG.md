@@ -220,7 +220,7 @@ one is *not* a compile error; it silently builds a different product.
 
 ## 0.11.1
 
-Production sizes: hello-world **24.1 KB gzip** (24.0 in 0.11.0), todos
+Production sizes: hello-world **24.2 KB gzip** (24.0 in 0.11.0), todos
 **27.8 KB gzip** (27.7).
 
 ### Faster
