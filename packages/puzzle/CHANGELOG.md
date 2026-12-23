@@ -220,15 +220,19 @@ one is *not* a compile error; it silently builds a different product.
 
 ## 0.11.1
 
+Production sizes: hello-world **24.2 KB gzip** (24.0 in 0.11.0), todos
+**27.8 KB gzip** (27.7).
+
 ### Faster
 
-- **`puzzle dev` on a static site is ready sooner.** On a 221-page site the
-  first start goes from about 3.0 s to an estimated 1.9 s. The usage scan reads files
-  in parallel; startup no longer waits for Tailwind before it builds; the
-  browser and prerender bundles build at the same time; and the prerender
-  bundle's source map is a separate file, so Node loads a much smaller bundle.
-  HTML escaping is quicker too. `puzzle build` gets the faster scan and page
-  rendering as well.
+- **`puzzle dev` on a static site is ready sooner.** On a 245-page site the
+  first start goes from 5.1 s to 2.8 s (medians of 10 starts each on a 4-core
+  2.8 GHz Xeon Linux machine), with background page rendering (D208) included.
+  The usage scan reads files in parallel; startup no longer waits for Tailwind
+  before it builds; the browser and prerender bundles build at the same time;
+  and the prerender bundle's source map is a separate file, so Node loads a much
+  smaller bundle. HTML escaping is quicker too. `puzzle build` gets the faster
+  scan and page rendering as well.
 
 ### Fixed
 
