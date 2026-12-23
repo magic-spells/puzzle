@@ -230,6 +230,14 @@ one is *not* a compile error; it silently builds a different product.
   HTML escaping is quicker too. `puzzle build` gets the faster scan and page
   rendering as well.
 
+- **`puzzle dev` on a static site no longer renders every page before it is
+  ready.** Startup compiles everything and renders the home and 404 pages. Any
+  other page renders when you first open it, and the rest render in the
+  background right after the ready line, so an error in a page you never open
+  still shows in the terminal and the overlay. On a 222-page site ready goes
+  from 2.5 s to 1.7 s. `puzzle build` still renders every page. If you quit
+  `puzzle dev` in the first second or two, `dist/` can be missing pages (D208).
+
 ### Fixed
 
 - **The usage scan skips other projects kept inside the project.** An

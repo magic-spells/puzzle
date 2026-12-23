@@ -15,6 +15,7 @@
 package build
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -182,7 +183,7 @@ func prerenderStaticPages(absRoot, appEntry, staging, appMetafile string, public
 	}
 
 	endRender := prof.Phase("prerender render")
-	payload, err := runPrerender(outfile, staging, "--static")
+	payload, err := runPrerender(context.Background(), outfile, staging, filepath.Join(staging, "index.html"), "--static")
 	endRender()
 	if err != nil {
 		return err
@@ -273,7 +274,7 @@ func prerenderStaticPages(absRoot, appEntry, staging, appMetafile string, public
 		return fmt.Errorf("puzzle build --static: cleaning %s: %w", prerenderDir, err)
 	}
 
-	printStaticSummary(summary, len(entryFiles), quiet)
+	printStaticSummary(summary, len(entryFiles), 0, quiet)
 	return nil
 }
 
@@ -792,7 +793,7 @@ func staticPagesBundleOptions(absRoot string, entryFiles []string, outdir string
 // as empty islands), the per-page bundle count, then the warnings — every
 // skipped route carries one. quiet (`puzzle build -q`) drops the header and
 // counts; the warning lines always print.
-func printStaticSummary(s staticSummary, bundleCount int, quiet bool) {
+func printStaticSummary(s staticSummary, bundleCount, later int, quiet bool) {
 	prerendered := 0
 	for _, w := range s.Written {
 		if w.Prerender {
@@ -808,6 +809,9 @@ func printStaticSummary(s staticSummary, bundleCount int, quiet bool) {
 			// `prerender: false` pages get an empty, unmarked target the per-page
 			// script fills client-side.
 			detail += fmt.Sprintf(" (+%d empty island%s)", empties, textutil.Plural(empties))
+		}
+		if later > 0 {
+			detail = fmt.Sprintf("· %d page%s, %d still to render", len(s.Written), textutil.Plural(len(s.Written)), later)
 		}
 		fmt.Fprintln(os.Stdout)
 		fmt.Fprintf(os.Stdout, "  %s %s\n",

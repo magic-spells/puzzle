@@ -4,6 +4,7 @@ status: verified
 connections:
   - DECISION-D81-STATIC-PAGES-MODE
   - DECISION-D154-STATIC-DEV-WARM-REBUILDS
+  - DECISION-D208-STATIC-DEV-DEFERRED-PAGES
   - DECISION-D90-DEV-PORT-SCAN
   - DECISION-D92-DEV-ERROR-OVERLAY
   - DECISION-D98-FIXTURES-MODULE-FLAG
@@ -46,7 +47,9 @@ deep links while serving the shell for missing static routes.
    is a complete static build (bundle + Tailwind + prerender + per-page
    modules) staged and atomically swapped, served with static-host semantics
    (the same 404 rule). Never an in-place patch of the served `dist/`. Making
-   it warm is [[DECISION-D154-STATIC-DEV-WARM-REBUILDS]]. Hybrid dev stays the
+   it warm is [[DECISION-D154-STATIC-DEV-WARM-REBUILDS]]; the first build leaves
+   most pages to be rendered on request and in the background
+   ([[DECISION-D208-STATIC-DEV-DEFERRED-PAGES]]). Hybrid dev stays the
    SPA loop (a hybrid site is the SPA after takeover).
 
 Rules:

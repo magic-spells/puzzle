@@ -22,6 +22,7 @@ connections:
   - DECISION-D153-PUZZLE-SCRATCH-DIR
   - DECISION-D154-STATIC-DEV-WARM-REBUILDS
   - DECISION-D155-ROUTE-LEVEL-INVALIDATION
+  - DECISION-D208-STATIC-DEV-DEFERRED-PAGES
   - DECISION-D156-BUILD-PIPELINE-PERFORMANCE
   - FLOW-BUILD
   - FLOW-PRERENDER
@@ -76,6 +77,11 @@ and gotchas live on [[COMPONENT-DEV-SERVER]].
     100 ms coalescer; failure sends `builderror` immediately with no reload
     ([[DECISION-D92-DEV-ERROR-OVERLAY]]). The client snapshots state, then fully reloads
     ([[DECISION-D57-HMR-STATE-RELOAD]], [[COMPONENT-DEVSTATE]]; static pages reload plain).
+
+12. **Finish the pages** (static): the first build renders only `/` and the 404 page, so
+    after the banner, and after each successful save, the pages still waiting render in the
+    background; one that is requested first renders then. A rebuild cancels these renders
+    before it starts ([[DECISION-D208-STATIC-DEV-DEFERRED-PAGES]]).
 
 ## Static specifics ([[FLOW-PRERENDER]])
 
