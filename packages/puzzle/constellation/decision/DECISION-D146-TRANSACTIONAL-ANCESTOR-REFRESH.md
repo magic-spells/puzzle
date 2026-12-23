@@ -91,7 +91,11 @@ own scope copy in `#evalRuns`; `#evalScope` is the newest in-flight run, and
 retiring one falls back to the newest remaining, so an abandoned run is never
 resurrected. `#withCommittedScope(fn)` nulls `#evalScope` for the dynamic
 extent of the outermost fence (`#fenceDepth`) and then restores the newest
-in-flight run. Fenced: renders, DOM event dispatch (the view manager wraps
+in-flight run. It fences the calling view and every other view with a prepared
+run in flight (the module-level `evaluating` set), because the view that runs
+`fn` is often not the one whose code it reaches: slot and snippet content
+carries its author's handlers into another view's DOM, and a child calls its
+parent's callback props. Fenced: renders, DOM event dispatch (the view manager wraps
 each patch-managed listener via `__withCommittedScope`), `flushUpdates`/
 `setState`, `refresh()`/`onStoreChange()`, and `mounted`/`destroyed`.
 
@@ -105,12 +109,6 @@ ancestors already on the new route.
   started during an async prepared `data()` read the destination scope; so
   does code after a synchronous `router.push()` in the same frame that began a
   run. No browser primitive gives async-local scope.
-- Slot-forwarded handlers are fenced against the RECEIVING manager's owner,
-  not the authoring view, so during a pending params-only navigation a
-  handler authored in one view but rendered in another reads the destination
-  from `this.params`/`this.route`. Mitigation: take ids from the rendered model
-  or props. Fix (not built): carry the authoring view on the forwarded vnode so
-  the listener installer fences the author.
 
 ## Alternatives
 
@@ -121,6 +119,9 @@ ancestors already on the new route.
 - Bump `#runToken` at prepare — suppresses correct mid-gate store refreshes.
 - Commit the prepared model unconditionally — clobbers a mid-gate store
   refresh with pre-edit data.
+- Fence only the author, carried on the forwarded vnode — a field on every
+  vnode, and it misses callback props, which reach the parent through a plain
+  function call.
 - Rely on the `data({ params, props })` argument alone
   ([[DECISION-D197-SHARE]]) — it carries no route, and `this.params` /
   `this.route` reads inside `data()` would still see the committed route.

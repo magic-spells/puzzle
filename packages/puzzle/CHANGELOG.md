@@ -248,6 +248,12 @@ one is *not* a compile error; it silently builds a different product.
 - **A bound `style` works under a strict `style-src` policy.** It is written
   through the element's style object, so a page served with `style-src 'self'`
   no longer drops it.
+- **A handler reads the current route while a navigation loads, wherever it is
+  rendered.** During a params-only navigation (`/item/1` to `/item/2`), a
+  handler written in the view but rendered by a component (slot content, a
+  snippet, or a callback prop such as `<Button @press={ save }>`) read the
+  destination's `this.params` and `this.route` before the navigation
+  committed. A click in that window could save against the wrong id.
 
 ## 0.11.0 — 2026-12-05
 
