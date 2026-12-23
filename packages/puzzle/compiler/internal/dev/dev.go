@@ -27,6 +27,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -53,6 +54,7 @@ import (
 	"github.com/magic-spells/puzzle/compiler/internal/styles"
 	"github.com/magic-spells/puzzle/compiler/internal/ui"
 	"github.com/magic-spells/puzzle/compiler/internal/version"
+	"github.com/magic-spells/puzzle/packages/puzzle-lang/textutil"
 )
 
 // debounceInterval coalesces editor save-bursts (rename+write, multi-file
@@ -375,13 +377,14 @@ func Serve(root string, opts Options) error {
 		// arrives through the atomic swap, alongside the pages it was composed
 		// with; the builder rewrites the served copy on its own only for a
 		// styles-only change, which touches no page (RecomposeStyles).
-		staticBuilder, builderErr = build.NewStaticWatchBuilder(absRoot, build.StaticWatchOptions{Config: cfg, Profile: opts.Profile})
+		staticBuilder, builderErr = build.NewStaticWatchBuilder(absRoot, build.StaticWatchOptions{Config: cfg, Profile: opts.Profile, RenderLater: true})
 		if builderErr != nil {
 			// No persistent contexts: degrade to the one-shot build.Build per change
 			// (slower, but identical output — including its own Tailwind run).
 			logWarning(stderr, "%v (falling back to non-incremental rebuilds)", builderErr)
 		} else {
 			defer staticBuilder.Dispose()
+			srv.ensurePage = staticBuilder.EnsurePage
 		}
 	} else {
 		var builderErr error
@@ -647,9 +650,38 @@ func Serve(root string, opts Options) error {
 		}()
 	}
 
+	// reportPageError is a page that failed to render after its build landed: the
+	// same terminal message and browser overlay a failed build gets. A request and
+	// the background render can both hit it, so a repeat is dropped.
+	reportPageError := func(err error) {
+		message := err.Error()
+		if message == srv.currentBuildError() {
+			return
+		}
+		logBuildFailure(stderr, err)
+		srv.rememberBuildError(message)
+		srv.hub.broadcast(hubMessage{event: buildErrorEvent, payload: message})
+	}
+	srv.onPageError = reportPageError
+	// renderRest finishes the pages the last build left for later (D208).
+	renderRest := func() {
+		if staticBuilder == nil {
+			return
+		}
+		go func() {
+			start := time.Now()
+			n, err := staticBuilder.RenderRest()
+			if err != nil {
+				reportPageError(err)
+			} else if n > 0 {
+				logInfo(stdout, "rendered the other %d page%s in %s", n, textutil.Plural(n), formatCompactMillis(time.Since(start)))
+			}
+		}()
+	}
+
 	// Initial build: keep serving even if it fails (retry on next change).
 	if staticMode {
-		logInfo(stdout, "static output — every route prerendered on each rebuild (no router, plain page loads)")
+		logInfo(stdout, "static output — pages render on request, then in the background (no router, plain page loads)")
 	}
 	_ = rebuild(nil, false, startupProfile)
 
@@ -698,7 +730,11 @@ func Serve(root string, opts Options) error {
 				// settled both arms the echo window (measured from the moment this
 				// rebuild stopped draining events) and, on failure, drops what the
 				// filter had accepted so re-saving the same bytes retries.
-				filter.settled(rebuild(rebuildPaths, true, nil) == nil)
+				ok := rebuild(rebuildPaths, true, nil) == nil
+				filter.settled(ok)
+				if ok {
+					renderRest()
+				}
 			}
 			if configChanged {
 				// The config is read once at startup; a live edit needs a restart.
@@ -726,6 +762,7 @@ func Serve(root string, opts Options) error {
 	startupProfile.Report(os.Stderr)
 	startupReported = true
 	printReady(stdout, url, network, watchLabel(absRoot, appDir), stylesStatus, outputStatus, time.Since(serveStart), quitCh != nil)
+	renderRest()
 	if opts.OnReady != nil {
 		opts.OnReady()
 	}
@@ -779,6 +816,11 @@ type server struct {
 	// after a failed build or refresh while it remains broken (D92).
 	buildErrorMu sync.Mutex
 	lastError    string
+	// ensurePage renders a static page the build left for later (D208) and
+	// returns once it is on disk; nil when nothing is ever left. onPageError
+	// hears about one that failed.
+	ensurePage  func(ctx context.Context, urlPath string) error
+	onPageError func(error)
 	// ctx is cancelled on shutdown; SSE handlers watch it so http.Server.Shutdown
 	// does not hang on their long-lived streams.
 	ctx context.Context
@@ -892,6 +934,13 @@ const devCacheControl = "no-store"
 // ".../index.html" request to ".../" (its documented index-page special case).
 func (s *server) serveStatic(w http.ResponseWriter, r *http.Request) {
 	res := serve.Resolve(s.dist, s.mode, r.URL.Path)
+	if res.Status == http.StatusNotFound && s.ensurePage != nil {
+		if err := s.ensurePage(r.Context(), r.URL.Path); err != nil {
+			s.servePageError(w, r, err)
+			return
+		}
+		res = serve.Resolve(s.dist, s.mode, r.URL.Path)
+	}
 	switch {
 	case res.Shell:
 		s.serveIndex(w, r)
@@ -904,6 +953,24 @@ func (s *server) serveStatic(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", devCacheControl)
 		http.ServeFile(w, r, res.File)
 	}
+}
+
+// servePageError answers a request for a page that could not be rendered. A page
+// with no copy on disk has nothing to fall back to, so the diagnostic is the
+// response; its reload client brings the page back after the fix.
+func (s *server) servePageError(w http.ResponseWriter, r *http.Request, err error) {
+	if r.Context().Err() != nil {
+		return // the browser left
+	}
+	message := err.Error()
+	if errors.Is(err, build.ErrPageStale) {
+		if current := s.currentBuildError(); current != "" {
+			message = current
+		}
+	} else if s.onPageError != nil {
+		s.onPageError(err)
+	}
+	s.serveBuildErrorShell(w, message)
 }
 
 // serveStaticMiss answers a static-mode URL that resolves to no file. A broken

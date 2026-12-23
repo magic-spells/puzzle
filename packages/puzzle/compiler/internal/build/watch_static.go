@@ -18,7 +18,8 @@ package build
 //     stylesheet must all appear together or not at all, so every rebuild
 //     assembles a fresh staging tree and swaps it in (swapOutput), which is what
 //     preserves the D148 guarantee that a failed compile or a failed prerender
-//     leaves the last good site serving.
+//     leaves the last good site serving. (Pages the first build left unrendered are
+//     added to dist/ later, one whole file each: deferred_pages.go.)
 //
 // Those two pull against each other: an api.Context freezes its Outdir, so it
 // cannot write into a directory that is created fresh each rebuild. The
@@ -39,6 +40,7 @@ package build
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -154,6 +156,13 @@ type StaticWatchBuilder struct {
 	locales          *locales.Result
 	lastI18nWarnings string
 
+	// lazy leaves most pages of the first build for later (deferred_pages.go).
+	// nextPages is what the in-flight rebuild leaves unrendered, handed over only
+	// once its tree has landed.
+	lazy      bool
+	deferred  *deferredPages
+	nextPages *pageSet
+
 	// warnedCSS: the unloaded-CSS warning prints once per session, as WatchBuilder's does.
 	warnedCSS bool
 }
@@ -171,6 +180,11 @@ type StaticWatchOptions struct {
 	// Profile enables per-phase rebuild tables. PUZZLE_PROFILE_BUILD is also
 	// honored; the explicit option carries `puzzle dev --profile-build`.
 	Profile bool
+
+	// RenderLater makes the first build render only `/` and the 404 page (D208).
+	// The caller must then serve pages through EnsurePage and run RenderRest
+	// after every successful rebuild.
+	RenderLater bool
 }
 
 // NewStaticWatchBuilder prepares the warm output tree and the two esbuild
@@ -220,7 +234,9 @@ func NewStaticWatchBuilder(root string, opts StaticWatchOptions) (*StaticWatchBu
 		cache:    plugin.NewCompileCache(),
 		scanner:  plugin.NewUsageScanner(),
 		pending:  map[string]bool{},
+		lazy:     opts.RenderLater,
 	}
+	b.deferred = newDeferredPages(warm, tmpDir, b.outdir)
 	if err := b.buildContexts(); err != nil {
 		return nil, err
 	}
@@ -383,6 +399,20 @@ func (b *StaticWatchBuilder) rebuild(changed []string, prof *PhaseProfile) error
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
+	waiting := b.deferred.pause()
+	b.nextPages = nil
+	err := b.rebuildPaused(changed, prof, waiting.files)
+	if err != nil {
+		b.nextPages = nil
+	}
+	b.deferred.resume(b.nextPages)
+	return err
+}
+
+// rebuildPaused is rebuild with no late render in flight. waiting is the pages
+// dist/ does not hold yet, file → route key.
+func (b *StaticWatchBuilder) rebuildPaused(changed []string, prof *PhaseProfile, waiting map[string]string) error {
+
 	// Which routes this save can reach, decided BEFORE the compile memo is
 	// evicted: the {#svg} edge classification depends on lives in that memo's
 	// asset index, and eviction is exactly what drops it.
@@ -396,6 +426,12 @@ func (b *StaticWatchBuilder) rebuild(changed []string, prof *PhaseProfile) error
 	}
 	sort.Strings(batch)
 	plan := b.graph.classify(b.root, batch, b.cache.AssetConsumers)
+	// Nothing has landed yet, so there is no last-good page to protect: render
+	// what startup needs and leave every other page for later.
+	startup := b.lazy && !b.haveCommittedCSS
+	if startup {
+		plan = renderPlan{routes: startupRoutes, reason: "startup"}
+	}
 	b.lastPlan = plan
 	endClassify()
 
@@ -469,7 +505,7 @@ func (b *StaticWatchBuilder) rebuild(changed []string, prof *PhaseProfile) error
 	// error, a failed prerender or a failed swap is NOT a fallback trigger: it is
 	// the same error a full render would produce, and retrying it would only
 	// double the time to the diagnostic.
-	staging, err := b.attempt(plan, prof)
+	staging, err := b.attempt(plan, prof, waiting, startup)
 	if err != nil {
 		var fb partialFallback
 		if !errors.As(err, &fb) {
@@ -479,7 +515,7 @@ func (b *StaticWatchBuilder) rebuild(changed []string, prof *PhaseProfile) error
 			fmt.Fprintf(os.Stderr, "  puzzle dev · partial render fell back to full: %v\n", fb.cause)
 		}
 		b.lastPlan = fullRender("partial render fell back")
-		if staging, err = b.attempt(b.lastPlan, prof); err != nil {
+		if staging, err = b.attempt(b.lastPlan, prof, nil, false); err != nil {
 			return err
 		}
 	}
@@ -524,7 +560,7 @@ func (b *StaticWatchBuilder) commitGraph() {
 // attempt assembles one complete staging tree for plan and returns it ready to
 // swap. Every failure path removes the tree it created, so the caller only ever
 // holds a directory it is about to swap in.
-func (b *StaticWatchBuilder) attempt(plan renderPlan, prof *PhaseProfile) (string, error) {
+func (b *StaticWatchBuilder) attempt(plan renderPlan, prof *PhaseProfile, waiting map[string]string, startup bool) (string, error) {
 	staging, err := os.MkdirTemp(b.workTmp, stagingPrefix+"*")
 	if err != nil {
 		return "", fmt.Errorf("creating build staging dir under %s: %w", b.workTmp, err)
@@ -533,7 +569,7 @@ func (b *StaticWatchBuilder) attempt(plan renderPlan, prof *PhaseProfile) (strin
 	// Same reason as the one-shot path: this tree's writes land in
 	// subdirectories, so only a heartbeat keeps it out of a sibling sweep.
 	defer keepWorkDirFresh(staging)()
-	if err := b.rebuildInto(staging, prof, plan); err != nil {
+	if err := b.rebuildInto(staging, prof, plan, waiting, startup); err != nil {
 		os.RemoveAll(staging)
 		return "", err
 	}
@@ -550,8 +586,9 @@ func (e partialFallback) Unwrap() error { return e.cause }
 
 // rebuildInto assembles one complete static site inside staging. It mirrors the
 // one-shot pipeline's order and its guards; anything it returns discards
-// staging.
-func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, plan renderPlan) error {
+// staging. A page the render skips stays unrendered when it is in waiting, or
+// when this is the startup build; any other skipped page is reused.
+func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, plan renderPlan, waiting map[string]string, startup bool) error {
 	// Nothing this attempt captures is committed until its tree is swapped in, and
 	// a previous attempt's capture must never be: drop it up front so an early
 	// return here cannot leave one behind for commitGraph to adopt.
@@ -657,12 +694,25 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 	}
 	renderArgs := prerenderOnlyArgs(only, plan.full)
 
+	// A later render needs the shell as it is now; the home page is about to
+	// overwrite staging's copy.
+	shellPath := filepath.Join(staging, "index.html")
+	if b.lazy {
+		if shell, err := os.ReadFile(shellPath); err == nil {
+			if err := os.WriteFile(b.deferred.shellCopy(), shell, 0o644); err != nil {
+				return err
+			}
+		}
+	}
+
 	renderPhase := "prerender render"
-	if !plan.full {
+	if startup {
+		renderPhase = "startup render"
+	} else if !plan.full {
 		renderPhase = fmt.Sprintf("partial render (%d/%d routes)", len(only), b.routeCount)
 	}
 	endRender := prof.Phase(renderPhase)
-	payload, err := runPrerender(filepath.Join(b.warm, prerenderDir, "prerender.mjs"), staging, "--static", renderArgs...)
+	payload, err := runPrerender(context.Background(), filepath.Join(b.warm, prerenderDir, "prerender.mjs"), staging, shellPath, "--static", renderArgs...)
 	endRender()
 	if err != nil {
 		return err
@@ -683,9 +733,26 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 	//     rebuild, a hand-deleted dist/, a route the previous render skipped —
 	//     means this staging tree would ship incomplete, so the whole rebuild
 	//     restarts as a full render.
+	later := map[string]string{}
 	if !plan.full {
-		endReuse := prof.Phase(fmt.Sprintf("page reuse (%d/%d)", countReused(summary), len(summary.Written)))
-		reuseErr := b.reusePages(staging, summary)
+		var reused []staticPage
+		for _, page := range summary.Written {
+			if !page.Reused {
+				continue
+			}
+			rel, err := filepath.Rel(staging, page.File)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			if _, ok := waiting[rel]; ok || startup {
+				later[rel] = page.routeKey()
+				continue
+			}
+			reused = append(reused, page)
+		}
+		endReuse := prof.Phase(fmt.Sprintf("page reuse (%d/%d)", len(reused), len(summary.Written)))
+		reuseErr := b.reusePages(staging, reused)
 		endReuse()
 		if reuseErr != nil {
 			return partialFallback{reuseErr}
@@ -729,7 +796,12 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 	b.nextCSS = candidateCSS
 	b.haveNextCSS = true
 
-	printStaticSummary(summary, len(entryFiles), false)
+	b.nextPages = &pageSet{files: later, metafile: pagesMetafile, locales: b.locales, warnings: map[string]bool{}}
+	for _, w := range summary.Warnings {
+		b.nextPages.warnings[w] = true
+	}
+
+	printStaticSummary(summary, len(entryFiles), len(later), false)
 	return nil
 }
 
@@ -811,18 +883,7 @@ func prerenderOnlyArgs(only []string, full bool) []string {
 	return []string{string(encoded)}
 }
 
-// countReused reports how many of a summary's pages were not rendered.
-func countReused(summary staticSummary) int {
-	n := 0
-	for _, page := range summary.Written {
-		if page.Reused {
-			n++
-		}
-	}
-	return n
-}
-
-// reusePages puts every page the subset render skipped back where the render
+// reusePages puts the given pages, which the subset render skipped, back where the render
 // would have written it, taken from the tree that is currently being served.
 //
 // The link is a HARDLINK where the filesystem allows one, with a byte copy as
@@ -835,14 +896,11 @@ func countReused(summary staticSummary) int {
 // It runs with the same bounded concurrency the SSG writer uses, and for the
 // same reason: a page is independent of every other, and done one at a time the
 // whole rebuild queues behind the filesystem.
-func (b *StaticWatchBuilder) reusePages(staging string, summary staticSummary) error {
+func (b *StaticWatchBuilder) reusePages(staging string, reused []staticPage) error {
 	type job struct{ src, dst, route string }
-	jobs := make([]job, 0, len(summary.Written))
+	jobs := make([]job, 0, len(reused))
 	dirs := map[string]bool{}
-	for _, page := range summary.Written {
-		if !page.Reused {
-			continue
-		}
+	for _, page := range reused {
 		rel, err := filepath.Rel(staging, page.File)
 		if err != nil || strings.HasPrefix(rel, "..") {
 			return fmt.Errorf("reused page %s resolved outside staging (%s)", page.Path, page.File)
@@ -1025,6 +1083,7 @@ func (b *StaticWatchBuilder) bundlePages(staging string, entryFiles []string) (s
 func (b *StaticWatchBuilder) Dispose() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.deferred.pause()
 	b.disposeContexts()
 	if b.pagesCtx != nil {
 		b.pagesCtx.Dispose()

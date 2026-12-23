@@ -7,6 +7,7 @@ connections:
   - DECISION-D81-STATIC-PAGES-MODE
   - DECISION-D152-BUILD-SCOPED-COMPILE-CACHE
   - DECISION-D175-TRANSLATIONS
+  - DECISION-D208-STATIC-DEV-DEFERRED-PAGES
   - COMPONENT-DEV-SERVER
   - COMPONENT-SSG
   - COMPONENT-ESBUILD-PLUGIN
@@ -84,7 +85,9 @@ The one-shot build passes no filter.
 filesystem refuses) — safe because prerendered pages are only ever replaced
 wholesale by a swap. A partial render that can't finish (no last-good page, an
 unencodable filter) restarts as a full render inside the same `Rebuild`. A
-compile error is not a fallback trigger.
+compile error is not a fallback trigger. A page the session has not rendered yet
+([[DECISION-D208-STATIC-DEV-DEFERRED-PAGES]]) is neither reused nor a reason to
+fall back: it stays unrendered.
 
 **Commit only on success.** The captured graph, route count and cleared
 `pending` change set install only after the staging swap succeeds; a failed

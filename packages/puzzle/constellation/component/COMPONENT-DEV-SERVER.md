@@ -14,6 +14,7 @@ connections:
   - DECISION-D154-STATIC-DEV-WARM-REBUILDS
   - DECISION-D155-ROUTE-LEVEL-INVALIDATION
   - DECISION-D156-BUILD-PIPELINE-PERFORMANCE
+  - DECISION-D208-STATIC-DEV-DEFERRED-PAGES
 verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 ---
 
@@ -91,10 +92,16 @@ committed or new set names them.
 node prerender bundle, multi-entry page pass), the warm Tailwind child, a session compile
 memo and an incremental usage scan, composed into fresh staging and atomically swapped.
 If construction fails it degrades to a one-shot `build.Build` per save (identical
-output). Nothing writes into served `dist/` out-of-band; a Tailwind rewrite drives a
+output). Nothing else writes into served `dist/` except a late page (below); a Tailwind rewrite drives a
 debounced styles-only rebuild. As in the one-shot build, the app pass's `app.css` ships
 only when the shell links it, and the warning for CSS no page loads prints once per
 session.
+
+**Pages on request** ([[DECISION-D208-STATIC-DEV-DEFERRED-PAGES]]): the first build renders
+`/` and the 404 page. `serveStatic` asks `EnsurePage` for any URL with no file before it
+answers a miss; `RenderRest` runs after the banner and after each successful save. A page
+that fails either way goes to the terminal and the overlay once, and its own request gets
+the diagnostic as a 503.
 
 **Route-level invalidation** ([[DECISION-D155-ROUTE-LEVEL-INVALIDATION]]): the batch is
 classified against a reverse dependency graph from the previous rebuild's two metafiles

@@ -135,7 +135,7 @@ func prerenderHybrid(absRoot, appEntry, staging, site string, publicFiles map[st
 		return err
 	}
 
-	payload, err := runPrerender(outfile, staging, "--hybrid")
+	payload, err := runPrerender(context.Background(), outfile, staging, filepath.Join(staging, "index.html"), "--hybrid")
 	if err != nil {
 		return err
 	}
@@ -290,7 +290,7 @@ func prerenderBundleOptions(absRoot, stdin, outfile string, pl *plugin.Plugin, e
 }
 
 // runPrerender executes the bundled prerender entry under node, passing the
-// staging dir (outDir) and the SPA shell (staging/index.html) on argv, and
+// staging dir (outDir) and the SPA shell (shellPath) on argv, and
 // returns the raw JSON summary that rides the stdout sentinel (the caller
 // unmarshals it into the mode's summary shape). A non-zero exit or a missing
 // sentinel fails the build with node's stderr/stdout surfaced. label names the
@@ -300,11 +300,10 @@ func prerenderBundleOptions(absRoot, stdin, outfile string, pl *plugin.Plugin, e
 // extra carries any further argv the generated entry understands — today only
 // the static dev builder's D155 route filter, a JSON array of route paths at
 // argv[4]. A one-shot build passes none.
-func runPrerender(entryFile, staging, label string, extra ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), prerenderTimeout)
+func runPrerender(ctx context.Context, entryFile, staging, shellPath, label string, extra ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, prerenderTimeout)
 	defer cancel()
 
-	shellPath := filepath.Join(staging, "index.html")
 	args := append([]string{"--enable-source-maps", entryFile, staging, shellPath}, extra...)
 	cmd := exec.CommandContext(ctx, "node", args...)
 
