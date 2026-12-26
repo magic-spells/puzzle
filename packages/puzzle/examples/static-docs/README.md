@@ -57,9 +57,11 @@ npm run dev
 ```
 
 `puzzle dev` **follows the output mode** (D148). On this `output: 'static'`
-project every rebuild runs the real prerender pass, and the pages are served
-the way they ship: clean URLs, plain full-page navigation and a real 404, with
-live reload. A `hybrid` project still develops as the SPA.
+project it runs the real prerender pass, and the pages are served the way they
+ship: clean URLs, plain full-page navigation and a real 404, with live reload.
+At startup only the home and 404 pages are rendered; any other page renders when
+you first open it, and the rest follow in the background (D208). A `hybrid`
+project still develops as the SPA.
 
 ### Building
 

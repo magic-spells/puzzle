@@ -305,10 +305,9 @@ enforced, not merely advised.
   once; compiled templates are about half a percent smaller. The full list is
   the CHANGELOG's `## 0.10.1` section. Production sizes: hello-world
   **23.8 KB gzip**, todos **27.7 KB gzip**.
-- **`0.11.0` (npm `latest`, published 2026-12-05 and `verify:published`-clean;
-  check `git tag` for `v0.11.0` before calling it tagged; `release/0.11.1` is
-  the working branch, stamped `0.11.1` and not yet published — its notes are
-  the CHANGELOG's `## 0.11.1` section):** the render pipeline, with no template or API change. D204 the
+- **`0.11.0` (published 2026-12-05 and `verify:published`-clean; tagged
+  `v0.11.0` and `packages/puzzle-lang/v0.11.0`; `release/0.11.0` is its release
+  branch):** the render pipeline, with no template or API change. D204 the
   row proof: the compiler lists, for each `{#for}`, the values a row shows and
   the values it hands to a component, and a row is drawn again only when one
   of them changed, so rows of plain objects, rows that show a relation, a
@@ -322,7 +321,19 @@ enforced, not merely advised.
   notification entry. Creating 10,000 records takes 6.6 ms against 16.1. The
   frame wait before a render stays (D63). The full list is the CHANGELOG's
   `## 0.11.0` section. Production sizes: hello-world **24.0 KB gzip**, todos
-  **27.7 KB gzip**. The next free decision number is **D208**.
+  **27.7 KB gzip**.
+- **`0.11.1` (on `release/0.11.1`, stamped and not yet published when this was
+  written; check `npm view @magic-spells/puzzle version` and `git tag`):** a
+  patch, with no template or API change. `puzzle dev` on a static site starts
+  sooner: the usage scan runs in parallel, the browser and prerender bundles
+  build together, and D208 renders only the home and 404 pages before the ready
+  line, any other page on request and the rest in the background. Fixes: the
+  usage scan skips other projects kept inside the project, the Slider thumb
+  shows in dark mode, a bound `style` works under a strict `style-src`, and a
+  handler reads the committed route wherever it is rendered. The full list is
+  the CHANGELOG's `## 0.11.1` section. Production sizes: hello-world
+  **24.1 KB gzip**, todos **27.8 KB gzip**. The next free decision number is
+  **D209**.
 - Product line: v1 through v1.81 (D134 = v1.64, D141 = v1.65, D144 = v1.66,
   D145 = v1.67, D147 = v1.68, D148 = v1.69, D150 = v1.70, the D145 errorView
   amendment = v1.71, D157 = v1.72, D158 = v1.73, D159 = v1.74, D160 = v1.75,

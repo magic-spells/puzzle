@@ -1,6 +1,6 @@
 ---
 name: D208 — static dev renders pages on request, then the rest in the background
-status: planned
+status: built
 connections:
   - DECISION-D148-PREVIEW-AND-STATIC-DEV
   - DECISION-D154-STATIC-DEV-WARM-REBUILDS

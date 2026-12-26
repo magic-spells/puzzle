@@ -21,14 +21,14 @@ npm run build           # production: minified, console-stripped
 The build prints raw and gzip sizes per file, e.g.:
 
 ```
-dist/app-QPSHPF4B.js  70.2 KB │ 23.7 KB gzip
+dist/app-GDRZWFV5.js  70.6 KB │ 24.0 KB gzip
 ```
 
 The `app-<hash>.js` line is the framework size. `styles.css` is empty by design — this
 app has no CSS, so nothing but the runtime is being weighed. The exact number
 tracks whichever `@magic-spells/puzzle` version is installed. The CLI's gzip
 figure can differ by a tenth: both gzip at level 9, but the framework's
-`npm run measure:size` uses Node's zlib, and reports 23.8 KB for this 0.11.1
+`npm run measure:size` uses Node's zlib, and reports 24.1 KB for this 0.11.1
 bundle, the figure the CHANGELOG cites.
 
 ## Files
