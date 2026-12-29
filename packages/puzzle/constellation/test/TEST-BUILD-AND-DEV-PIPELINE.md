@@ -33,6 +33,7 @@ connections:
   - DECISION-D153-PUZZLE-SCRATCH-DIR
   - DECISION-D154-STATIC-DEV-WARM-REBUILDS
   - DECISION-D155-ROUTE-LEVEL-INVALIDATION
+  - DECISION-D208-STATIC-DEV-DEFERRED-PAGES
   - DECISION-D156-BUILD-PIPELINE-PERFORMANCE
   - DECISION-D160-SPA-CODE-SPLITTING
   - DECISION-D59-SCOPED-STYLES
@@ -57,6 +58,12 @@ notes:
       page linking its own CSS; `TestStaticWatchWarnsUnloadedCSSOnce` pins the static dev warning.
       `TestMinifyKeepsVendorPrefixes` covers production `<style>` minify, `TestStripStamps` the SPA
       production stamp strip, `TestPluginDiagnosticFrames` the source line in `.pzl` diagnostics.
+  - kind: state
+    text: >-
+      Late static pages: `build/deferred_pages_test.go` holds the finished `dist/` to the one-shot
+      build (plain, page CSS, locale prefixes), and covers a page on request, saves while pages wait,
+      overlap with rebuilds (run it with `-race`), page errors, a broken compile and a failing first
+      build; `dev/deferred_pages_test.go` covers how the server answers each case.
 ---
 
 # Build pipeline, watch, and dev server

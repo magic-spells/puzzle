@@ -61,7 +61,13 @@ Two walks feed one `Usage`:
 
 - **Project walk:** `.pzl` and script files across the whole project root (not
   just `app/`). Prunes `node_modules` and dot-directories at any depth,
-  `dist`/`build`/`vendor` only directly under the root.
+  `dist`/`build`/`vendor` only directly under the root, and any folder named
+  `app` outside root/app (another project's source, such as tutorial
+  workspaces kept beside a site, which often have no `puzzle.config.js` of
+  their own: their `t` calls raised the i18n warning and their functions
+  reached this app's bundle; 0.11.1). A `puzzle.config.js` marker was
+  rejected because tutorial overlays carry only an `app/` folder. One
+  predicate, `skipScanDir`, decides all of it.
 - **Package walk** (`plugin/scanpkg.go`): the `.pzl` files of installed packages
   whose `package.json` lists `@magic-spells/puzzle` in `peerDependencies` or
   `dependencies`. Puzzle itself and apps (the scan root, or a directory outside
@@ -82,11 +88,11 @@ read (`Usage.PZLFiles` lists those it did), keyed by path so the record
 survives esbuild's OnLoad cache; an OnEnd callback fails the pass when a
 recorded file needs a gate that is off or a function the manifest lacks. The
 error names the file and features and says how to fix it: declare Puzzle in
-`peerDependencies`, move the file out of a pruned directory, or restart a
-running `puzzle dev` after a package change. Records are filtered per pass by
-the metafile graph. `lazy()` is not checked (the text match would fail builds
-over a template that only mentions the word). A plugin with no `Usage` (focused
-callers) runs no check.
+`peerDependencies`, move the file out of a pruned directory (or another
+project's `app/`), or restart a running `puzzle dev` after a package change.
+Records are filtered per pass by the metafile graph. `lazy()` is not checked
+(the text match would fail builds over a template that only mentions the
+word). A plugin with no `Usage` (focused callers) runs no check.
 
 ## Rules
 

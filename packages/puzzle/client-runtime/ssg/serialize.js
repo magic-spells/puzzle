@@ -70,13 +70,19 @@ const VOID_ELEMENTS = new Set([
 // (mirrors viewManager.js PROPS, minus `value`, which is handled on its own).
 const BOOLEAN_PROPS = new Set(['checked', 'disabled', 'selected', 'muted']);
 
+// One pass per escape: a non-global test returns a clean string untouched (the
+// common case, and a scan with no lastIndex state), then one replace maps each hit.
+/** @type {Record<string, string>} */
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const entity = (/** @type {string} */ c) => ENTITIES[c];
+
 /**
  * Escape a text node's content: the three characters that would break HTML text.
  * @param {string} s
  * @returns {string}
  */
 export function escapeText(s) {
-	return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+	return /[&<>]/.test(s) ? s.replace(/[&<>]/g, entity) : s;
 }
 
 /**
@@ -98,12 +104,7 @@ export function escapeScriptJson(s) {
  * @returns {string}
  */
 export function escapeAttr(s) {
-	return s
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/'/g, '&#39;');
+	return /[&<>"']/.test(s) ? s.replace(/[&<>"']/g, entity) : s;
 }
 
 /**

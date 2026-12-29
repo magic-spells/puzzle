@@ -114,6 +114,31 @@ describe('ViewManager — form bindings (properties, not attributes)', () => {
 		expect(el.hasAttribute('hidden')).toBe(false);
 	});
 
+	it('writes `style` through the style object, never setAttribute (strict style-src CSP)', () => {
+		const { container, vm } = setup();
+		const setAttribute = vi.spyOn(Element.prototype, 'setAttribute');
+		try {
+			vm.render(h('div', { style: 'height: 10px; color: red', title: 'a' }));
+			const el = container.firstChild;
+			expect(el.style.height).toBe('10px');
+
+			vm.render(h('div', { style: 'height: 20px', title: 'b' }));
+			expect(el.style.height).toBe('20px');
+			expect(el.style.color).toBe('');
+
+			vm.render(h('div', { style: false, title: 'b' }));
+			expect(el.hasAttribute('style')).toBe(false);
+
+			vm.render(h('div', { style: 'height: 30px', title: 'b' }));
+			vm.render(h('div', { style: null, title: 'b' }));
+			expect(el.hasAttribute('style')).toBe(false);
+
+			expect(setAttribute.mock.calls).toEqual([['title', 'a'], ['title', 'b']]);
+		} finally {
+			setAttribute.mockRestore();
+		}
+	});
+
 	it('re-asserts a controlled value against the LIVE DOM when the bound value is unchanged', () => {
 		// Bug: user types into a controlled <input> whose keystrokes are NOT mirrored
 		// back into state (@change / @keydown:enter binding, not @input). A later

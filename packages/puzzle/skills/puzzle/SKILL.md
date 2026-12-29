@@ -1343,8 +1343,8 @@ with `build: { hashNames: false }` or in development); top-level `*` renders to
   this for apps that want SEO'd entry pages.
 
 `puzzle dev` on a static-mode project serves the REAL static output (clean
-URLs, full page loads, real 404s, prerender on every rebuild); hybrid projects
-dev as the SPA. `puzzle preview` serves an existing `dist/` with
+URLs, full page loads, real 404s; a page renders when first opened, the rest in
+the background); hybrid projects dev as the SPA. `puzzle preview` serves an existing `dist/` with
 production-host semantics for any mode (SPA deep-link fallback, static real
 404s) — use `puzzle build && puzzle preview` to check the shipped artifact.
 `puzzle add deploy <host>` (`vercel`, `netlify`, `cloudflare`, `nginx`,

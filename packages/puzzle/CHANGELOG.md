@@ -218,6 +218,55 @@ the capitalized `<Slot/>`, so change a lowercase `<slot>` by hand.
 `'static'` now produces a genuinely static site — no router, no `app.js`. This
 one is *not* a compile error; it silently builds a different product.
 
+## 0.11.1 — 2026-12-29
+
+Production sizes: hello-world **24.1 KB gzip** (24.0 in 0.11.0), todos
+**27.8 KB gzip** (27.7).
+
+### Faster
+
+- **`puzzle dev` on a static site is ready sooner.** On a 245-page site the
+  first start goes from 5.1 s to 2.8 s (medians of 10 starts each on a 4-core
+  2.8 GHz Xeon Linux machine), with background page rendering (D208) included.
+  The usage scan reads files in parallel; startup no longer waits for Tailwind
+  before it builds; the browser and prerender bundles build at the same time;
+  and the prerender bundle's source map is a separate file, so Node loads a much
+  smaller bundle. HTML escaping is quicker too. `puzzle build` gets the faster
+  scan and page rendering as well.
+
+- **`puzzle dev` on a static site no longer renders every page before it is
+  ready.** Startup compiles everything and renders the home and 404 pages. Any
+  other page renders when you first open it, and the rest render in the
+  background right after the ready line, so an error in a page you never open
+  still shows in the terminal and the overlay. On a 222-page site ready goes
+  from 2.5 s to 1.7 s. `puzzle build` still renders every page. If you quit
+  `puzzle dev` in the first second or two, `dist/` can be missing pages (D208).
+
+### Fixed
+
+- **The usage scan skips other projects kept inside the project.** An
+  `app/` folder outside the project's own `app/` (a set of tutorial or
+  example projects beside the app) is no longer read for template usage. Its
+  `t()` calls printed the "templates use the t function" i18n warning in an
+  app that never calls `t`, and its functions were kept in the app's bundle.
+  A `.pzl` the app imports from such a folder is still checked: the build
+  fails naming the file if it needs something this build left out.
+- **The Slider thumb shows in dark mode (puzzle-pieces).** The thumb was
+  `bg-surface`, the same dark tone as the track in dark mode, so it
+  disappeared. It now has a 2 px ring in the brand color around a
+  `bg-brand-ink` fill, so it stands out from the page and the track in every
+  palette, light and dark. Re-copy the piece with
+  `puzzle add piece slider --force`, or change the class by hand.
+- **A bound `style` works under a strict `style-src` policy.** It is written
+  through the element's style object, so a page served with `style-src 'self'`
+  no longer drops it.
+- **A handler reads the current route while a navigation loads, wherever it is
+  rendered.** During a params-only navigation (`/item/1` to `/item/2`), a
+  handler written in the view but rendered by a component (slot content, a
+  snippet, or a callback prop such as `<Button @press={ save }>`) read the
+  destination's `this.params` and `this.route` before the navigation
+  committed. A click in that window could save against the wrong id.
+
 ## 0.11.0 — 2026-12-05
 
 Production sizes: hello-world **24.0 KB gzip** (23.8 in 0.10.1), todos

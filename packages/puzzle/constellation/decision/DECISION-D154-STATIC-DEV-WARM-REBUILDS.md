@@ -9,6 +9,7 @@ connections:
   - DECISION-D153-PUZZLE-SCRATCH-DIR
   - DECISION-D155-ROUTE-LEVEL-INVALIDATION
   - DECISION-D156-BUILD-PIPELINE-PERFORMANCE
+  - DECISION-D208-STATIC-DEV-DEFERRED-PAGES
   - COMPONENT-DEV-SERVER
   - COMPONENT-ESBUILD-PLUGIN
   - FILE-BUILD-WATCH
@@ -17,6 +18,22 @@ verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 code_refs:
   - compiler/internal/build/watch_static.go
   - compiler/internal/dev/dev.go
+notes:
+  - kind: state
+    text: >-
+      Each rebuild starts the prerender bundle first and runs it alongside the browser bundle,
+      public copy, locale write and stylesheet. It waits for it just before the node render. A
+      deferred wait keeps any early return from leaving the prerender context mid-build.
+      Browser-bundle errors are still reported first. Saves about the shorter bundle's time: large
+      on a cold start, about 20 ms on a warm save.
+  - kind: state
+    text: >-
+      The initial build no longer waits for Tailwind before it starts. The first read of the
+      Tailwind layer (the styles compose step) waits, with the same limit, for Tailwind's first
+      output, so the usage scan, browser bundle and public copy run while Tailwind starts. If the
+      poll sees that first write after the build used it, the recompose finds the same bytes and
+      writes nothing. This replaces the Decision line "The initial build waits (bounded) for
+      Tailwind's first output."
 ---
 
 # D154 — warm static dev rebuilds
@@ -73,7 +90,8 @@ and the warm `tailwindcss --watch` child. Output is byte-for-byte what
 - Hardlink/copy a warm `dist/` — esbuild rewrites outputs in place, mutating a
   served tree; a full copy costs more than it saves.
 - Patch `dist/` in place — a failed prerender would serve a half-updated site
-  (the one-file stylesheet swap is the deliberate exception).
+  (the one-file stylesheet swap, and adding a page that was not rendered yet
+  ([[DECISION-D208-STATIC-DEV-DEFERRED-PAGES]]), are the deliberate exceptions).
 - A stable staging dir shared with `puzzle build` — concurrent dev + build would
   fight over it.
 - Persistent node render worker — owns module invalidation and app-global state

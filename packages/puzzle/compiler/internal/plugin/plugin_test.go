@@ -1017,6 +1017,32 @@ export default class Bio extends PuzzleView {}
 	}
 }
 
+// An app/ folder outside root/app is another project's source (a repo of
+// tutorial or example projects beside the site, with or without their own
+// puzzle.config.js): the project walk skips it, so its `t` calls, functions
+// and features stay out of this app's usage. A plain sibling folder, and a
+// folder named app inside the app's own source, are still read.
+func TestScanUsageSkipsOtherProjectsApps(t *testing.T) {
+	const lesson = `<puzzle-view><p flip>{ t('greeting') } { raw(html) } { currency(price) }</p></puzzle-view>`
+	root := writeApp(t, map[string]string{
+		"tutorial/lesson-1/puzzle.config.js":     `export default {};`,
+		"tutorial/lesson-1/app/views/Lesson.pzl": lesson,
+		"tutorial/lesson-2/start/app/Lesson.pzl": lesson,
+		"shared/Card.pzl":                        `<puzzle-view><span>{ truncate(label, 3) }</span></puzzle-view>`,
+		"app/components/app/Bar.pzl":             `<puzzle-view><span>{ pluralize(n, 'item') }</span></puzzle-view>`,
+	})
+	usage, err := ScanUsage(root)
+	if err != nil {
+		t.Fatalf("ScanUsage: %v", err)
+	}
+	if usage.UsesT() || len(usage.TKeys) > 0 || usage.HasFlip || usage.HasRawHTML || usage.Formatters["currency"] {
+		t.Errorf("another project's app/ leaked into the usage: %+v", usage)
+	}
+	if !usage.Formatters["truncate"] || !usage.Formatters["pluralize"] {
+		t.Errorf("shared/ and app/components/app/ must be read: %#v", usage.Formatters)
+	}
+}
+
 // A component imported from a sibling directory (outside app/) still ships its
 // functions: the scan walks the whole project so `truncate` is seeded and the
 // generated render's guarded `__f.get("truncate")(...)` call

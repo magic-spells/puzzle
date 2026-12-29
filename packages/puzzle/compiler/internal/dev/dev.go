@@ -27,6 +27,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -53,6 +54,7 @@ import (
 	"github.com/magic-spells/puzzle/compiler/internal/styles"
 	"github.com/magic-spells/puzzle/compiler/internal/ui"
 	"github.com/magic-spells/puzzle/compiler/internal/version"
+	"github.com/magic-spells/puzzle/packages/puzzle-lang/textutil"
 )
 
 // debounceInterval coalesces editor save-bursts (rename+write, multi-file
@@ -375,13 +377,14 @@ func Serve(root string, opts Options) error {
 		// arrives through the atomic swap, alongside the pages it was composed
 		// with; the builder rewrites the served copy on its own only for a
 		// styles-only change, which touches no page (RecomposeStyles).
-		staticBuilder, builderErr = build.NewStaticWatchBuilder(absRoot, build.StaticWatchOptions{Config: cfg, Profile: opts.Profile})
+		staticBuilder, builderErr = build.NewStaticWatchBuilder(absRoot, build.StaticWatchOptions{Config: cfg, Profile: opts.Profile, RenderLater: true})
 		if builderErr != nil {
 			// No persistent contexts: degrade to the one-shot build.Build per change
 			// (slower, but identical output — including its own Tailwind run).
 			logWarning(stderr, "%v (falling back to non-incremental rebuilds)", builderErr)
 		} else {
 			defer staticBuilder.Dispose()
+			srv.ensurePage = staticBuilder.EnsurePage
 		}
 	} else {
 		var builderErr error
@@ -399,14 +402,6 @@ func Serve(root string, opts Options) error {
 		}
 	}
 	endBuilderSetup()
-	// A static rebuild composes styles.css itself, into staging (and recomposes it
-	// alone for a styles-only change). The pipeline is still the thing that knows
-	// where the Tailwind layer comes from (the warm child's output file, or the
-	// one-shot fallback when that child is gone), so the builder reads it through
-	// the same accessor the SPA path composes from.
-	if staticBuilder != nil {
-		staticBuilder.SetTailwind(pl.tailwindCSS)
-	}
 	// The one-shot fallback for static mode runs Tailwind itself; a warm child
 	// alongside it would double-compose.
 	warmTailwind := tailwindEnabled && (builder != nil || staticBuilder != nil)
@@ -597,31 +592,44 @@ func Serve(root string, opts Options) error {
 		}
 	}
 
+	// A static rebuild composes styles.css itself, into staging (and recomposes it
+	// alone for a styles-only change). The pipeline is still the thing that knows
+	// where the Tailwind layer comes from (the warm child's output file, or the
+	// one-shot fallback when that child is gone), so the builder reads it through
+	// the same accessor the SPA path composes from.
+	//
 	// The warm child returns from StartWatch before it has compiled anything, so
-	// its output file is still the empty temp file we created. In static mode the
-	// initial build bakes that stylesheet into a full prerender, so building
-	// against the empty file would ship an unstyled site as the FIRST thing the
-	// developer sees and then throw the whole build away the moment the poll
-	// noticed the real write — wait for the first output instead (bounded — a
-	// child that never writes must not hold the server hostage). SPA mode does
-	// NOT wait: styles.css is served straight off disk and the poll recomposes it
-	// in place the moment the first output lands — one cheap atomic write, long
-	// before any browser tab loads — so the wait would only inflate startup.
-	waitForInitialTailwind(tw != nil && staticMode, func() {
-		endTailwindOutput := startupProfile.Phase("tailwind first output")
-		waitForTailwindOutput(ctx, twOutput, tw.Done(), tailwindFirstOutputWait)
-		endTailwindOutput()
-	})
+	// its output file is still the empty temp file we created. A static build
+	// bakes that stylesheet into a full prerender, so composing the empty file
+	// would ship an unstyled site as the FIRST thing the developer sees. The
+	// first read waits for the first output instead (bounded — a child that
+	// never writes must not hold the server hostage). Waiting at the read, not
+	// before the initial build, lets everything that build does before it
+	// composes styles overlap Tailwind's startup. SPA mode does NOT wait:
+	// styles.css is served straight off disk and the poll recomposes it in place
+	// the moment the first output lands, so a wait would only inflate startup.
+	if staticBuilder != nil {
+		var firstOutput sync.Once
+		staticBuilder.SetTailwind(func() (string, error) {
+			firstOutput.Do(func() {
+				if tw != nil {
+					endTailwindOutput := startupProfile.Phase("tailwind first output")
+					waitForTailwindOutput(ctx, twOutput, tw.Done(), tailwindFirstOutputWait)
+					endTailwindOutput()
+				}
+			})
+			return pl.tailwindCSS()
+		})
+	}
 
 	// Only now, with stylesChanged assigned, do the watchers on the warm child
 	// start: they read it with no synchronization of their own, and starting them
 	// here — rather than in the block that created the child, where the hook was
 	// still nil — is what orders the assignment above before those reads.
-	// pollFile seeds from the file as it stands: in static mode the wait above
-	// means it already holds the first output, so the write the initial build is
-	// about to consume does not also schedule a rebuild of its own; in SPA mode
-	// the seed may be the empty file, and the first real write triggers the
-	// in-place recompose that styles the served CSS.
+	// pollFile seeds from the file as it stands, which may still be the empty
+	// file: the first real write then triggers a recompose. In SPA mode that
+	// styles the served CSS; in static mode the recompose waits for the
+	// initial build to finish and then finds those bytes already on disk.
 	if tw != nil {
 		// (a) Update styles whenever the child rewrites its output file.
 		go pollFile(ctx, twOutput, tailwindPollInterval, stylesChanged)
@@ -642,9 +650,38 @@ func Serve(root string, opts Options) error {
 		}()
 	}
 
+	// reportPageError is a page that failed to render after its build landed: the
+	// same terminal message and browser overlay a failed build gets. A request and
+	// the background render can both hit it, so a repeat is dropped.
+	reportPageError := func(err error) {
+		message := err.Error()
+		if message == srv.currentBuildError() {
+			return
+		}
+		logBuildFailure(stderr, err)
+		srv.rememberBuildError(message)
+		srv.hub.broadcast(hubMessage{event: buildErrorEvent, payload: message})
+	}
+	srv.onPageError = reportPageError
+	// renderRest finishes the pages the last build left for later (D208).
+	renderRest := func() {
+		if staticBuilder == nil {
+			return
+		}
+		go func() {
+			start := time.Now()
+			n, err := staticBuilder.RenderRest()
+			if err != nil {
+				reportPageError(err)
+			} else if n > 0 {
+				logInfo(stdout, "rendered the other %d page%s in %s", n, textutil.Plural(n), formatCompactMillis(time.Since(start)))
+			}
+		}()
+	}
+
 	// Initial build: keep serving even if it fails (retry on next change).
 	if staticMode {
-		logInfo(stdout, "static output — every route prerendered on each rebuild (no router, plain page loads)")
+		logInfo(stdout, "static output — pages render on request, then in the background (no router, plain page loads)")
 	}
 	_ = rebuild(nil, false, startupProfile)
 
@@ -693,7 +730,11 @@ func Serve(root string, opts Options) error {
 				// settled both arms the echo window (measured from the moment this
 				// rebuild stopped draining events) and, on failure, drops what the
 				// filter had accepted so re-saving the same bytes retries.
-				filter.settled(rebuild(rebuildPaths, true, nil) == nil)
+				ok := rebuild(rebuildPaths, true, nil) == nil
+				filter.settled(ok)
+				if ok {
+					renderRest()
+				}
 			}
 			if configChanged {
 				// The config is read once at startup; a live edit needs a restart.
@@ -721,6 +762,7 @@ func Serve(root string, opts Options) error {
 	startupProfile.Report(os.Stderr)
 	startupReported = true
 	printReady(stdout, url, network, watchLabel(absRoot, appDir), stylesStatus, outputStatus, time.Since(serveStart), quitCh != nil)
+	renderRest()
 	if opts.OnReady != nil {
 		opts.OnReady()
 	}
@@ -774,6 +816,11 @@ type server struct {
 	// after a failed build or refresh while it remains broken (D92).
 	buildErrorMu sync.Mutex
 	lastError    string
+	// ensurePage renders a static page the build left for later (D208) and
+	// returns once it is on disk; nil when nothing is ever left. onPageError
+	// hears about one that failed.
+	ensurePage  func(ctx context.Context, urlPath string) error
+	onPageError func(error)
 	// ctx is cancelled on shutdown; SSE handlers watch it so http.Server.Shutdown
 	// does not hang on their long-lived streams.
 	ctx context.Context
@@ -887,6 +934,13 @@ const devCacheControl = "no-store"
 // ".../index.html" request to ".../" (its documented index-page special case).
 func (s *server) serveStatic(w http.ResponseWriter, r *http.Request) {
 	res := serve.Resolve(s.dist, s.mode, r.URL.Path)
+	if res.Status == http.StatusNotFound && s.ensurePage != nil {
+		if err := s.ensurePage(r.Context(), r.URL.Path); err != nil {
+			s.servePageError(w, r, err)
+			return
+		}
+		res = serve.Resolve(s.dist, s.mode, r.URL.Path)
+	}
 	switch {
 	case res.Shell:
 		s.serveIndex(w, r)
@@ -899,6 +953,24 @@ func (s *server) serveStatic(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", devCacheControl)
 		http.ServeFile(w, r, res.File)
 	}
+}
+
+// servePageError answers a request for a page that could not be rendered. A page
+// with no copy on disk has nothing to fall back to, so the diagnostic is the
+// response; its reload client brings the page back after the fix.
+func (s *server) servePageError(w http.ResponseWriter, r *http.Request, err error) {
+	if r.Context().Err() != nil {
+		return // the browser left
+	}
+	message := err.Error()
+	if errors.Is(err, build.ErrPageStale) {
+		if current := s.currentBuildError(); current != "" {
+			message = current
+		}
+	} else if s.onPageError != nil {
+		s.onPageError(err)
+	}
+	s.serveBuildErrorShell(w, message)
 }
 
 // serveStaticMiss answers a static-mode URL that resolves to no file. A broken
@@ -1352,16 +1424,6 @@ func waitForTailwindOutput(ctx context.Context, path string, done <-chan struct{
 			return
 		case <-ticker.C:
 		}
-	}
-}
-
-// waitForInitialTailwind preserves the static-output correctness gate without
-// charging SPA startup for a stylesheet that can be published independently.
-// Keeping the mode decision in this tiny helper gives the performance contract
-// a deterministic test seam without depending on process timing.
-func waitForInitialTailwind(required bool, wait func()) {
-	if required {
-		wait()
 	}
 }
 

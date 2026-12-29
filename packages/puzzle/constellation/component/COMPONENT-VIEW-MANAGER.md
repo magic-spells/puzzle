@@ -25,6 +25,12 @@ notes:
       `linked(vnode)` is the full copy: `carryLinks` plus the range fields (`nodes`, `portal`,
       `slotEnd`); `keepOutgoing` and `ownTree` use it. A clone never copies `key`: the ViewNode
       constructor derives it from `attrs.key`.
+  - kind: gotcha
+    text: >-
+      `setAttr` writes `style` with `el.style.cssText`, every other plain attribute with
+      `setAttribute`: a `style-src 'self'` policy blocks the style attribute, not the style object.
+      The browser re-serialises the text, so never compare `getAttribute('style')` with the authored
+      string.
 ---
 
 # ViewManager and ViewNode
