@@ -95,7 +95,7 @@ func TestHotPatchForEveryGolden(t *testing.T) {
 		if err != nil {
 			res, err = Compile(sec, Options{Filename: file, ModulePath: file, Mode: ModeComponent, AssetsDir: "testdata/assets", SVGDedup: true, Hot: true})
 		}
-		if file == "testdata/component_slot_lists.pzl" {
+		if filepath.Base(file) == "component_slot_lists.pzl" {
 			continue // selects from a mutable binding, so it has none
 		}
 		if err != nil || res.Hot == nil {

@@ -53,11 +53,12 @@ type Plugin struct {
 	cache *CompileCache
 	// stripStamps drops the D81 Class.__pzlModule stamp (SetStripStamps).
 	stripStamps bool
-	// hot, hotModules and prepared back the dev hot path (hot.go).
+	// hot and the maps below back the dev hot path (hot.go).
 	hot         bool
 	hotCompiled map[string]*codegen.HotModule // last bundled, by absolute path
 	hotPage     map[string]*codegen.HotModule // what an open page runs
 	prepared    map[string]preparedFile
+	hotPaths    map[string]string // real path to esbuild's spelling
 }
 
 // SetStripStamps compiles every .pzl without its Class.__pzlModule stamp. A
@@ -88,6 +89,7 @@ func New(appRoot string) *Plugin {
 
 		hotCompiled: map[string]*codegen.HotModule{},
 		hotPage:     map[string]*codegen.HotModule{},
+		hotPaths:    map[string]string{},
 	}
 }
 

@@ -27,11 +27,11 @@ func (p *Plugin) SetHot(hot bool) {
 }
 
 // PrepareHot compiles one .pzl of the current graph and says whether an open
-// page can take the edit without a reload. path must be the spelling esbuild
-// reports. ok is false when the file does not compile, is not on the page, or
+// page can take the edit without a reload. ok is false when the file does not compile, is not on the page, or
 // changed anything other than its template and styles. The module is nil when
 // only the styles changed. Nothing is recorded until CommitHot.
 func (p *Plugin) PrepareHot(path string) (module *codegen.HotModule, ok bool) {
+	path = p.graphPath(path)
 	src, err := os.ReadFile(path)
 	if err != nil {
 		return nil, false
@@ -63,10 +63,24 @@ func (p *Plugin) PrepareHot(path string) (module *codegen.HotModule, ok bool) {
 	return next, true
 }
 
+// graphPath returns esbuild's spelling of a file, which keys everything this
+// plugin holds. The two differ on Windows, where esbuild keeps a short (8.3)
+// name or the letter case it was given.
+func (p *Plugin) graphPath(path string) string {
+	real := resolveSymlinks(path)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if spelled, ok := p.hotPaths[real]; ok {
+		return spelled
+	}
+	return path
+}
+
 // CommitHot records prepared files as what open pages now run, and puts their
 // styles in the collector.
 func (p *Plugin) CommitHot(paths []string) {
 	for _, path := range paths {
+		path = p.graphPath(path)
 		p.mu.Lock()
 		file, ok := p.prepared[path]
 		if ok {
@@ -112,9 +126,11 @@ func (p *Plugin) takePrepared(path string, src []byte) (pzlResult, bool) {
 // .pzl's styles appear or disappear. Deleted files (whose onLoad never re-runs)
 // are pruned separately in CSS().
 func (p *Plugin) applyResult(path string, res pzlResult) {
+	real := resolveSymlinks(path)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.hot {
+		p.hotPaths[real] = path
 		p.hotCompiled[path] = res.hot
 	}
 	if res.hasStyles {
