@@ -40,7 +40,7 @@ my-app/
 ```
 
 CLI (bin `puzzle`, installed with `@magic-spells/puzzle`; needs Node 24 or later):
-`dev` (SSE live reload, state-preserving full-page refresh), `build` (`--static`,
+`dev` (template and style edits swap in place; other edits reload with state kept), `build` (`--static`,
 `--hybrid`, `--mode production|development`), `check` (run the app-installed
 TypeScript compiler over `.pzl` scripts and template expressions), `preview`
 (serve an existing `dist/` with production-host semantics), `init` (`puzzle create`

@@ -54,7 +54,7 @@ The contract is split across six chapter cards; this card is the entry point. Se
 | 24 | Composition markers: `<Children>`, `<Outlet>`, `<Slot name>` (and `<Portal>`) | [[DOC-SPEC-TEMPLATE]] |
 | 25 | TypeScript scripts: `<script lang="ts">` | [[DOC-SPEC-ANATOMY]] |
 | 26 | Overlapping route transitions | [[DOC-SPEC-ROUTER]] |
-| 27 | Dev HMR: state-preserving reload | [[DOC-SPEC-BUILD]] |
+| 27 | Dev updates: hot templates and styles, state-preserving reload | [[DOC-SPEC-BUILD]] |
 | 28 | List keying and row caching | [[DOC-SPEC-TEMPLATE]] |
 | 29 | Scoped styles: `<style scoped>` | [[DOC-SPEC-ANATOMY]] |
 | 30 | Atomic location commit | [[DOC-SPEC-ROUTER]] |
@@ -120,7 +120,7 @@ Out of scope today. Docs may describe them only when marked **"Planned — not s
 - **App-level `settings`, `computed`, global `events`, `methods`** — rejected: module constants, singleton store records and view-scoped listeners cover them.
 - **Global event bus (`this.$events`), `ctx.utils`, an app-config devtools hook** — rejected: singleton store records are the bus; the small ctx is a feature; `window.__PUZZLE_APP__` covers dev introspection. The §55 DevTools bridge is separate (dev-only, no config surface, no production bytes).
 - **Framework-owned virtual scrolling** — out of scope; a piece can own one through §64 snippets.
-- **Per-module hot swap** on top of the §27 state-preserving reload.
+- **Hot swap of script edits** (§27 swaps templates and styles; a script edit reloads with state).
 - **Element actions (`use:name`).** Refs (§38), lifecycle and `@event:outside` (§47) cover the cases. If pressure appears, the intended shape is dynamic function refs (`ref={ expr }` on the §31 handler cache), not a new directive namespace.
 - **Named `<Portal>` outlets.** `<Portal>` takes no attributes today; `to`/`name` are compile errors. `<dialog>.showModal()` stays the tool for focus-trapped modals ([[DECISION-D144-PORTAL]]).
 - **A `puzzle dev` mock API server** — rejected: the §52 mock adapter intercepts at the store's fetch seam and behaves the same in `puzzle dev` and Vitest; a server would only add mocking of plain `fetch` calls. `dev.proxy`'s handler chain is the seam if it comes back.

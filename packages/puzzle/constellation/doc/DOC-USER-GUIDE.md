@@ -26,7 +26,7 @@ The CLI is a prebuilt Go binary shipped through npm. Puzzle needs Node 24 or lat
 npm install -g @magic-spells/puzzle
 puzzle init my-app            # --template default|static, --typescript
 cd my-app && npm install
-npm run dev                   # watch + live reload
+npm run dev                   # watch + hot updates
 npm test                      # the starter tests in tests/ (Vitest)
 npm run build                 # production build
 ```

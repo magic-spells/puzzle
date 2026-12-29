@@ -23,7 +23,7 @@
 import { ViewManager, releasePins, moveManager, ownTree, passes, walkFrom } from './viewManager.js';
 import { playAnimation, prefersReducedMotion, isValidSpec, warnOnceForSpec } from './animate.js';
 import { observeVisible } from './visibility.js';
-import { registerView, unregisterView } from '../devstate.js';
+import { noteViewFailure, registerView, unregisterView } from '../devstate.js';
 import { getErrorView, reportError } from '../errors.js';
 import { warnHandlerShadows } from '../formatters.js';
 import { RENDER_REV } from '../renderRev.js';
@@ -1103,6 +1103,7 @@ export class PuzzleView {
 	 * @returns {Promise<boolean>}
 	 */
 	async __showErrorView(error, info) {
+		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) noteViewFailure();
 		if (!this.#vm) {
 			if (!this.#destroyed) this.#pendingFailure = { error, info };
 			return false;

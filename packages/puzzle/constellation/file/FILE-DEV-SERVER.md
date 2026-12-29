@@ -19,15 +19,15 @@ notes:
 # dev.go
 
 `puzzle dev` ([[COMPONENT-DEV-SERVER]]): initial dev build, recursive fsnotify
-watch (new directories are re-added), debounced rebuild loop over the warm
+watch (new directories are re-added), rebuild loop over the warm
 [[FILE-BUILD-WATCH]] builder plus one long-lived `tailwindcss --watch` child, the
-local server with history fallback and `dev.proxy`, and SSE live reload.
-Change classification lives in `changes.go`.
+local server with history fallback and `dev.proxy`, and SSE live updates
+([[FILE-DEV-UPDATES]]). Change classification lives in `changes.go`.
 
 - The reload client is injected into `index.html` **at serve time**; `dist/` on
   disk stays production-clean.
 - `styles.css` is recomposed when either Tailwind or an esbuild rebuild changes
-  CSS; the two reloads one edit produces are coalesced into one.
+  CSS, and the page swaps it in place.
 - Server errors come back through a channel and shutdown is graceful
   (SIGINT/SIGTERM → `Shutdown`, SSE handlers released via context) — no
   `log.Fatal` in goroutines.

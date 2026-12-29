@@ -2,6 +2,7 @@
 name: 'D92 — Dev build errors reach the browser: typed SSE events, retained state, in-page overlay'
 status: verified
 connections:
+  - DECISION-D209-HOT-UPDATES
   - COMPONENT-DEV-SERVER
   - FILE-DEV-SERVER
   - DECISION-D27-FAST-DEV-REBUILDS
@@ -20,13 +21,14 @@ are untouched.
 ## Decision
 
 1. **Typed events on the one SSE channel.** Hub client channels carry a
-   `hubMessage{event, payload}`: `reload`, `builderror`, `clear`.
+   `hubMessage{event, payload}`: `reload`, `hot`, `builderror`, `clear`. A
+   dropped `reload` or `hot` is recovered by revision ([[DECISION-D209-HOT-UPDATES]]).
    - Each client channel is buffered size 1 with a non-blocking send;
      `broadcast` drains the stale pending message, then sends (last write
      wins), so a `builderror` supersedes a pending `reload`.
    - Payloads are JSON-encoded — SSE `data:` can't hold raw newlines, and
      diagnostics are multi-line.
-   - `builderror` bypasses the D27 reload coalescer and broadcasts immediately.
+   - Every event is broadcast as soon as it is known.
 2. **Retained error state, replayed on connect.** The server (not the hub,
    which stays a stateless fan-out bus) owns a mutex-guarded `lastError`, set on
    failure and cleared on success, so a failed initial build and a tab refresh

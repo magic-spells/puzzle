@@ -18,6 +18,13 @@ func (p *Plugin) SetRuntimeDir(dir string) {
 	p.runtimeDir = dir
 }
 
+// RuntimeDir returns the client-runtime/ directory SetRuntimeDir named, or "".
+func (p *Plugin) RuntimeDir() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.runtimeDir
+}
+
 // SetUsage stores every build-wide usage bit discovered by ScanUsage: the
 // built-in function union for the virtual manifest (escape is always present as
 // the safety default) and the booleans that feed esbuild's literal DCE defines.

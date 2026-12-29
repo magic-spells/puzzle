@@ -218,6 +218,32 @@ the capitalized `<Slot/>`, so change a lowercase `<slot>` by hand.
 `'static'` now produces a genuinely static site — no router, no `app.js`. This
 one is *not* a compile error; it silently builds a different product.
 
+## 0.12.0
+
+### Added
+
+- **`puzzle dev` puts template and style edits into the open page without a
+  reload (D209).** Scroll, focus, typed text and every view's state stay. It works
+  for SPA and hybrid apps, and covers `.pzl` markup, `<style>` blocks, Tailwind
+  classes and `public/*.css`. A `<script>` or module edit still reloads with
+  state restored, as before. On a static site a stylesheet-only change swaps in
+  place and a template edit still rebuilds and reloads.
+
+### Faster
+
+- **A template or style edit reaches the screen in about 35 ms**, in a
+  10-component app (320 ms in 0.11.1) and in a 1,000-component one (727 ms). An
+  edit that adds a new Tailwind class takes 28 ms (329) and 176 ms (773); a
+  script edit, which reloads, 85 ms (327) and 516 ms (734). Medians of 9 and 7
+  saves in Chromium on a 4-core 2.1 GHz Xeon Linux machine. The page gets the edited component before the bundle is rebuilt, a save is
+  picked up after 15 ms instead of 150, and Tailwind's output is watched instead
+  of polled.
+
+### Fixed
+
+- **A tab no longer misses a dev reload** that lands while it is loading or while
+  the tab holding the live connection closes.
+
 ## 0.11.1 — 2026-12-29
 
 Production sizes: hello-world **24.1 KB gzip** (24.0 in 0.11.0), todos

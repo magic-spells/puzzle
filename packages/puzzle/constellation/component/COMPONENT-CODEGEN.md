@@ -17,6 +17,8 @@ connections:
   - DECISION-D180-COMPONENT-SLOT
   - DECISION-D197-SHARE
   - DECISION-D199-UPGRADE-PASS
+  - DECISION-D209-HOT-UPDATES
+  - FILE-CODEGEN-HOT
 verified_at: '2026-12-02T01:36:09.048Z'
 verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
@@ -28,7 +30,8 @@ verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 (plus `renderSkeleton`). Mode comes from the app-relative path: views/layouts keep the
 `<puzzle-view>` root with its attributes; inline components need exactly one render root and
 emit no wrapper. A script-less file gets an empty synthesized class; the base `data()` returns
-the props ([[DECISION-D173-CORE-SEMANTICS]] V15).
+the props ([[DECISION-D173-CORE-SEMANTICS]] V15). A dev SPA build also ends each module with a
+registration that lets `puzzle dev` swap its template ([[FILE-CODEGEN-HOT]]).
 
 ## The script stream (`scriptcollide.go`, `classname.go`, `sharekey.go`)
 

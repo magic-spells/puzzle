@@ -8,6 +8,7 @@ connections:
   - COMPONENT-ESBUILD-PLUGIN
   - COMPONENT-DEV-SERVER
   - FLOW-DEV-REBUILD
+  - FILE-BUILD-WATCH-HOT
   - DECISION-D156-BUILD-PIPELINE-PERFORMANCE
   - DECISION-D160-SPA-CODE-SPLITTING
 verified_at: '2026-11-24T18:02:16.140Z'
@@ -36,6 +37,10 @@ public-asset mirroring. Intent: [[COMPONENT-DEV-SERVER]], [[FLOW-DEV-REBUILD]].
   moves syncs on the next rebuild. Public-only batches skip esbuild unless the
   changed asset belongs to the last successful module graph (compared
   symlink-resolved).
+- **`RebuildResult.NeedsReload` comes from output hashes**
+  ([[DECISION-D209-HOT-UPDATES]]): stylesheets and source maps do not count, and neither
+  does a pass behind a hot update the page already took. A module outside the batch whose
+  size changed, or a save the previous bundle already contained, does.
 - **Working plugin CSS is promoted only after a full successful rebuild**;
   Tailwind never reads partially updated state.
 - **Splitting** ([[DECISION-D160-SPA-CODE-SPLITTING]]): a splitting dev build runs

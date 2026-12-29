@@ -32,9 +32,9 @@ package plugin
 // Over-eviction costs a re-transform and nothing else, so callers evict
 // generously.
 //
-// WatchBuilder (SPA dev) still attaches no cache: its rebuilds re-run onLoad
-// exactly as before and esbuild's own onLoad result cache stays the only memo on
-// that path.
+// WatchBuilder (SPA dev) attaches no cache: esbuild's own onLoad result cache is
+// the memo on that path, and a hot update's compile is handed to the onLoad of
+// the bundle behind it (hot.go).
 
 import (
 	"crypto/sha256"
@@ -72,6 +72,8 @@ type pzlResult struct {
 	// what a user reading a build log expects: three identical copies of the same
 	// warning is noise that says nothing extra.
 	warnings []codegen.Warning
+	// hot is the template-only patch, set only on the dev hot path (hot.go).
+	hot *codegen.HotModule
 }
 
 // CompileCache memoizes .pzl transforms for the lifetime of one build.

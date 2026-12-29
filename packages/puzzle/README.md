@@ -24,7 +24,7 @@ puzzle init my-app
 cd my-app
 npm install
 
-npm run dev     # develop with live reload
+npm run dev     # develop with hot updates
 npm test        # run the starter test in tests/
 npm run build   # build for production
 ```
@@ -81,7 +81,7 @@ npm install -D @magic-spells/puzzle
 - **Built-in view & component animations** (Web Animations API), including visibility-triggered enters and app lifecycle hooks
 - **Route transitions**: sequential by default; overlapping cross-fades and shared-element morphs *(experimental — see below)*
 - **App-level error handling** — one compiled `errorView` replaces a failed view in place with `{ error, info, retry }`; the `onError` hook funnels every framework-contained error
-- **Go-based compiler** for fast builds and state-preserving live reload (store and JSON-safe local view state survive edits)
+- **Go-based compiler** for fast builds and hot updates: template and style edits appear without a reload, and script edits reload with the store and local view state kept
 - **`puzzle check`** — runs the app's own TypeScript over every `.pzl` and reports at the real line and column: `lang="ts"` scripts as written, and in templates the event handlers (an undeclared handler name, and in a `lang="ts"` component the wrong number of arguments or an argument of a known type that does not fit) and calls to the standard functions. Values a template reads from `data()` are untyped, so `{ user.nmae }` is not an error
 - **SPA-first output with two optional prerender modes** — `output: 'hybrid'` (prerendered pages the SPA takes over) and `output: 'static'` (true static pages, no router or `app.js`); no request-time SSR server or hydration layer
 - **[Puzzle Pieces](../puzzle-pieces) component library** — ready-made `.pzl` components installed with `puzzle add piece <name>` ([browse the catalog](https://magicspells.io/puzzle-pieces))
@@ -703,7 +703,7 @@ installed Puzzle. A CLI 0.10 or later from another 0.x minor stops `build`,
 runtime without a word.
 
 ```bash
-# Development server with live reload (-p is --port; --host exposes it on the LAN)
+# Development server with hot updates (-p is --port; --host exposes it on the LAN)
 puzzle dev --port 3000
 puzzle dev -p 3000 --host --open
 
@@ -740,7 +740,7 @@ puzzle add skills
 puzzle upgrade skills
 ```
 
-Every command above is built and verified today. `puzzle build` compiles `.pzl` files and produces a working bundle; `puzzle dev` watches `app/`, rebuilds on change, and delivers full-page live reload over SSE (the reload client is injected into `index.html` at serve time). Both run the declared style pipeline automatically — `styles: { use: ['tailwindcss'] }` in `puzzle.config.js` (tailwindcss-only in v1) — so Tailwind output is included in the served/built stylesheet.
+Every command above is built and verified today. `puzzle build` compiles `.pzl` files and produces a working bundle; `puzzle dev` watches `app/`, rebuilds on change, and updates the open page: template and style edits swap in place, and other edits reload it with its state kept (the client is injected into `index.html` at serve time). Both run the declared style pipeline automatically — `styles: { use: ['tailwindcss'] }` in `puzzle.config.js` (tailwindcss-only in v1) — so Tailwind output is included in the served/built stylesheet.
 
 ### Build configuration
 
