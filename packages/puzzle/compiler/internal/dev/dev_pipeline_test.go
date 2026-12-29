@@ -28,7 +28,7 @@ func TestRecompose(t *testing.T) {
 		collectedCSS: func() string { return ".block{color:red}" },
 	}
 	pl.commitBuild()
-	if err := pl.recompose(); err != nil {
+	if _, err := pl.recompose(); err != nil {
 		t.Fatalf("recompose: %v", err)
 	}
 	got := readFile(t, filepath.Join(dist, "styles.css"))
@@ -53,7 +53,7 @@ func TestRecomposeMissingTailwindFile(t *testing.T) {
 		collectedCSS: func() string { return ".only{color:green}" },
 	}
 	pl.commitBuild()
-	if err := pl.recompose(); err != nil {
+	if _, err := pl.recompose(); err != nil {
 		t.Fatalf("recompose should tolerate a missing Tailwind file: %v", err)
 	}
 	got := readFile(t, filepath.Join(dist, "styles.css"))
@@ -63,8 +63,8 @@ func TestRecomposeMissingTailwindFile(t *testing.T) {
 }
 
 // TestRecomposeOnTailwindWrite exercises the full case (a): the warm watcher
-// rewrites its private output, pollFile detects it, the pipeline recomposes, and
-// a coalesced reload is broadcast to a connected SSE client.
+// rewrites its private output, watchOutput detects it, the pipeline recomposes,
+// and a connected SSE client is told to swap the stylesheet, not to reload.
 func TestRecomposeOnTailwindWrite(t *testing.T) {
 	dist := t.TempDir()
 	twFile := filepath.Join(t.TempDir(), "tw.css")
@@ -86,7 +86,6 @@ func TestRecomposeOnTailwindWrite(t *testing.T) {
 		collectedCSS: func() string { return ".block{color:red}" },
 	}
 	pl.commitBuild()
-	coalescer := newReloadCoalescer(20*time.Millisecond, srv.hub.broadcast)
 
 	// Subscribe an SSE client and wait for it to register.
 	reqCtx, reqCancel := context.WithCancel(context.Background())
@@ -111,16 +110,19 @@ func TestRecomposeOnTailwindWrite(t *testing.T) {
 	}()
 
 	// Start the output poll that the dev loop runs for case (a).
-	go pollFile(ctx, twFile, 30*time.Millisecond, func() {
-		if err := pl.recompose(); err != nil {
+	go watchOutput(ctx, twFile, func() {
+		composed, err := pl.recompose()
+		if err != nil {
 			t.Errorf("recompose: %v", err)
 			return
 		}
-		coalescer.request()
+		if composed {
+			srv.updates.stylesheets([]string{stylesheetPath})
+		}
 	})
 
-	// Let pollFile seed from the empty file before the write (in the real dev
-	// loop the watcher writes asynchronously, well after the poll is established).
+	// Let watchOutput seed from the empty file before the write (in the real dev
+	// loop the watcher writes asynchronously, well after the watch is established).
 	time.Sleep(100 * time.Millisecond)
 
 	// Simulate the warm child writing real utilities.
@@ -130,11 +132,11 @@ func TestRecomposeOnTailwindWrite(t *testing.T) {
 
 	select {
 	case ev := <-events:
-		if ev != "reload" {
-			t.Fatalf("SSE event = %q, want reload", ev)
+		if ev != hotEvent {
+			t.Fatalf("SSE event = %q, want %s", ev, hotEvent)
 		}
 	case <-time.After(4 * time.Second):
-		t.Fatal("no reload broadcast after Tailwind wrote its output")
+		t.Fatal("no update broadcast after Tailwind wrote its output")
 	}
 
 	got := readFile(t, filepath.Join(dist, "styles.css"))
@@ -151,7 +153,7 @@ func TestPipelineDoesNotPublishBeforeSuccessfulBundle(t *testing.T) {
 	}
 	pl := &pipeline{dist: dist, collectedCSS: func() string { return ".candidate{color:red}" }}
 
-	if err := pl.recompose(); err != nil {
+	if _, err := pl.recompose(); err != nil {
 		t.Fatalf("recompose before first bundle: %v", err)
 	}
 	if got := readFile(t, target); got != "last-good" {
@@ -159,7 +161,7 @@ func TestPipelineDoesNotPublishBeforeSuccessfulBundle(t *testing.T) {
 	}
 
 	pl.commitBuild()
-	if err := pl.recompose(); err != nil {
+	if _, err := pl.recompose(); err != nil {
 		t.Fatalf("recompose after bundle commit: %v", err)
 	}
 	if got := readFile(t, target); !strings.Contains(got, ".candidate{color:red}") {
@@ -176,13 +178,13 @@ func TestPipelineRetriesCompositionAfterWriteFailure(t *testing.T) {
 	pl := &pipeline{dist: dist, collectedCSS: func() string { return ".retry{color:blue}" }}
 	pl.commitBuild()
 
-	if err := pl.recompose(); err == nil {
+	if _, err := pl.recompose(); err == nil {
 		t.Fatal("expected composition into a missing dist directory to fail")
 	}
 	if err := os.MkdirAll(dist, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := pl.recompose(); err != nil {
+	if _, err := pl.recompose(); err != nil {
 		t.Fatalf("retry: %v", err)
 	}
 	if got := readFile(t, filepath.Join(dist, "styles.css")); !strings.Contains(got, ".retry{color:blue}") {
@@ -198,7 +200,7 @@ func TestRecomposeRecreatesExternallyDeletedStylesheet(t *testing.T) {
 	target := filepath.Join(dist, "styles.css")
 	pl := &pipeline{dist: dist, collectedCSS: func() string { return ".keep{color:red}" }}
 	pl.commitBuild()
-	if err := pl.recompose(); err != nil {
+	if _, err := pl.recompose(); err != nil {
 		t.Fatalf("recompose: %v", err)
 	}
 	want := readFile(t, target)
@@ -206,7 +208,7 @@ func TestRecomposeRecreatesExternallyDeletedStylesheet(t *testing.T) {
 	if err := os.Remove(target); err != nil {
 		t.Fatal(err)
 	}
-	if err := pl.recompose(); err != nil {
+	if _, err := pl.recompose(); err != nil {
 		t.Fatalf("recompose after external delete: %v", err)
 	}
 	if got := readFile(t, target); got != want {

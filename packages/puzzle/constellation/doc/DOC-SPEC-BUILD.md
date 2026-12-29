@@ -68,11 +68,17 @@ Commands live in `compiler/cmd/puzzle`: `init`, `generate`, `add`, `dev`, `build
 - **Collisions are build errors:** a route whose first segment equals a non-default locale tag (case-insensitive), and a root-level `public/<locale>/`.
 - **href warning:** under prefix routing a literal root-relative `href` on `<a>`/`<area>` warns (it would skip the prefix; use `link()`). Skipped: `//host`, dynamic values, `{#raw}`, and a last static segment with a file extension. The usage scan always collects them (`Usage.RootHrefs`); only prefix routing prints.
 
-## 27. Dev HMR: state-preserving reload
+## 27. Dev updates: hot templates and styles, state-preserving reload
 
-`puzzle dev`'s reload preserves app state across rebuilds (D57). Zero production cost: every branch sits behind `__PUZZLE_DEV__`.
+`puzzle dev` puts a template or style edit into the open page without a reload (D209), and reloads with app state restored for every other edit (D57). Zero production cost.
 
-- **Reload + transplant, not module swap.** Each rebuild runs the fresh bundle via `location.reload()`. Just before, the injected SSE client calls `window.__PUZZLE_APP__.__devSnapshot()`, which writes a one-shot `sessionStorage` blob (`__puzzleHMR`). The rebooted app restores in two phases (§35): the store transplants after `beforeMount` and **before navigation #0** (so the first `data()` sees restored records), then view-local state restores once the chain has mounted.
+- **What swaps** (SPA and hybrid): saves that change only `.pzl` templates and `<style>` blocks, Tailwind output, and `public/*.css`. The page, scroll, focus, typed text and every view's state stay. Markup follows the ordinary diff, so an unkeyed element whose position changes is recreated; a child view recreated that way gets its local state back.
+- **What reloads:** a `<script>` edit, any `.js`/`.ts` edit, a changed `<puzzle-view>` skeleton attribute, a newly used library function or template feature, a `<Component is>` over a reassigned variable, a new or removed file, locales, other public files, and any page where a view has already failed or whose CSP forbids `eval`.
+- **Static sites** swap a stylesheet-only change. A template edit rebuilds the affected pages and reloads.
+
+The rest of this section is the reload.
+
+- **Reload + transplant.** The page runs the fresh bundle via `location.reload()`. Just before, the injected SSE client calls `window.__PUZZLE_APP__.__devSnapshot()`, which writes a one-shot `sessionStorage` blob (`__puzzleHMR`). The rebooted app restores in two phases (§35): the store transplants after `beforeMount` and **before navigation #0** (so the first `data()` sees restored records), then view-local state restores once the chain has mounted.
 - **What survives:** store contents (the `_persist()` wire shape, hydrated validation-exempt in identity-preserving replace mode, so the snapshot beats configured `storage` on pk conflicts), §61 read state, each mounted view's **state layer only** (`setState` + `created()` state, through a JSON-safe walk that drops functions and DOM nodes — `data()`-derived values are recomputed, never snapshotted), the URL, and scroll (§14).
 - **View identity** is `${class name}:${per-class mount index}` — deterministic because the same URL mounts the same chain in order. A mismatch cold-starts that view. The edited component's own state is restored too; a shape mismatch self-heals on the next edit.
 - **Bounds:** one-shot (deleted on read), expires after 10 s so a manual F5 cold-starts; memory mode is exempt; focus/selection are lost; DOM islands (§17) re-seed. Every restore step is fail-soft — never a crash.
@@ -156,8 +162,8 @@ On a TTY, `puzzle init` prompts for choices not given as flags (D77). On a non-T
 
 A failed `puzzle dev` build is shown **in the browser** as well as the terminal (D92). Dev server only.
 
-- **Typed SSE events:** `reload`, `builderror`, `clear`. Client buffers are size-1, non-blocking and **last-write-wins**. Payloads are JSON-encoded, since SSE `data:` cannot carry raw newlines.
-- **`builderror` is never debounced** — the D27 reload coalescing does not apply to errors.
+- **Typed SSE events:** `reload`, `hot`, `builderror`, `clear`. Client buffers are size-1, non-blocking and **last-write-wins**. Payloads are JSON-encoded, since SSE `data:` cannot carry raw newlines.
+- A dropped `reload` or `hot` is recovered by revision (§27, D209).
 - **Retained state.** The server holds the current error and replays it on connect. The SSE handler registers with the hub **before** reading it, so a racing transition can duplicate a frame but never drop one.
 - **First-run shell.** When the index would 404 and an error is retained, the server answers **503** with a self-contained page: the escaped diagnostic rendered server-side, the reload client injected (self-heals on the next good build), and the overlay node adopted by id so the replay does not stack a second overlay. Without a retained error the 404 path is unchanged.
 - Diagnostics (positioned `.pzl` errors, esbuild messages) pass through verbatim.

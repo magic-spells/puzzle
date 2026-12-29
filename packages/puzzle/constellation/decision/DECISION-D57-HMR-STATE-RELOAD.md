@@ -1,10 +1,10 @@
 ---
 name: >-
-  D57 — HMR is a state-preserving reload: snapshot/restore across the SSE reload, not per-module
-  swap
+  D57 — A script edit is a state-preserving reload: snapshot/restore across the SSE reload
 status: verified
 verified_at: '2026-12-02T01:36:09.048Z'
 connections:
+  - DECISION-D209-HOT-UPDATES
   - DECISION-D27-FAST-DEV-REBUILDS
   - DECISION-D161-AUTO-FETCHING-FINDS
   - COMPONENT-DEV-SERVER
@@ -21,12 +21,12 @@ code_refs:
 verified_sha: 3d4656e46cbc13f1a4bd7462803946ae5a5d5696
 ---
 
-# D57 — HMR is a state-preserving reload, not a per-module swap
+# D57 — A script edit is a state-preserving reload
 
-`puzzle dev` keeps its full-page reload, and state crosses it: store contents, adapter read state and every mounted view's local state survive a `.pzl` edit mid-flow (modal open, form half-filled, deep in a nested route). See [[DOC-SPEC-BUILD]] §27.
+Template and style edits are swapped into the open page ([[DECISION-D209-HOT-UPDATES]]). Everything else `puzzle dev` rebuilds reloads the page, and state crosses the reload: store contents, adapter read state and every mounted view's local state survive a `.pzl` edit mid-flow (modal open, form half-filled, deep in a nested route). See [[DOC-SPEC-BUILD]] §27.
 
 ## Why
-Warm rebuilds are fast ([[DECISION-D27-FAST-DEV-REBUILDS]]) and the app is one bundle, so on localhost the only real cost of a reload is lost state. Per-module swap needs a browser-side module registry, a per-module compile endpoint and import-map resolution — a large surface to save a fast reload.
+Warm rebuilds are fast ([[DECISION-D27-FAST-DEV-REBUILDS]]) and the app is one bundle, so on localhost the main cost of a reload is lost state. New script code cannot replace running code safely: live instances keep old closures, fields and subscriptions. A reload with state restored has none of those hazards.
 
 ## Decision
 
@@ -43,7 +43,7 @@ Warm rebuilds are fast ([[DECISION-D27-FAST-DEV-REBUILDS]]) and the app is one b
 Focus and selection are lost; islands re-seed; a skeleton-gated view whose `data()` commits after restore can clobber restored defaults; class-name collisions or a data-driven mount order can mis-key a view (it cold-starts).
 
 ## Alternatives rejected
-- esbuild-native module HMR — esbuild has no HMR runtime; the registry, endpoint and import maps would all be ours.
+- Swapping whole modules, scripts included — esbuild has no HMR runtime, and live instances would keep the old module's closures. D209 swaps render functions only.
 - In-page whole-bundle re-execution without reload — two live module graphs, doubled globals, leak-prone teardown.
 - Injecting `sessionStorage` as the app's `storage` — changes app semantics (per-write persistence nobody opted into).
 - Per-changed-file restore skip — not needed until restore-all misbehaves in practice.

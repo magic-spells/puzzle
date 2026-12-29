@@ -332,8 +332,10 @@ enforced, not merely advised.
   shows in dark mode, a bound `style` works under a strict `style-src`, and a
   handler reads the committed route wherever it is rendered. The full list is
   the CHANGELOG's `## 0.11.1` section. Production sizes: hello-world
-  **24.1 KB gzip**, todos **27.8 KB gzip**. The next free decision number is
-  **D209**.
+  **24.1 KB gzip**, todos **27.8 KB gzip**.
+- **`0.12.0` (in progress on `release/0.12.0`):** `puzzle dev` swaps template and
+  style edits into the open page (D209), and they reach the screen in about
+  35 ms whatever the app's size. The next free decision number is **D210**.
 - Product line: v1 through v1.81 (D134 = v1.64, D141 = v1.65, D144 = v1.66,
   D145 = v1.67, D147 = v1.68, D148 = v1.69, D150 = v1.70, the D145 errorView
   amendment = v1.71, D157 = v1.72, D158 = v1.73, D159 = v1.74, D160 = v1.75,
@@ -528,6 +530,8 @@ puzzle-devtools repos are archived on GitHub, never deleted.
 - `display.js`: the one value-printing rule (D173 V6). `sanitize.js`: the
   allowlist sanitizer behind `raw` (D174), shared by the browser and prerender.
 - `i18n.js`: the translations service behind `t` and `ctx.i18n` (D175).
+- `hot.js`: development-only template swaps (D209), imported only by compiled dev
+  modules. A new per-view render cache or runtime import must be added there.
 - `devstate.js`: development-only state snapshot/restore across full reloads;
   also owns the live-view registry and its single observer slot.
 - `devtools.js`: development-only bridge to the DevTools extension hook (D100,

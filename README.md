@@ -25,7 +25,7 @@ puzzle init my-app
 cd my-app
 npm install
 
-npm run dev     # dev server with live reload
+npm run dev     # dev server with hot updates
 npm test        # run the starter tests in tests/ with Vitest
 npm run build   # production build to dist/
 ```

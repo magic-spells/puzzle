@@ -3,7 +3,7 @@ package dev
 // changes.go — the content filter that stands between a debounced watcher burst
 // and a rebuild.
 //
-// The debounce (runWatcher) coalesces events that arrive within 150ms of each
+// The debounce (runWatcher) coalesces events that arrive close to each
 // other, which is enough for the events ONE save produces back-to-back. It is
 // not enough for the events one save produces AROUND a rebuild: onChange runs
 // synchronously in the watcher loop, so for the whole duration of a rebuild

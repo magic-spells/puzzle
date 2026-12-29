@@ -53,6 +53,12 @@ type Plugin struct {
 	cache *CompileCache
 	// stripStamps drops the D81 Class.__pzlModule stamp (SetStripStamps).
 	stripStamps bool
+	// hot and the maps below back the dev hot path (hot.go).
+	hot         bool
+	hotCompiled map[string]*codegen.HotModule // last bundled, by absolute path
+	hotPage     map[string]*codegen.HotModule // what an open page runs
+	prepared    map[string]preparedFile
+	hotPaths    map[string]string // real path to esbuild's spelling
 }
 
 // SetStripStamps compiles every .pzl without its Class.__pzlModule stamp. A
@@ -79,6 +85,11 @@ func New(appRoot string) *Plugin {
 		css:        map[string]string{},
 		formatters: map[string]bool{"escape": true},
 		unscanned:  map[string]unscannedFile{},
+		prepared:   map[string]preparedFile{},
+
+		hotCompiled: map[string]*codegen.HotModule{},
+		hotPage:     map[string]*codegen.HotModule{},
+		hotPaths:    map[string]string{},
 	}
 }
 
@@ -149,9 +160,12 @@ func (p *Plugin) setup(build api.PluginBuild) {
 		// (root, file, bytes) across the whole build (see cache.go). Everything
 		// below the memo is per-PASS work: this pass's CSS collector and the
 		// esbuild result it hands back.
-		res := cache.load(p.appRoot, args.Path, src, func() pzlResult {
-			return p.transformPZL(args.Path, src)
-		})
+		res, prepared := p.takePrepared(args.Path, src)
+		if !prepared {
+			res = cache.load(p.appRoot, args.Path, src, func() pzlResult {
+				return p.transformPZL(args.Path, src)
+			})
+		}
 
 		if len(res.errs) > 0 {
 			// Never emit partial output for a failed file (DOC-COMPILER-DESIGN, "No partial output"). WatchFiles still
@@ -163,26 +177,10 @@ func (p *Plugin) setup(build api.PluginBuild) {
 			}, nil
 		}
 
-		// Set-or-delete keeps the collector correct across incremental rebuilds
-		// (the persistent dev api.Context reuses one Plugin — see build.WatchBuilder):
-		// a file edited to REMOVE its <style> must drop its old entry, not keep
-		// the stale block. onLoad re-runs for every changed file, so this fires
-		// whenever a .pzl's styles appear or disappear. Deleted files (whose
-		// onLoad never re-runs) are pruned separately in CSS(). It runs on a memo
-		// HIT too — the block belongs to THIS pass's map, not to the memo. A file
-		// that failed to compile returned above without touching the map, exactly
-		// as before: a broken edit must not drop the last good block.
-		p.mu.Lock()
-		if res.hasStyles {
-			if previous, ok := p.css[args.Path]; !ok || previous != res.cssBody {
-				p.css[args.Path] = res.cssBody
-				p.cssRevision++
-			}
-		} else if _, ok := p.css[args.Path]; ok {
-			delete(p.css, args.Path)
-			p.cssRevision++
-		}
-		p.mu.Unlock()
+		// The <style> block belongs to THIS pass's map, not to the memo, so this
+		// runs on a memo HIT too. A file that failed to compile returned above
+		// without touching the map: a broken edit must not drop the last good block.
+		p.applyResult(args.Path, res)
 		p.noteCompiled(args.Path, src)
 
 		out := res.js
@@ -211,6 +209,7 @@ func (p *Plugin) transformPZL(path string, src []byte) pzlResult {
 		svgCache = codegen.NewSVGCache()
 	}
 	strip := p.stripStamps
+	hot := p.hot
 	p.mu.Unlock()
 
 	// App-relative filename: drives ModeForPath (app/views, app/layouts →
@@ -275,6 +274,7 @@ func (p *Plugin) transformPZL(path string, src []byte) pzlResult {
 		// One read + scan per {#svg} asset per build, shared with the virtual
 		// asset-module loader below (nil on the watch path — no memo).
 		SVGCache: svgCache,
+		Hot:      hot,
 	})
 	out.watchFiles = res.InlinedFiles
 	out.warnings = res.Warnings
@@ -283,6 +283,7 @@ func (p *Plugin) transformPZL(path string, src []byte) pzlResult {
 		return out
 	}
 	out.js = codegen.AlignScript(sec, res.JS)
+	out.hot = res.Hot
 
 	// Out-of-band codegen warnings (e.g. a template expression referencing a
 	// <script> import). The bundle build runs at LogLevelSilent, so print

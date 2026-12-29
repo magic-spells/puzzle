@@ -54,7 +54,8 @@
 			"types": "./puzzle-env.d.ts"
 		},
 		"./formatters/manifest": "./client-runtime/formatters/builtins-all.js",
-		"./i18n/manifest": "./client-runtime/i18n-manifest.js"
+		"./i18n/manifest": "./client-runtime/i18n-manifest.js",
+		"./hot": "./client-runtime/hot.js"
 	},
 	"sideEffects": false,
 	"files": [

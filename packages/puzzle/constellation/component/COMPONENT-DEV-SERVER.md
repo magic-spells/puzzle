@@ -15,6 +15,9 @@ connections:
   - DECISION-D155-ROUTE-LEVEL-INVALIDATION
   - DECISION-D156-BUILD-PIPELINE-PERFORMANCE
   - DECISION-D208-STATIC-DEV-DEFERRED-PAGES
+  - DECISION-D209-HOT-UPDATES
+  - FILE-DEV-UPDATES
+  - FILE-BUILD-WATCH-HOT
 verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 ---
 
@@ -51,8 +54,9 @@ fallback answer `/api/*` with `index.html`. Config edits advise a restart.
 
 Recursive watches on `app/` (new subdirs included) and root/app `public/`, plus a
 non-recursive root watch that drops everything but `puzzle.json` — so `.puzzle/`
-(the `--fixtures` wrapper, `tmp/`) can never feed a rebuild loop. A 150 ms debounce
-coalesces bursts.
+(the `--fixtures` wrapper, `tmp/`) can never feed a rebuild loop. A save of one or
+two files is handled after 15 ms; a bigger burst, or a file caught missing or empty, waits
+150 ms.
 
 - **Junk denylist** (not an extension allowlist, since `public/` legitimately ships
   `.htaccess`, `_headers`, `.well-known/*`): `.DS_Store`, `Thumbs.db`, `desktop.ini`, vim's
@@ -118,9 +122,10 @@ set is a zero-route copy. Locale failure memory tests the accumulated `pending` 
 
 One warm Tailwind child in its own process group. **Every Serve return path must
 synchronously stop it** — relying on the cancellation goroutine orphans it when the CLI
-exits right after an error. SPA mode does not wait for its first output (the poll
-recomposes in place; poll/death-watch goroutines start only after the callback is set).
-The output poll drives a styles-only recompose: in place for SPA, via
+exits right after an error. SPA mode does not wait for its first output (a later
+write recomposes in place; the output and death watches start only after the callback is
+set). The child writes into a private temp directory, and that directory is watched, because
+a watch on the file is lost when Tailwind replaces it. Its output drives a styles-only recompose: in place for SPA, via
 `StaticWatchBuilder.RecomposeStyles` (swap the stylesheet alone, zero routes, reload only
 if bytes changed) for static. `pipeline.recompose` skips a write whose bytes match the last
 write — only while the served file still exists, so an external delete heals. A failed
@@ -142,7 +147,12 @@ request keeps the browser's path, query and `Host` header; an entry with
 `changeOrigin: true` sends the target's host instead
 ([[DECISION-D201-DEV-PROXY-CHANGE-ORIGIN]]). WebSocket upgrades take the same director.
 `/__puzzle/reload` uses buffered per-client channels and non-blocking broadcasts. Before
-reloading, the client invokes [[COMPONENT-DEVSTATE]]; the page always fully reloads.
+reloading, the client invokes [[COMPONENT-DEVSTATE]].
+
+**Updates have revisions** ([[DECISION-D209-HOT-UPDATES]], [[FILE-DEV-UPDATES]]). HTML is
+served with the revision of the bundle on disk. An update is a stylesheet swap, a set of
+template patches or a reload, from one revision to the next, and a page that finds a gap
+asks `/__puzzle/updates?rev=N`. The hub may drop a message; no page stays behind.
 
 **Nothing served from `dist/` is cached.** Every response built or served from `dist/`
 sends `Cache-Control: no-store` (`devCacheControl`). `http.ServeFile` validates with a
@@ -161,10 +171,6 @@ lock first; `pageshow` with `persisted` rejoins. No `navigator.locks` (an insecu
 e.g. a LAN IP) or no BroadcastChannel means a direct stream per tab.
 `tests-browser/dev-reload.spec.js` drives eight tabs through edits, a leader close and a
 build error.
-
-Known gap: the hub replays only the retained build error, never a `reload`. A rebuild that
-lands while the leader is closing and the next tab is still connecting reaches no tab; the
-next edit reloads them.
 
 Terminal: timing, changed paths, TTY color; cbreak `q` quits (`internal/keys`, shared with
 preview); SIGINT/SIGTERM shut down gracefully. `go run` doesn't forward SIGTERM — test

@@ -130,7 +130,7 @@ Contract: §3–§6, §17, §18, §24, §28, §31, §43, §47, §57, §64–§67
 - The size banner reports per-dependency bytes and warns past 200 KB for one dependency.
 - Tailwind-first styles; public assets copy with case-insensitive collision checks; one-shot builds stage and atomically swap `dist/`.
 - Output modes (no SSR server, no hydration): SPA by default; `"output": "hybrid"` prerenders pages the SPA takes over (path routing required); `"output": "static"` ships no router or `app.js`, one module per page under `dist/_puzzle/`. Both write directory-style pages and `404.html`, honor `prerender: false` and `staticPaths` ([[DECISION-D179-STATIC-PATHS]]), write per-locale pages under prefix routing, and write `dist/sitemap.xml` when `site` is set.
-- Dev server: incremental rebuilds, port 3000 scanning upward, SPA fallback, SSE reload, browser build-error overlay, state-preserving reload, and the DevTools bridge (`window.__PUZZLE_DEVTOOLS_HOOK__`). None of it ships in production.
+- Dev server: incremental rebuilds, port 3000 scanning upward, SPA fallback, browser build-error overlay, hot template and style updates with a state-preserving reload for the rest ([[DECISION-D209-HOT-UPDATES]]), and the DevTools bridge (`window.__PUZZLE_DEVTOOLS_HOOK__`). None of it ships in production.
 
 ## CLI
 
@@ -150,4 +150,4 @@ Commands live in `compiler/cmd/puzzle`. Global: `--no-color`; `puzzle version` =
 
 ## Not shipped
 
-SSR server, hydration, route data prefetch, array refs, a built-in virtual list, per-module hot swap, Sass, an event bus, a global keyboard API, app-level computed/settings/methods, a config-level devtools hook, editor-level `.pzl` type checking. Rationale for each is in DOC-SPEC's deferred list.
+SSR server, hydration, route data prefetch, array refs, a built-in virtual list, hot swap of script edits, Sass, an event bus, a global keyboard API, app-level computed/settings/methods, a config-level devtools hook, editor-level `.pzl` type checking. Rationale for each is in DOC-SPEC's deferred list.
