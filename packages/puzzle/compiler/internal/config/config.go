@@ -224,11 +224,16 @@ func LoadConfig(appRoot string) (Config, error) {
 		return Config{}, fmt.Errorf("reading %s: %w", ConfigFileName, err)
 	}
 
-	// Compacting checks the syntax of the whole file, and keeps the values that
-	// error messages quote on one line.
+	// Unmarshal checks the syntax of the whole file first. Compact checks it too,
+	// but older Go releases leave the offset out of its error. Compacting then keeps
+	// the values that error messages quote on one line.
 	data = bytes.TrimPrefix(data, []byte("\ufeff"))
+	var whole json.RawMessage
+	if err := json.Unmarshal(data, &whole); err != nil {
+		return Config{}, syntaxError(data, err)
+	}
 	var compact bytes.Buffer
-	if err := json.Compact(&compact, data); err != nil {
+	if err := json.Compact(&compact, whole); err != nil {
 		return Config{}, syntaxError(data, err)
 	}
 	var raw rawConfig

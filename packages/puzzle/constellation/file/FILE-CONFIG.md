@@ -32,9 +32,10 @@ intent stays on [[COMPONENT-ESBUILD-PLUGIN]]; the user-facing keys are in
 
 Traps:
 
-- **`json.Compact` runs first.** It checks the syntax of the whole file, so
-  `syntaxError` can turn the offset into a line and column against the original
-  bytes, and it keeps the raw values that errors quote on one line.
+- **Syntax is checked by `json.Unmarshal`, before `json.Compact`.** `syntaxError`
+  turns the error's offset into a line and column, and `Compact` in older Go
+  releases reports no offset. Compacting then keeps the raw values that errors
+  quote on one line.
 - **Tri-state scalars.** `build.splitting`, `build.hashNames` and
   `build.dropConsole` are held as `json.RawMessage` and read through `unset()`, so
   JSON `null` means unset, not `false`; pointer storage keeps "absent" apart from
