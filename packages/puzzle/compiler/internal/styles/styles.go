@@ -165,9 +165,9 @@ func (NpxRunner) Run(opts RunOptions) (string, error) {
 	}
 
 	return "", fmt.Errorf(
-		"Tailwind pipeline is declared in puzzle.config.js but no Tailwind CLI run succeeded.\n"+
+		"Tailwind pipeline is declared in puzzle.json but no Tailwind CLI run succeeded.\n"+
 			"Fix the errors below, install Tailwind (`npm install tailwindcss @tailwindcss/cli`),\n"+
-			"or remove the pipeline from puzzle.config.js.\n"+
+			"or remove the pipeline from puzzle.json.\n"+
 			"Attempts:\n%s",
 		strings.Join(failures, "\n"),
 	)

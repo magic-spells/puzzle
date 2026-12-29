@@ -377,7 +377,7 @@ so both `import Frame from '@/components/Frame'` and `import { Wrapper } from '@
 
 The template and service contract. Rationale is in [[DECISION-D175-TRANSLATIONS]]; locale URL prefixes ([[DECISION-D177-LOCALE-URL-PREFIXES]]) are §9 in [[DOC-SPEC-ROUTER]] and the per-locale build is §13/§36 in [[DOC-SPEC-BUILD]]; translated route titles are §45.
 
-- **Opt-in by config:** `puzzle.config.js` `i18n: { locales: ['en', 'es'], defaultLocale: 'en' }` (§11). Without it nothing ships (`__PUZZLE_HAS_I18N__` is a config fact), and `ctx.i18n`/`app.i18n` do not exist.
+- **Opt-in by config:** `puzzle.json` `"i18n": { "locales": ["en", "es"], "defaultLocale": "en" }` (§11). Without it nothing ships (`__PUZZLE_HAS_I18N__` is a config fact), and `ctx.i18n`/`app.i18n` do not exist.
 - **Locale files:** one `app/locales/<tag>.json` per locale, BCP 47 with `-` (`pt_BR.json` is a build error suggesting `pt-BR`). Nesting flattens to dotted keys; a flat file with dotted keys is equivalent. An object whose keys are ALL CLDR categories (`zero`, `one`, `two`, `few`, `many`, `other`) is a plural entry and must have `other`; any other object is a namespace. Values are strings, namespaces or plural entries; anything else, a duplicate flattened key, or a plural without `other` is a positioned build error. An empty object is a build warning. The build fills each locale's missing keys from the default locale.
 - **`{ t(key) }` / `{ t(key, { … }) }`:** one of the 19 standard functions, registered by the i18n service; usable in every expression position.
   - The key is looked up in the active locale's table. A miss prints the key, with a development warning once per key and locale (did-you-mean). A literal key the default locale lacks is a build warning.

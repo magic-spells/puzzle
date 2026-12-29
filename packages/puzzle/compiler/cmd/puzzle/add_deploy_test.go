@@ -78,7 +78,7 @@ func TestAddDeployOneHostAtATime(t *testing.T) {
 }
 
 // every host writes exactly its embedded template, at its documented path,
-// for each output mode. no puzzle.config.js means the spa template; the flag
+// for each output mode. no puzzle.json means the spa template; the flag
 // picks the others.
 func TestAddDeployWritesEachHostTemplate(t *testing.T) {
 	for _, host := range deploytemplates.Hosts {
@@ -162,10 +162,9 @@ func TestAddDeployRefusesThenForces(t *testing.T) {
 
 // the config's output key picks the template when no flag does.
 func TestAddDeployFollowsConfigOutput(t *testing.T) {
-	addRequireNode(t)
 	root := newDeployApp(t)
-	cfg := "export default { output: 'static', i18n: { locales: ['en', 'es'], defaultLocale: 'en', routing: 'prefix' } };\n"
-	if err := os.WriteFile(filepath.Join(root, "puzzle.config.js"), []byte(cfg), 0o644); err != nil {
+	cfg := `{ "output": "static", "i18n": { "locales": ["en", "es"], "defaultLocale": "en", "routing": "prefix" } }`
+	if err := os.WriteFile(filepath.Join(root, "puzzle.json"), []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(root, "app", "locales"), 0o755); err != nil {

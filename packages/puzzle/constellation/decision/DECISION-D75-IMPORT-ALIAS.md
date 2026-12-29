@@ -32,4 +32,4 @@ verified_sha: 2f5f6d0cebefc1d6b3c8f4cde3f4b4795d3e78c3
 
 - **Anchor `@` at the project root** — every import would carry `app/`, and `@` could reach `dist/`/`node_modules/`.
 - **`~/`, `$app`, `#app`** — `@/` is what the audience already types; `#app` needs a per-app `package.json` `imports` block.
-- **Configurable `resolve.alias` in `puzzle.config.js`** — not built; a real case (e.g. monorepo `@shared/*`) could layer onto the same map.
+- **Configurable `resolve.alias` in `puzzle.json`** — not built; a real case (e.g. monorepo `@shared/*`) could layer onto the same map.

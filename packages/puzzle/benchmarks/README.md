@@ -47,7 +47,7 @@ lab exists to make.
 
 | path | contents |
 | --- | --- |
-| `benchmarks/.build/stress-src/` | a scratch copy of the example's source (`app/`, which holds its `public/`, plus `puzzle.config.js` and `package.json`) **and its `dist/`** — the bundle actually served |
+| `benchmarks/.build/stress-src/` | a scratch copy of the example's source (`app/`, which holds its `public/`, plus `puzzle.json` and `package.json`) **and its `dist/`** — the bundle actually served |
 | `benchmarks/.last-run.json` | the most recent run, so a failed run can still be diffed by hand |
 
 Plus `benchmarks/baseline.json`, but only under `npm run bench:update`, and

@@ -90,8 +90,6 @@ The static watch builder uses the same candidate/committed CSS boundary:
   isolation; separate decision if profiling proves the need.
 - Disk-backed or process-wide `.pzl` cache — widens invalidation risk; the
   build-scoped cache and esbuild contexts own their lifetimes.
-- JSON-only config fast path — `puzzle.config.js` is executable JS with imports
-  and env reads.
 - Wall-clock CI budgets — host timing is noisy.
 
 ## Consequences

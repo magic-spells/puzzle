@@ -34,7 +34,7 @@ demo/
 │   ├── docs/nav.js               # Sidebar / index / prev-next config
 │   ├── public/                   # Static assets + index.html
 │   └── styles/                   # Tailwind entry stylesheet
-├── puzzle.config.js              # Compiler config (Tailwind pipeline)
+├── puzzle.json                   # Compiler config (Tailwind pipeline)
 └── package.json
 ```
 

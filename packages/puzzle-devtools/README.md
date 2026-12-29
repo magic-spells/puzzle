@@ -7,9 +7,9 @@ running dev build.
 Puzzle ships a **dev-only runtime bridge**; this extension ships the page hook that
 bridge registers into. There are no production bytes on either side: a production build
 compiles the bridge away entirely, and a page with no bridge simply reports
-"No Puzzle app detected". Pages built with `output: 'static'` never load the
+"No Puzzle app detected". Pages built with `"output": "static"` never load the
 bridge, so they report no app even under `puzzle dev`; SPA and
-`output: 'hybrid'` apps are inspectable.
+`"output": "hybrid"` apps are inspectable.
 
 **Requires Puzzle 0.7.0+** running a **development** build (`puzzle dev`) — devtools
 releases in lockstep with the framework from the `magic-spells/puzzle` monorepo
@@ -237,12 +237,17 @@ There is no Chrome automation; loading the unpacked extension is a manual smoke 
 
 ```
 extension/          the extension package (copied verbatim into dist-extension/)
-panel/              the panel UI — a Puzzle app (app/, puzzle.config.js)
+panel/              the panel UI — a Puzzle app (app/, puzzle.json)
 protocol/           message names + PROTOCOL_VERSION
 scripts/            build.mjs, serve-fixture.mjs, make-icons.mjs
 test/fixture-page/  the synthetic bridge
 tests/              vitest suites
 ```
+
+`panel/puzzle.json` turns off two production defaults. `dropConsole` is off
+because the panel is the debugging tool and keeps its own console calls.
+`hashNames` is off because `extension/panel.html` loads `panel/app.js` and
+`panel/styles.css` by name.
 
 ## License
 

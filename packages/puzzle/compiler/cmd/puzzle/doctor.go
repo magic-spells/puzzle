@@ -165,16 +165,15 @@ func doctorChecks(dir string) []doctorCheck {
 		fail("index.html", "missing — expected app/public/index.html")
 	}
 
-	// puzzle.config.js — absent is fine; present must load without error.
+	// puzzle.json — absent is fine; present must load without error.
 	var cfg config.Config
-	cfgPath := filepath.Join(dir, config.ConfigFileName)
-	if !fsFileExists(cfgPath) {
-		pass("puzzle.config.js", "none (defaults)")
-	} else if c, err := config.LoadConfig(dir); err != nil {
-		fail("puzzle.config.js", strings.TrimSpace(err.Error()))
+	if c, err := config.LoadConfig(dir); err != nil {
+		fail("puzzle.json", strings.TrimSpace(err.Error()))
+	} else if !fsFileExists(filepath.Join(dir, config.ConfigFileName)) {
+		pass("puzzle.json", "none (defaults)")
 	} else {
 		cfg = c
-		pass("puzzle.config.js", "loaded")
+		pass("puzzle.json", "loaded")
 	}
 
 	// Tailwind CLI — only when the config declares it. ResolveCLI always offers

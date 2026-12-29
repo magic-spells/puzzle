@@ -11,7 +11,7 @@
  *
  * Every importer (app.js, static/index.js, ssg/index.js) reaches this module only
  * behind the inline `__PUZZLE_HAS_I18N__` probe, so an app without `i18n` in its
- * puzzle.config.js ships none of it.
+ * puzzle.json ships none of it.
  */
 
 import manifestData from '@magic-spells/puzzle/i18n/manifest';

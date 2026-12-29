@@ -76,12 +76,12 @@ export default app;
 // render-wide — the step at the end of the i18n sequence.
 func staticEquivalenceFixtureI18n() map[string]string {
 	files := staticEquivalenceFixture()
-	files["puzzle.config.js"] = "export default { i18n: { locales: ['en'], defaultLocale: 'en' } };\n"
+	files["puzzle.json"] = `{ "i18n": { "locales": ["en"], "defaultLocale": "en" } }`
 	files["app/locales/en.json"] = `{ "site": { "name": "ORIGINAL" } }`
 	return files
 }
 
-// equivalenceI18n mirrors the i18n fixture's puzzle.config.js for the dev
+// equivalenceI18n mirrors the i18n fixture's puzzle.json for the dev
 // builder, which (like puzzle dev) takes an already-loaded config.
 var equivalenceI18n = &config.I18n{Locales: []string{"en"}, DefaultLocale: "en"}
 
@@ -1114,7 +1114,7 @@ export default class Post extends PuzzleView {}
 // re-render — in every locale.
 func prefixRoutingFixture(homeLink string) ssgFixtureFiles {
 	files := i18nFixture()
-	files["puzzle.config.js"] = "export default { output: 'static', site: 'https://example.com', i18n: { locales: ['en', 'es'], defaultLocale: 'en', routing: 'prefix' } };\n"
+	files["puzzle.json"] = `{ "output": "static", "site": "https://example.com", "i18n": { "locales": ["en", "es"], "defaultLocale": "en", "routing": "prefix" } }`
 	files["app/components/Badge.pzl"] = prefixBadge("ORIGINAL BADGE")
 	files["app/views/Home.pzl"] = prefixHome(homeLink)
 	return files

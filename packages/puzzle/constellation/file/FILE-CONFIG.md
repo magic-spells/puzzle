@@ -3,10 +3,12 @@ name: Puzzle config loader
 status: verified
 path: compiler/internal/config/config.go
 language: go
-summary: Bounded Node evaluation and validation of puzzle.config.js.
+summary: Reads and validates puzzle.json, and fills its environment placeholders.
 connections:
   - COMPONENT-ESBUILD-PLUGIN
   - DOC-SPEC-ANATOMY
+  - DECISION-D26-TAILWIND-PIPELINE
+  - DECISION-D190-CONFIG-ENV
   - DECISION-D175-TRANSLATIONS
   - DECISION-D160-SPA-CODE-SPLITTING
 verified_at: '2026-11-21T18:49:58.010Z'
@@ -15,22 +17,24 @@ notes:
   - kind: gotcha
     text: >-
       `env` ([[DECISION-D190-CONFIG-ENV]]) is held as `json.RawMessage` and checked in `validate`:
-      unset when absent/null/undefined, otherwise a flat object whose keys pass `expr.IsIdentifier`
+      unset when absent/null, otherwise a flat object whose keys pass `expr.IsIdentifier`
       and whose raw values do not start with `{`, `[` or `n` (object, array, null). `Config.Env`
-      keeps each value as its raw JSON literal, ready for an esbuild define. The node script keeps
-      an unset value as `null` only inside `env`; every other key still drops undefined (see the
-      D190 gotcha).
+      keeps each value as its raw JSON literal, ready for an esbuild define.
 ---
 
 # config.go
 
-Loads `puzzle.config.js` by shelling out to Node and JSON-round-tripping the
-default export (bounded evaluation), then validates it into `Config`. Behavioral
+Reads `puzzle.json` in Go ([[DECISION-D26-TAILWIND-PIPELINE]]), fills
+`"${NAME:-default}"` placeholders ([[DECISION-D190-CONFIG-ENV]]) and validates the
+result into `Config`. Behavioral
 intent stays on [[COMPONENT-ESBUILD-PLUGIN]]; the user-facing keys are in
 [[DOC-SPEC-ANATOMY]] §2.
 
 Traps:
 
+- **`json.Compact` runs first.** It checks the syntax of the whole file, so
+  `syntaxError` can turn the offset into a line and column against the original
+  bytes, and it keeps the raw values that errors quote on one line.
 - **Tri-state scalars.** `build.splitting`, `build.hashNames` and
   `build.dropConsole` are held as `json.RawMessage` and read through `unset()`, so
   JSON `null` means unset, not `false`; pointer storage keeps "absent" apart from
@@ -43,8 +47,8 @@ Traps:
   target string or `{ target, changeOrigin }`, kept as `json.RawMessage` until
   `validate` decodes it into one `Proxy { Target, ChangeOrigin }`
   (`Config.Dev.Proxy`). Targets are absolute http(s) URLs (the error prints the
-  whole entry), `changeOrigin` is a boolean, and an undefined or null target
-  skips the entry; `/` and colliding normalized prefixes are errors
+  whole entry), `changeOrigin` is a boolean, and a null target, or a
+  placeholder whose variable is unset, skips the entry; `/` and colliding normalized prefixes are errors
   ([[FEATURE-DEV-PROXY]], [[DECISION-D201-DEV-PROXY-CHANGE-ORIGIN]]).
 - **`i18n`** ([[DECISION-D175-TRANSLATIONS]]): `Config.I18n` is nil when absent
   (`I18nEnabled()`). `locales` must be a non-empty array of tags passing

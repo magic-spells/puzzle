@@ -25,7 +25,7 @@ import (
 	"github.com/magic-spells/puzzle/compiler/internal/fsutil"
 )
 
-// The resolved output modes. They are the values `puzzle.config.js` `output`
+// The resolved output modes. They are the values `puzzle.json` `output`
 // takes ("" meaning the default SPA build), so a config value passes straight in.
 const (
 	ModeSPA    = ""

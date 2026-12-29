@@ -11,7 +11,7 @@ numbered `Dnn` cards, referenced below.
 
 ## Upgrading across versions
 
-Sixteen breaking changes are easy to miss on a multi-version jump. Most fail
+Seventeen breaking changes are easy to miss on a multi-version jump. Most fail
 loudly — a compile error, a constructor throw, an unresolvable import. Seven are
 quiet: hashed production filenames (0.10.0) break only what names the old
 files outside the build; the 0.8.0 template semantics change output without an error;
@@ -21,6 +21,13 @@ guard (0.6.0) is not — it depends on what your server returns, so it surfaces
 at runtime on the first save — and neither is the behavior change under
 auto-fetching finds (0.7.0), which turns some reads that used to be local into
 requests.
+
+**The config file is `puzzle.json` (0.12.0, D26).** This is loud: a project
+with a `puzzle.config.js` and no `puzzle.json` stops with a message
+(`puzzle dev` warns and runs on defaults). Move the object to `puzzle.json` as
+strict JSON: double quotes, no comments, no trailing commas. Then delete the old
+file. `process.env.API_URL ?? 'http://localhost:3000'` becomes
+`"${API_URL:-http://localhost:3000}"`.
 
 **Puzzle needs Node 24 or later (0.10.0, D200).** Move your machine, CI and
 your deploy host's build to Node 24 or later first. On an older Node, npm warns
@@ -217,6 +224,19 @@ the capitalized `<Slot/>`, so change a lowercase `<slot>` by hand.
 0.2.0, rename it to `output: 'hybrid'` to keep the behavior you had. The name
 `'static'` now produces a genuinely static site — no router, no `app.js`. This
 one is *not* a compile error; it silently builds a different product.
+
+## 0.12.0 — unreleased
+
+### Changed
+
+- **BREAKING: the config file is `puzzle.json`, not `puzzle.config.js` (D26).**
+  The compiler reads it directly, so no command starts Node just to load
+  settings. The keys and their meaning are the same. A syntax error names its
+  line and column.
+- **Environment values are placeholders (D190).** `"${NAME}"` and
+  `"${NAME:-default}"` work in `env` values, `site` and `dev.proxy` targets. A
+  variable that is not set and has no default is an error, except in a
+  `dev.proxy` target, where it leaves that prefix unproxied.
 
 ## 0.11.1 — 2026-12-29
 

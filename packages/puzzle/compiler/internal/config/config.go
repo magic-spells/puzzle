@@ -1,8 +1,7 @@
-// Package config loads puzzle.config.js — the app's optional configuration file
-// (D12). The Go side must never parse JavaScript (D3), so the
-// config is read by executing node: it imports the ES module and prints its
-// default export as JSON, which Go then unmarshals. No config file present means
-// zero-config defaults and no node invocation at all.
+// Package config loads puzzle.json — the app's optional configuration file
+// (D12, D26). It is strict JSON, read and validated here with no Node process. No
+// config file present means zero-config defaults. Values that differ per
+// environment are "${NAME}" placeholders, filled from the environment (D190).
 //
 // v1 surface (SPEC §3, §11): styles.use accepts the single string entry
 // "tailwindcss". The object form (`{ name: 'sass', ... }`) and any other string
@@ -11,28 +10,25 @@
 package config
 
 import (
-	"context"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/magic-spells/puzzle/packages/puzzle-lang/expr"
 )
 
 // ConfigFileName is the app-root config file. Its absence is not an error.
-const ConfigFileName = "puzzle.config.js"
+const ConfigFileName = "puzzle.json"
 
-// configLoadTimeout bounds how long we wait for node to evaluate the config. A
-// hanging puzzle.config.js (a stuck top-level await) would otherwise silently
-// wedge every command; past the deadline we kill node and report a clear error.
-const configLoadTimeout = 10 * time.Second
+// oldConfigFileName is the JavaScript config read before 0.12.
+const oldConfigFileName = "puzzle.config.js"
 
 // Config is the resolved, validated configuration. The zero value is the
 // valid "no config file" state: no style pipelines declared, default build,
@@ -64,7 +60,7 @@ type Config struct {
 // locale lives under its own URL prefix (/es/…).
 const RoutingPrefix = "prefix"
 
-// I18n mirrors the `i18n` block of puzzle.config.js (D175). The compiler owns the
+// I18n mirrors the `i18n` block of puzzle.json (D175). The compiler owns the
 // locale files end to end (app/locales/<tag>.json → dist/locales/<tag>.<hash>.json),
 // which is why the locale list lives here rather than in the PuzzleApp config.
 type I18n struct {
@@ -90,14 +86,14 @@ func (i *I18n) PrefixRouting() bool {
 	return i != nil && i.Routing == RoutingPrefix
 }
 
-// Styles mirrors the `styles` block of puzzle.config.js.
+// Styles mirrors the `styles` block of puzzle.json.
 type Styles struct {
 	// Use lists the enabled style pipelines. In v1 the only accepted entry is
 	// "tailwindcss"; the slice is therefore either empty or ["tailwindcss"].
 	Use []string
 }
 
-// Build mirrors the `build` block of puzzle.config.js.
+// Build mirrors the `build` block of puzzle.json.
 type Build struct {
 	// DropConsole is the tri-state build.dropConsole setting: nil means the key
 	// was absent (default behavior), a non-nil pointer is the explicit user
@@ -122,7 +118,7 @@ type Build struct {
 	HashNames *bool
 }
 
-// Dev mirrors the `dev` block of puzzle.config.js.
+// Dev mirrors the `dev` block of puzzle.json.
 type Dev struct {
 	// Proxy maps same-origin path prefixes to the backend puzzle dev forwards them to.
 	Proxy map[string]Proxy
@@ -163,13 +159,13 @@ func (c Config) I18nEnabled() bool {
 // Splitting reports whether the SPA browser bundle should be built with esbuild
 // code splitting, so a dynamic import() emits a lazy chunk under dist/chunks/
 // instead of being inlined into app.js. Default is off; enable with
-// build: { splitting: true }.
+// "build": { "splitting": true }.
 func (c Config) Splitting() bool {
 	return c.Build.Splitting != nil && *c.Build.Splitting
 }
 
 // HashNames reports whether production output names should carry content hashes.
-// It defaults to true whatever build.splitting says; build: { hashNames: false }
+// It defaults to true whatever build.splitting says; "build": { "hashNames": false }
 // is the opt-out.
 func (c Config) HashNames() bool {
 	if c.Build.HashNames == nil {
@@ -178,7 +174,7 @@ func (c Config) HashNames() bool {
 	return *c.Build.HashNames
 }
 
-// rawConfig is the permissive shape used to decode the JSON that node prints.
+// rawConfig is the permissive shape puzzle.json is decoded into.
 // styles.use entries are kept as raw messages so object entries (deferred) can
 // be distinguished from strings and reported precisely; build booleans are raw
 // so invalid values can be named precisely in rejection messages.
@@ -205,107 +201,121 @@ type rawConfig struct {
 	Site json.RawMessage `json:"site"`
 }
 
-// LoadConfig loads and validates puzzle.config.js from appRoot.
+// LoadConfig loads and validates puzzle.json from appRoot.
 //
-//   - No config file: returns the zero Config and no error (no node needed).
-//   - Config present but node missing / unrunnable: a clear error.
-//   - Config present but malformed JS: node's syntax error, surfaced.
+//   - No config file: returns the zero Config and no error.
+//   - No puzzle.json but a puzzle.config.js: an error saying to move it. Ignoring
+//     the old file would silently drop Tailwind, the output mode and the rest.
+//   - Malformed JSON: an error at the line and column.
 //   - A deferred entry (object form, or a non-"tailwindcss" string): a
 //     "not in v1" error naming the entry.
 func LoadConfig(appRoot string) (Config, error) {
-	abs, err := filepath.Abs(appRoot)
-	if err != nil {
-		return Config{}, fmt.Errorf("resolving app root: %w", err)
-	}
-	configPath := filepath.Join(abs, ConfigFileName)
-	if _, err := os.Stat(configPath); err != nil {
-		if os.IsNotExist(err) {
-			return Config{}, nil // zero-config defaults; no node invocation.
+	data, err := os.ReadFile(filepath.Join(appRoot, ConfigFileName))
+	if errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat(filepath.Join(appRoot, oldConfigFileName)); err == nil {
+			return Config{}, fmt.Errorf(
+				"%s is no longer read — move its settings to %s, as JSON, and delete it (a process.env.NAME value becomes \"${NAME}\" or \"${NAME:-default}\")",
+				oldConfigFileName, ConfigFileName,
+			)
 		}
-		return Config{}, fmt.Errorf("checking for %s: %w", ConfigFileName, err)
+		return Config{}, nil
 	}
-
-	data, err := readConfigViaNode(configPath)
 	if err != nil {
-		return Config{}, err
+		return Config{}, fmt.Errorf("reading %s: %w", ConfigFileName, err)
 	}
 
+	// Compacting checks the syntax of the whole file, and keeps the values that
+	// error messages quote on one line.
+	data = bytes.TrimPrefix(data, []byte("\ufeff"))
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, data); err != nil {
+		return Config{}, syntaxError(data, err)
+	}
 	var raw rawConfig
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return Config{}, fmt.Errorf("%s produced JSON the compiler could not read: %w", ConfigFileName, err)
+	if err := json.Unmarshal(compact.Bytes(), &raw); err != nil {
+		var typeErr *json.UnmarshalTypeError
+		if errors.As(err, &typeErr) {
+			if typeErr.Field == "" {
+				return Config{}, fmt.Errorf("%s must hold a JSON object; got %s", ConfigFileName, typeErr.Value)
+			}
+			return Config{}, fmt.Errorf("%s: %s has the wrong type (%s)", ConfigFileName, typeErr.Field, typeErr.Value)
+		}
+		return Config{}, fmt.Errorf("%s: %w", ConfigFileName, err)
 	}
-
-	cfg, err := validate(raw)
-	if err != nil {
-		return Config{}, err
-	}
-	return cfg, nil
+	return validate(raw)
 }
 
-// configSentinel prefixes the JSON payload node writes to stdout. Because the
-// config module (or anything it imports) may console.log at will, the payload
-// cannot be the whole of stdout — stray logging would corrupt the JSON. node
-// writes the sentinel + JSON as the LAST thing on stdout, and Go reads only the
-// text after the sentinel's LAST occurrence; everything before it is user noise.
-const configSentinel = "__PUZZLE_CONFIG_JSON__"
-
-// readConfigViaNode executes node to import the ES module config and print its
-// default export as JSON (D3: the compiler never parses JS itself). It uses
-// `node --input-type=module -e` with a top-level `await import(...)` so the real
-// ES module resolution (imports, computed values) is honored. The absolute path
-// is passed as an argv value (not concatenated into a URL) and turned into a
-// proper file: URL by node's own pathToFileURL, so paths containing '#', '%', or
-// a Windows drive letter resolve correctly. The JSON rides a unique sentinel so
-// stray console output from the config cannot corrupt the payload.
-func readConfigViaNode(configPath string) ([]byte, error) {
-	// Keep an unset env value as null so validate can report its key.
-	script := fmt.Sprintf(
-		"const { pathToFileURL } = await import('node:url');"+
-			"const c = (await import(pathToFileURL(process.argv[1]).href)).default ?? {};"+
-			"process.stdout.write('\\n%s' + JSON.stringify(c, function (k, v) { return v === undefined && this === c.env ? null : v; }));",
-		configSentinel,
-	)
-	ctx, cancel := context.WithTimeout(context.Background(), configLoadTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-e", script, configPath)
-
-	var stdout, stderr strings.Builder
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		if errors.Is(err, exec.ErrNotFound) {
-			return nil, fmt.Errorf(
-				"%s is present but `node` was not found on PATH — reading a puzzle.config.js requires Node.js",
-				ConfigFileName,
-			)
-		}
-		// The context deadline firing kills node mid-run; surface that as a
-		// timeout, not node's opaque signal error.
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, fmt.Errorf(
-				"loading %s timed out after %s — check for a hanging top-level await in the config",
-				ConfigFileName, configLoadTimeout,
-			)
-		}
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = err.Error()
-		}
-		return nil, fmt.Errorf("failed to load %s:\n%s", ConfigFileName, msg)
+// syntaxError places a JSON syntax error at its line and column, and names the
+// JavaScript habits that JSON does not allow.
+func syntaxError(data []byte, err error) error {
+	var syntax *json.SyntaxError
+	if !errors.As(err, &syntax) {
+		return fmt.Errorf("%s: %w", ConfigFileName, err)
 	}
-
-	// Take only the JSON after the LAST sentinel; anything earlier is user
-	// logging from the config or a module it imported.
-	out := stdout.String()
-	idx := strings.LastIndex(out, configSentinel)
-	if idx < 0 {
-		return nil, fmt.Errorf(
-			"%s did not produce a readable configuration (no config payload on stdout)",
-			ConfigFileName,
-		)
+	// Offset counts the bytes read, the offending one included.
+	at := max(int(syntax.Offset)-1, 0)
+	before := data[:min(at, len(data))]
+	line := bytes.Count(before, []byte("\n")) + 1
+	col := len([]rune(string(before[bytes.LastIndexByte(before, '\n')+1:]))) + 1
+	hint := ""
+	if at < len(data) {
+		switch data[at] {
+		case '/':
+			hint = " (JSON has no comments)"
+		case '\'':
+			hint = " (JSON strings use double quotes)"
+		case '}', ']':
+			if bytes.HasSuffix(bytes.TrimSpace(before), []byte(",")) {
+				hint = " (JSON allows no trailing comma)"
+			}
+		}
 	}
-	return []byte(strings.TrimSpace(out[idx+len(configSentinel):])), nil
+	return fmt.Errorf("%s:%d:%d: %w%s", ConfigFileName, line, col, err, hint)
+}
+
+// placeholder matches "${NAME}" and "${NAME:-default}", and "$${", the escape for
+// a literal "${". The last branch catches a "${" that is neither.
+var placeholder = regexp.MustCompile(`\$\$\{|\$\{([A-Za-z_][A-Za-z0-9_]*)(:-[^}]*)?\}|\$\{`)
+
+// errUnsetVariable reports a placeholder with no default whose environment
+// variable is not set.
+var errUnsetVariable = errors.New("environment variable is not set")
+
+// fillPlaceholders replaces the placeholders in a raw JSON string with values from
+// the environment (D190), and returns any other raw value as it is. As in a shell,
+// the default also stands in for a variable that is set but empty. key names the
+// value in errors.
+func fillPlaceholders(key string, raw json.RawMessage) (json.RawMessage, error) {
+	var text string
+	if unset(raw) || json.Unmarshal(raw, &text) != nil || !strings.Contains(text, "${") {
+		return raw, nil
+	}
+	var firstErr error
+	filled := placeholder.ReplaceAllStringFunc(text, func(match string) string {
+		if match == "$${" {
+			return "${"
+		}
+		groups := placeholder.FindStringSubmatch(match)
+		name, fallback := groups[1], groups[2]
+		if name == "" {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("%s: %s has a malformed placeholder in %s; write \"${NAME}\" or \"${NAME:-default}\", or \"$${\" for a literal \"${\"", ConfigFileName, key, raw)
+			}
+			return ""
+		}
+		value, ok := os.LookupEnv(name)
+		if fallback != "" && value == "" {
+			return strings.TrimPrefix(fallback, ":-")
+		}
+		if !ok && firstErr == nil {
+			firstErr = fmt.Errorf("%s: %s reads %s, but that %w; set it, or give a default with \"${%s:-default}\"", ConfigFileName, key, name, errUnsetVariable, name)
+		}
+		return value
+	})
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	return json.Marshal(filled)
 }
 
 // unset reports whether a raw JSON value was omitted entirely or written as
@@ -334,6 +344,11 @@ func validate(raw rawConfig) (Config, error) {
 			if c := value[0]; c == '{' || c == '[' || c == 'n' {
 				return Config{}, fmt.Errorf("%s: env.%s must be a string, number or boolean; got %s", ConfigFileName, key, value)
 			}
+			filled, err := fillPlaceholders("env."+key, value)
+			if err != nil {
+				return Config{}, err
+			}
+			cfg.Env[key] = filled
 		}
 	}
 	for _, entry := range raw.Styles.Use {
@@ -413,7 +428,7 @@ func validate(raw rawConfig) (Config, error) {
 	// forwarded, so each key must be an absolute request path prefix. Each value
 	// is a target URL string or Vite's { target, changeOrigin }, whose other keys
 	// are ignored. The target must name an http(s) backend origin; an unset one
-	// (a dev-only process.env value) leaves its prefix unproxied in either form,
+	// (null, or a placeholder whose variable is not set) leaves its prefix unproxied in either form,
 	// so it never fails `puzzle build`.
 	//
 	// Two further rules exist because dev registers each prefix with a
@@ -440,6 +455,13 @@ func validate(raw rawConfig) (Config, error) {
 		}
 		if unset(target) {
 			continue
+		}
+		target, err := fillPlaceholders(fmt.Sprintf("dev.proxy target for %q", prefix), target)
+		if errors.Is(err, errUnsetVariable) {
+			continue
+		}
+		if err != nil {
+			return Config{}, err
 		}
 		if !strings.HasPrefix(prefix, "/") {
 			return Config{}, fmt.Errorf(
@@ -514,7 +536,11 @@ func validate(raw rawConfig) (Config, error) {
 	}
 
 	if !unset(raw.Site) {
-		site, err := validateSite(raw.Site)
+		filled, err := fillPlaceholders("site", raw.Site)
+		if err != nil {
+			return Config{}, err
+		}
+		site, err := validateSite(filled)
 		if err != nil {
 			return Config{}, err
 		}
@@ -640,14 +666,14 @@ func validateI18n(raw json.RawMessage) (*I18n, error) {
 	var block map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &block); err != nil {
 		return nil, fmt.Errorf(
-			"%s: i18n must be an object like { locales: ['en', 'es'], defaultLocale: 'en' }; got %s",
+			"%s: i18n must be an object like { \"locales\": [\"en\", \"es\"], \"defaultLocale\": \"en\" }; got %s",
 			ConfigFileName, strings.TrimSpace(string(raw)),
 		)
 	}
 	var locales []string
 	rawLocales, ok := block["locales"]
 	if !ok || unset(rawLocales) {
-		return nil, fmt.Errorf("%s: i18n.locales is required — list every locale the app ships, e.g. locales: ['en', 'es']", ConfigFileName)
+		return nil, fmt.Errorf("%s: i18n.locales is required — list every locale the app ships, e.g. \"locales\": [\"en\", \"es\"]", ConfigFileName)
 	}
 	if err := json.Unmarshal(rawLocales, &locales); err != nil {
 		return nil, fmt.Errorf("%s: i18n.locales must be an array of locale tags; got %s", ConfigFileName, strings.TrimSpace(string(rawLocales)))
@@ -677,7 +703,7 @@ func validateI18n(raw json.RawMessage) (*I18n, error) {
 			// syntax error — which is why the key is spelled defaultLocale.
 			hint = " (the key is defaultLocale, not default)"
 		}
-		return nil, fmt.Errorf("%s: i18n.defaultLocale is required%s — name the locale the others fall back to, e.g. defaultLocale: '%s'", ConfigFileName, hint, locales[0])
+		return nil, fmt.Errorf("%s: i18n.defaultLocale is required%s — name the locale the others fall back to, e.g. \"defaultLocale\": %q", ConfigFileName, hint, locales[0])
 	}
 	var def string
 	if err := json.Unmarshal(rawDefault, &def); err != nil {

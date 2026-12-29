@@ -61,7 +61,7 @@ their shared chunks, and page modules are <slug>-<hash>.js unless
 build.hashNames is false.
 With --hybrid, prerender each static route to dist/<path>/index.html that the
 full SPA runtime takes over on load.
-Either flag has a puzzle.config.js equivalent (output: 'static' | 'hybrid');
+Either flag has a puzzle.json equivalent ("output": "static" or "hybrid");
 passing a flag that disagrees with the config output value is an error. A
 :param route is prerendered only when its staticPaths field lists its values;
 otherwise it is skipped with a warning. The top-level '*' route becomes
@@ -134,7 +134,7 @@ var devCmd = &cobra.Command{
 rebuild + live-reload the browser on any change under app/. Builds are always
 development mode (no minification).
 
-When puzzle.config.js declares output: 'static', dev serves what that mode
+When puzzle.json declares output: 'static', dev serves what that mode
 actually ships instead: every rebuild runs the real prerender pass and the pages
 are served with static semantics — clean URLs, plain full-page navigation, a real
 404, and the per-page mount modules. Default and 'hybrid' projects are unaffected.
@@ -174,7 +174,7 @@ var previewCmd = &cobra.Command{
 	Use:   "preview [dir]",
 	Short: "Serve the existing dist/ the way a production host would",
 	Long: `Serve an already-built dist/ locally, with the URL semantics of the output
-mode declared in puzzle.config.js. There is no watcher, no rebuild, and no
+mode declared in puzzle.json. There is no watcher, no rebuild, and no
 live-reload — run 'puzzle build' first, then preview the artifact.
 
 Default output: any path that is not a file falls back to index.html.
@@ -198,7 +198,7 @@ what a static host does.`,
 
 // outputFlag reconciles the mutually exclusive --static / --hybrid build flags
 // into the build.Options.Output mode string. Both set is a usage error; neither
-// set leaves the mode to puzzle.config.js `output` (empty here).
+// set leaves the mode to puzzle.json `output` (empty here).
 func outputFlag(static, hybrid bool) (string, error) {
 	switch {
 	case static && hybrid:

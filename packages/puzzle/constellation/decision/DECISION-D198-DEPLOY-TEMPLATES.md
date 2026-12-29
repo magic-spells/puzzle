@@ -51,7 +51,7 @@ tested config per host, and `puzzle add deploy <host>` copies it in.
   `dist/<path>/index.html` is a real file every host serves before its
   fallback); `static` has its own. Cloudflare's one `_headers` serves both,
   because Pages picks the routing itself. The flag (`--static` / `--hybrid`, the same
-  `outputFlag` as `build`) wins, else `cfg.Output` from `puzzle.config.js`. A
+  `outputFlag` as `build`) wins, else `cfg.Output` from `puzzle.json`. A
   config that fails to load is an error, not a guess: the wrong template ships
   a site that 404s on refresh or serves the shell for missing pages.
 - **Public-folder files follow the build's rule**: `app/public/` unless only

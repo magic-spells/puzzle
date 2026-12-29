@@ -14,7 +14,7 @@ verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 
 # D60 — `build.dropConsole`: production console stripping is opt-out
 
-Production builds strip `console.*` calls (esbuild `Drop: api.DropConsole`) from the app bundle and from static-mode page modules. `build: { dropConsole: false }` in `puzzle.config.js` keeps them.
+Production builds strip `console.*` calls (esbuild `Drop: api.DropConsole`) from the app bundle and from static-mode page modules. `build: { dropConsole: false }` in `puzzle.json` keeps them.
 
 ## Decision
 

@@ -9,7 +9,7 @@ import (
 
 // The app's build entry, as app-root-relative slash paths (D54). A TypeScript
 // app starts from app/app.ts, a JavaScript app from app/app.js; the output is
-// dist/app.js either way. puzzle.config.js is NOT an entry and stays
+// dist/app.js either way. puzzle.json is NOT an entry and stays
 // JavaScript — node reads it before any bundling happens.
 const (
 	EntryTS = "app/app.ts"

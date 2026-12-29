@@ -31,7 +31,7 @@ Two halves joined by ordinary ES modules generated from `.pzl` files: a Go compi
 
 [[COMPONENT-COMPILER-CLI]] resolves the app root, command, mode and config. [[COMPONENT-TEMPLATE-PARSER]] (in `packages/puzzle-lang`) splits sections and parses the template grammar and its closed expression language; it never parses user JavaScript. [[COMPONENT-CODEGEN]] appends `Name.prototype.render = function () { … }` after the unchanged class body. [[COMPONENT-ESBUILD-PLUGIN]] resolves imports, bundles the runtime, collects styles and library-function use, and writes through the staged build path ([[FLOW-BUILD]]).
 
-Builds are SPA bundles by default: `dist/app.js`, `dist/styles.css` and the copied public files (content-hashed names in production). [[COMPONENT-SSG]] can also run the bundle at build time and serialize routes to HTML: `output: 'hybrid'` (pages the SPA takes over at navigation zero) or `output: 'static'` (pages with no router or `app.js`, each woken by a per-page module). Neither is an SSR server or hydration. [[COMPONENT-DEV-SERVER]] uses the same compilation with incremental esbuild, watching and SSE reload.
+Builds are SPA bundles by default: `dist/app.js`, `dist/styles.css` and the copied public files (content-hashed names in production). [[COMPONENT-SSG]] can also run the bundle at build time and serialize routes to HTML: `"output": "hybrid"` (pages the SPA takes over at navigation zero) or `"output": "static"` (pages with no router or `app.js`, each woken by a per-page module). Neither is an SSR server or hydration. [[COMPONENT-DEV-SERVER]] uses the same compilation with incremental esbuild, watching and SSE reload.
 
 ## Runtime half
 

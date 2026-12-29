@@ -38,7 +38,7 @@ is app/models/<name>.ts with a typed fields interface, and a family's barrel is
 index.ts. The model hint then points at app/models/index.ts.
 
 The project root is found by walking up from the current directory (or from
---dir, when given) to the nearest package.json or puzzle.config.js — the same
+--dir, when given) to the nearest package.json or puzzle.json — the same
 rule as ` + "`puzzle add`" + `. The output directory can be overridden with --path
 (relative to the project root; a family's directory is created inside it).
 Existing files are never overwritten unless --force (-f) is given.`,
@@ -106,7 +106,7 @@ Existing files are never overwritten unless --force (-f) is given.`,
 func init() {
 	generateCmd.Flags().String("path", "", "Output directory, relative to the project root (overrides the default)")
 	generateCmd.Flags().BoolP("force", "f", false, "Overwrite an existing file")
-	generateCmd.Flags().String("dir", "", "App root to generate into (default: walk up from the current directory for package.json/puzzle.config.js)")
+	generateCmd.Flags().String("dir", "", "App root to generate into (default: walk up from the current directory for package.json/puzzle.json)")
 	generateCmd.Flags().String("family", "", "Comma-separated family members — scaffolds a component directory + index.js barrel (index.ts in a TypeScript app; component only)")
 	rootCmd.AddCommand(generateCmd)
 }

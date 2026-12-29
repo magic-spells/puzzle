@@ -32,7 +32,7 @@ __APP_NAME__/
 │   ├── public/           # Static assets + index.html
 │   └── styles/           # Tailwind entry stylesheet
 ├── tests/                # Vitest tests (Counter.test.js)
-├── puzzle.config.js      # Compiler config (Tailwind pipeline)
+├── puzzle.json           # Compiler config (Tailwind pipeline)
 ├── vitest.config.js      # Test config: compiles .pzl imports, jsdom for the DOM
 └── package.json
 ```
@@ -52,9 +52,9 @@ __APP_NAME__/
 - Add a view under `app/views/` (`npx puzzle generate view About`) and
   register it in `app/routes.js`.
 - Build reusable UI in `app/components/`.
-- Puzzle builds a single-page app by default; `output: 'hybrid'` in
-  `puzzle.config.js` also prerenders each route to HTML, and
-  `output: 'static'` writes plain HTML pages with no router, as the
+- Puzzle builds a single-page app by default; `"output": "hybrid"` in
+  `puzzle.json` also prerenders each route to HTML, and
+  `"output": "static"` writes plain HTML pages with no router, as the
   [static starter](https://github.com/magic-spells/puzzle-starter-static) does.
 - For TypeScript, see the [TypeScript starter](https://github.com/magic-spells/puzzle-starter-ts).
 - Deploy: `npx puzzle add deploy` lists the hosts it writes a config for.

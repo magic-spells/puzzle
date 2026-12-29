@@ -223,7 +223,7 @@ func TestGenerateCommandWritesTypeScriptInATypeScriptApp(t *testing.T) {
 // tsconfig with the repo's own TypeScript.
 func TestGeneratedTypeScriptStubsBuildAndCheck(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node not on PATH — required to read puzzle.config.js")
+		t.Skip("node not on PATH")
 	}
 	root := repoRoot(t)
 	res, err := scaffold.Create(t.TempDir(), "sample-app", "default", true)

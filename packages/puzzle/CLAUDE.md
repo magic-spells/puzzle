@@ -553,7 +553,7 @@ puzzle-devtools repos are archived on GitHub, never deleted.
   keys, inline SVG, conditional arity stabilization, golden files.
 - `internal/plugin` + `internal/build`: esbuild integration, aliases, CSS
   collection, atomic output swaps, public assets, watch builds, SSG node pass.
-- `internal/config` + `internal/styles`: JavaScript config loading and the
+- `internal/config` + `internal/styles`: `puzzle.json` loading and the
   Tailwind-first style pipeline.
 - `internal/dev`: recursive watch, incremental rebuild, local server, SSE
   reload, terminal controls.

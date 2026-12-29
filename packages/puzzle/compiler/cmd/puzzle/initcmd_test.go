@@ -70,10 +70,9 @@ func installRuntime(t *testing.T, appDir, root string) {
 // app type-checks clean under its strict tsconfig.
 func buildScaffold(t *testing.T, template string, typescript bool) {
 	t.Helper()
-	// Reading puzzle.config.js is done by executing node (the Go side never
-	// parses JS), so a build of a Tailwind-declaring app needs node on PATH.
+	// The static prerender and `puzzle check` both run node.
 	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node not on PATH — required to read puzzle.config.js")
+		t.Skip("node not on PATH")
 	}
 
 	root := repoRoot(t)

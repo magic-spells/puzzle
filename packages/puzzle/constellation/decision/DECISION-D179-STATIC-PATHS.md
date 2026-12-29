@@ -105,7 +105,7 @@ A route may declare `staticPaths`, in the route table (`app/routes.js`):
 
 - **File-based enumeration** (a page per file on disk): D67 rejected
   file-based routing.
-- **A list in `puzzle.config.js`**: the config is read by the Go build, away
+- **A list in `puzzle.json`**: the config is static JSON, away
   from the route it describes, and cannot use the app's store or adapter.
 - **Crawling links from rendered pages**: misses unlinked pages and makes the
   output depend on render order.

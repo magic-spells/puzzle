@@ -13,7 +13,7 @@
 // starters/<name>-ts/ laid over it: an overlay file replaces the base file at
 // the same path, and an overlay `x.ts` also drops the base `x.js` it ports.
 // The overlay holds only what a TypeScript app writes differently — every
-// script, package.json, README — so styles, public/ and puzzle.config.js stay
+// script, package.json, README — so styles, public/ and puzzle.json stay
 // single-sourced.
 package scaffold
 

@@ -25,7 +25,7 @@ strings.
 
 | Feature in the app | Framework surface |
 | --- | --- |
-| Locale list, default and URL prefixes in one place | `i18n: { locales: ['en', 'es', 'pl'], defaultLocale: 'en', routing: 'prefix' }` in `puzzle.config.js` |
+| Locale list, default and URL prefixes in one place | `"i18n": { "locales": ["en", "es", "pl"], "defaultLocale": "en", "routing": "prefix" }` in `puzzle.json` |
 | Nested locale files (`home.cart.title`) | The compiler flattens nesting to dotted keys, fills missing keys from `en`, and emits one hashed `dist/locales/<tag>.<hash>.json` per locale; the browser fetches only the active one, and prerendered pages carry it inline |
 | Plain strings in templates | `{ t('home.intro') }` |
 | "Welcome back, Ada!" | Placeholders: `{ t('home.greeting', { name: user.name }) }` |

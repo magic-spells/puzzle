@@ -115,7 +115,7 @@ func TestDoctorConfigLoadFailure(t *testing.T) {
 	doctorRequireNode(t)
 	dir := healthyProject(t)
 	// A syntactically broken config must fail the config check.
-	mustWrite(t, filepath.Join(dir, config.ConfigFileName), "export default { styles: { use: [ };\n")
+	mustWrite(t, filepath.Join(dir, config.ConfigFileName), `{ "styles": { "use": [ }`)
 	var buf bytes.Buffer
 	if fails := runDoctor(&buf, plainPrinter(), dir); fails == 0 {
 		t.Fatalf("expected a failure for a malformed config, got 0:\n%s", buf.String())

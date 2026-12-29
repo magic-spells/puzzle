@@ -71,7 +71,7 @@ test.beforeAll(async () => {
 	mkdirSync(join(appDir, 'app/views'), { recursive: true });
 	mkdirSync(join(appDir, 'app/public'), { recursive: true });
 	writeFileSync(join(appDir, 'package.json'), '{ "type": "module" }\n');
-	writeFileSync(join(appDir, 'puzzle.config.js'), 'export default { build: { splitting: true } };\n');
+	writeFileSync(join(appDir, 'puzzle.json'), '{ "build": { "splitting": true } }\n');
 	writeFileSync(
 		join(appDir, 'app/public/index.html'),
 		`<!DOCTYPE html>

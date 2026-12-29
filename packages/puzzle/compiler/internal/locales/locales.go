@@ -1,5 +1,5 @@
 // Package locales owns an app's translation files end to end (D175): it reads
-// app/locales/<tag>.json for every locale puzzle.config.js configures, validates
+// app/locales/<tag>.json for every locale puzzle.json configures, validates
 // the value rules, flattens nesting to dotted keys, fills each locale's missing
 // keys from the default locale, and produces one minified, content-hashed file
 // per locale plus the manifest the runtime reads through the virtual module

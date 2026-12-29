@@ -1,0 +1,9 @@
+{
+	"styles": {
+		"use": ["tailwindcss"]
+	},
+	"build": {
+		"dropConsole": false,
+		"hashNames": false
+	}
+}

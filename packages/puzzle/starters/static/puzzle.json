@@ -1,0 +1,6 @@
+{
+	"styles": {
+		"use": ["tailwindcss"]
+	},
+	"output": "static"
+}

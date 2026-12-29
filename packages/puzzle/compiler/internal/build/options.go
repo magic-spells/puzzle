@@ -42,7 +42,7 @@ type bundleFlags struct {
 	Capture bool
 	// Splitting enables esbuild code splitting for the browser bundle: a dynamic
 	// import() emits a lazy chunk under chunks/ instead of being inlined into
-	// app.js. Opt-in per app (build.splitting in puzzle.config.js).
+	// app.js. Opt-in per app (build.splitting in puzzle.json).
 	//
 	// It rides on the flags, never on the shared options, because it is
 	// incompatible with two of the passes that share them: esbuild rejects

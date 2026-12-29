@@ -179,7 +179,7 @@ export class FormatterRegistry {
 					// translations, so the useful hint is how to turn them on.
 					if (name === 't') {
 						console.error(
-							"[puzzle] t() needs translations — add i18n: { locales: ['en'], defaultLocale: 'en' } to puzzle.config.js and app/locales/en.json; the key passes through unchanged",
+							'[puzzle] t() needs translations — add "i18n": { "locales": ["en"], "defaultLocale": "en" } to puzzle.json and app/locales/en.json; the key passes through unchanged',
 						);
 						return (v) => v;
 					}

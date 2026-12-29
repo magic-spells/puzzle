@@ -706,14 +706,14 @@ func TestBuildStaticProductionPreloads(t *testing.T) {
 		hashed bool
 	}{
 		{name: "production defaults", hashed: true},
-		{name: "production opt out", config: "export default { build: { hashNames: false } };\n"},
-		{name: "development with hashing configured", config: "export default { build: { hashNames: true } };\n", dev: true},
+		{name: "production opt out", config: `{ "build": { "hashNames": false } }`},
+		{name: "development with hashing configured", config: `{ "build": { "hashNames": true } }`, dev: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			files := baseSSGFixture()
 			files["app/routes.js"] = strings.Replace(files["app/routes.js"], "name: 'about',", "name: 'about', prerender: false,", 1)
 			if tc.config != "" {
-				files["puzzle.config.js"] = tc.config
+				files["puzzle.json"] = tc.config
 			}
 			root := writeSSGFixture(t, files)
 			if err := Build(root, Options{Development: tc.dev, Output: "static"}); err != nil {
@@ -861,7 +861,7 @@ func TestBuildStaticHashedLocalePages(t *testing.T) {
 	for _, base := range []string{"", "/docs"} {
 		t.Run("base="+base, func(t *testing.T) {
 			files := i18nFixture()
-			files["puzzle.config.js"] = "export default { output: 'static', build: { hashNames: true }, i18n: { locales: ['en', 'es'], defaultLocale: 'en', routing: 'prefix', detect: false } };\n"
+			files["puzzle.json"] = `{ "output": "static", "build": { "hashNames": true }, "i18n": { "locales": ["en", "es"], "defaultLocale": "en", "routing": "prefix", "detect": false } }`
 			files["app/app.js"] = strings.Replace(files["app/app.js"], "target: '#app', routes", "target: '#app', routerBase: '"+base+"', routes", 1)
 			root := writeSSGFixture(t, files)
 			if err := Build(root, Options{}); err != nil {
@@ -926,7 +926,7 @@ func TestBuildStaticHashedLocalePages(t *testing.T) {
 func TestBuildStaticPrerendersLazyRoute(t *testing.T) {
 	requireStaticRuntime(t)
 	files := lazyRouteFixture(
-		"export default { output: 'static', build: { splitting: true } };\n",
+		`{ "output": "static", "build": { "splitting": true } }`,
 	)
 	root := writeSSGFixture(t, files)
 	if err := Build(root, Options{Development: false}); err != nil {

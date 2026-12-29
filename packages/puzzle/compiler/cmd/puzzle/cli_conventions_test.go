@@ -424,7 +424,7 @@ func TestCreateIsInit(t *testing.T) {
 			if !reflect.DeepEqual(fromCreate, fromInit) {
 				t.Errorf("puzzle create %v wrote a different tree from puzzle init", flags)
 			}
-			if len(flags) > 1 && (fromCreate["tsconfig.json"] == "" || !strings.Contains(fromCreate["puzzle.config.js"], "output: 'static'")) {
+			if len(flags) > 1 && (fromCreate["tsconfig.json"] == "" || !strings.Contains(fromCreate["puzzle.json"], `"output": "static"`)) {
 				t.Errorf("puzzle create %v dropped --template static or --typescript", flags)
 			}
 		})

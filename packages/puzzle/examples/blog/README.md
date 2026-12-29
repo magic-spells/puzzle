@@ -17,7 +17,7 @@ own `@theme` palette in `app/styles/styles.css`.
 - **app/routes.js** — six top-level routes including a dynamic segment
   (`/posts/:id`), a nested `/settings` section loaded with `lazy()`, and the
   `*` catch-all, each with a `layout` and `meta.title`.
-- **puzzle.config.js** — the Tailwind pipeline plus `build: { splitting: true }`,
+- **puzzle.json** — the Tailwind pipeline plus `"build": { "splitting": true }`,
   so the lazy `/settings` views land in `dist/chunks/`.
 
 ### Models (`app/models/`)

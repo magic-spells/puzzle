@@ -117,7 +117,7 @@ fail, naming the subtag).
 
 ## Config
 
-`puzzle.config.js`: `i18n: { locales: ['en', 'es'], defaultLocale: 'en' }`
+`puzzle.json`: `i18n: { locales: ['en', 'es'], defaultLocale: 'en' }`
 (`defaultLocale`, not the reserved word `default`; Next.js shape).
 `locales` must include `defaultLocale`; every listed locale needs a file; an
 unlisted file is not emitted (warning). `__PUZZLE_HAS_I18N__` is a config

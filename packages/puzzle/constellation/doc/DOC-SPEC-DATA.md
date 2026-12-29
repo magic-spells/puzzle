@@ -165,7 +165,7 @@ new PuzzleApp({
 - The context argument is frozen. **A throwing hook is not caught** — it rejects the calling verb rather than sending an unauthenticated request.
 - **Replacement means replacement:** returning `{}` drops `Content-Type: application/json`; use `return { ...init, headers: … }`.
 - The hook runs before the network seam §52 replaces, so it still runs in mock mode. A non-function value is ignored.
-- **Output modes:** prerender carries the hook, so build-time seeding and §61 fetches hit an authenticated API. `output: 'static'` pages cannot carry it in the browser — `mountStatic`'s options pass through a generated module, and a function does not survive that.
+- **Output modes:** prerender carries the hook, so build-time seeding and §61 fetches hit an authenticated API. `"output": "static"` pages cannot carry it in the browser — `mountStatic`'s options pass through a generated module, and a function does not survive that.
 
 ## 52. Schema-driven fixtures + the mock adapter
 

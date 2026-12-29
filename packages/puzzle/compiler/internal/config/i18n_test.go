@@ -7,10 +7,9 @@ import (
 	"testing"
 )
 
-// TestLoadConfigI18n reads a real i18n block through node (D175).
+// TestLoadConfigI18n reads a real i18n block (D175).
 func TestLoadConfigI18n(t *testing.T) {
-	requireNode(t)
-	root := writeConfig(t, "export default { i18n: { locales: ['en', 'es', 'pt-BR'], defaultLocale: 'en' } };\n")
+	root := writeConfig(t, `{ "i18n": { "locales": ["en", "es", "pt-BR"], "defaultLocale": "en" } }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

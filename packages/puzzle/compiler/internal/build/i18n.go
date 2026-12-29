@@ -17,7 +17,7 @@ import (
 	"github.com/magic-spells/puzzle/compiler/internal/plugin"
 )
 
-// loadLocales loads the app's translations when puzzle.config.js configures
+// loadLocales loads the app's translations when puzzle.json configures
 // them. It returns nil (and no error) for an app without i18n — the zero-cost
 // path, where nothing is read, emitted, or defined on.
 func loadLocales(absRoot string, cfg config.Config) (*locales.Result, error) {
@@ -52,11 +52,11 @@ func i18nWarnings(absRoot string, cfg config.Config, usage plugin.Usage, res *lo
 		// function; the warning says so rather than guessing.
 		if usage.UsesT() {
 			out = append(out, "templates use the t function, but "+config.ConfigFileName+
-				" configures no i18n, so every key prints as written unless the app registers its own t function — to use translations, add i18n: { locales: ['en'], defaultLocale: 'en' } and app/locales/en.json")
+				" configures no i18n, so every key prints as written unless the app registers its own t function — to use translations, add \"i18n\": { \"locales\": [\"en\"], \"defaultLocale\": \"en\" } and app/locales/en.json")
 		}
 		if locales.HasSourceDir(absRoot) {
 			out = append(out, locales.DirName+"/ exists, but "+config.ConfigFileName+
-				" configures no i18n, so no locale file is emitted — add i18n: { locales: [...], defaultLocale: '...' }")
+				" configures no i18n, so no locale file is emitted — add \"i18n\": { \"locales\": [...], \"defaultLocale\": \"...\" }")
 		}
 		return out
 	}

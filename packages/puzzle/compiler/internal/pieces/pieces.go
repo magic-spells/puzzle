@@ -22,7 +22,7 @@ import (
 const themeMarker = "puzzle-pieces design tokens"
 
 // Options configures one `add piece` run. AppRoot is already resolved (the cmd
-// layer walks up for package.json/puzzle.config.js) and Fetcher is already bound
+// layer walks up for package.json/puzzle.json) and Fetcher is already bound
 // to a source, so this package does no path walking or source selection.
 type Options struct {
 	AppRoot   string

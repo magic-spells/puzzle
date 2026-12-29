@@ -13,7 +13,7 @@ code_refs:
   - compiler/internal/config/config.go
   - compiler/internal/plugin/plugin.go
   - compiler/internal/styles/styles.go
-  - starters/default/puzzle.config.js
+  - starters/default/puzzle.json
 verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 ---
 
@@ -22,7 +22,7 @@ verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 Enforced by [[DOC-SPEC-ANATOMY]] §3, §11. Implementation: [[DECISION-D26-TAILWIND-PIPELINE]].
 
 ## Decision
-- `puzzle.config.js` with `styles: { use: ['tailwindcss'] }` gives zero-config Tailwind in `puzzle dev` and `puzzle build`. `styles.use` accepts only the string `'tailwindcss'`; any other entry (string or object) is a load-time error naming it.
+- `puzzle.json` with `styles: { use: ['tailwindcss'] }` gives zero-config Tailwind in `puzzle dev` and `puzzle build`. `styles.use` accepts only the string `'tailwindcss'`; any other entry (string or object) is a load-time error naming it.
 - A bare `<style>` block emits **global** CSS, appended after the Tailwind layer. Scoping is opt-in per block with `<style scoped>` ([[DECISION-D59-SCOPED-STYLES]]).
 - The compiler never parses CSS.
 

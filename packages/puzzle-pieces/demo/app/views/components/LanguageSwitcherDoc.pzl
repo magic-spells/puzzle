@@ -136,8 +136,8 @@ const codeHero = `<LanguageSwitcher locales={ locales }/>
 //   { locale: 'ja', label: '日本語',    href: '/ja/about', active: false },
 // ]`;
 
-const codeButtons = `// puzzle.config.js — no routing, one URL for every language
-i18n: { locales: ['en', 'es', 'fr', 'ja'], defaultLocale: 'en' }
+const codeButtons = `// puzzle.json — no routing, one URL for every language
+"i18n": { "locales": ["en", "es", "fr", "ja"], "defaultLocale": "en" }
 
 // every entry's href is the current page, so the piece renders
 // buttons; a click calls this.ctx.i18n.setLocale(locale)

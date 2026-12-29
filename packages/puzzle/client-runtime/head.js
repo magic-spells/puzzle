@@ -92,7 +92,7 @@ export function headText(value, i18n) {
 	if ((typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) && !headTextWarned) {
 		headTextWarned = true;
 		console.warn(
-			`[puzzle] route meta { t: "${String(key)}" } needs i18n configured in puzzle.config.js — the head text prints nothing`
+			`[puzzle] route meta { t: "${String(key)}" } needs i18n configured in puzzle.json — the head text prints nothing`
 		);
 	}
 	return null;

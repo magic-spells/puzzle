@@ -286,10 +286,10 @@ func Serve(root string, opts Options) error {
 	if pub := build.PublicDir(absRoot); pub != "" && !serve.WithinDir(appDir, pub) {
 		watchDirs = append(watchDirs, pub)
 	}
-	// puzzle.config.js is watched too, but NOT to rebuild: the config is loaded
+	// puzzle.json is watched too, but NOT to rebuild: the config is loaded
 	// once at startup, so a mid-session edit only prints a "restart to apply"
 	// advisory (see partitionChanges + the onChange handler below).
-	configPath := filepath.Join(absRoot, "puzzle.config.js")
+	configPath := filepath.Join(absRoot, "puzzle.json")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -301,7 +301,7 @@ func Serve(root string, opts Options) error {
 		logWarning(stderr, "%s", configFallbackWarning(cfgErr))
 	}
 	// Hand the config we just loaded to every build.Build this session runs, so a
-	// rebuild does not re-spawn node to re-read a file dev has already decided not
+	// rebuild does not re-read a file dev has already decided not
 	// to reload (a config edit prints "restart to apply" and nothing else). The
 	// builds therefore see exactly the config the rest of the dev loop is using —
 	// previously the static rebuild silently picked up mid-session config edits
@@ -738,7 +738,7 @@ func Serve(root string, opts Options) error {
 			}
 			if configChanged {
 				// The config is read once at startup; a live edit needs a restart.
-				logWarning(stderr, "puzzle.config.js changed — restart 'puzzle dev' to apply")
+				logWarning(stderr, "puzzle.json changed — restart 'puzzle dev' to apply")
 			}
 		})
 	}()
@@ -1204,7 +1204,7 @@ func runWatcher(ctx context.Context, dirs []string, configPath string, debounce 
 	}
 	if configPath != "" {
 		// Watch the config file's directory (the project root) NON-recursively so
-		// edits and atomic saves to puzzle.config.js surface; sibling subtrees
+		// edits and atomic saves to puzzle.json surface; sibling subtrees
 		// (dist/, node_modules/) are not pulled in. Non-fatal on failure — the
 		// worst case is no "restart to apply" hint.
 		if err := w.Add(filepath.Dir(configPath)); err != nil {
@@ -1308,7 +1308,7 @@ func withinAnyDir(dirs []string, target string) bool {
 }
 
 // partitionChanges splits a debounced change burst into the paths that warrant a
-// rebuild and whether puzzle.config.js itself changed. A config change does NOT
+// rebuild and whether puzzle.json itself changed. A config change does NOT
 // rebuild — the config is loaded once at startup — so it is reported separately
 // (the dev loop prints a "restart to apply" advisory) and kept out of the
 // rebuild set. Known editor/OS junk files are dropped entirely; a burst
@@ -1653,7 +1653,7 @@ func logBuildFailure(p *ui.Printer, err error) {
 	)
 }
 
-// configFallbackWarning is the message printed when puzzle.config.js is present
+// configFallbackWarning is the message printed when puzzle.json is present
 // but fails to load. Dev keeps serving from the zero Config — a broken config
 // must never stop the loop — but that Config drops EVERY key the file would have
 // carried, not just styles. dev.proxy is the one that misleads: with no proxy

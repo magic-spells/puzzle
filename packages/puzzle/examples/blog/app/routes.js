@@ -50,7 +50,7 @@ export default [
   // Settings is also this app's LAZY section (v1.77, D163): most readers never
   // open it, so `lazy(() => import(...))` keeps the shell and all three panes
   // out of the initial bundle. With `build: { splitting: true }` in
-  // puzzle.config.js each one becomes its own dist/chunks/ file, fetched the
+  // puzzle.json each one becomes its own dist/chunks/ file, fetched the
   // first time a navigation matches it; with splitting off the same code stays
   // inlined in app.js and lazy() still works, just without a separate request.
   // The shell and its matched pane load in PARALLEL, after the route's guards

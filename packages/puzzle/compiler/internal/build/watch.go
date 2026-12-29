@@ -143,7 +143,7 @@ type RebuildResult struct {
 type WatchOptions struct {
 	Env map[string]json.RawMessage
 
-	// Splitting mirrors build.splitting (puzzle.config.js) into the dev loop, so
+	// Splitting mirrors build.splitting (puzzle.json) into the dev loop, so
 	// a developer sees the same lazy chunks the production build will emit. It
 	// also switches this builder off esbuild's own writer — see the prevOutputs
 	// field for why.

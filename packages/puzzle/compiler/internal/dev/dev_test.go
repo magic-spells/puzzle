@@ -412,12 +412,12 @@ func TestProxyPrefixShapesDoNotPanic(t *testing.T) {
 }
 
 // TestConfigFallbackWarningNamesProxy pins the honesty of the dev warning: a
-// puzzle.config.js that fails to load drops dev.proxy along with the Tailwind
+// puzzle.json that fails to load drops dev.proxy along with the Tailwind
 // pipeline, and a message naming only styles leaves the developer chasing a JSON
 // parse error in the browser.
 func TestConfigFallbackWarningNamesProxy(t *testing.T) {
-	msg := configFallbackWarning(errors.New("puzzle.config.js: unexpected token"))
-	if !strings.Contains(msg, "puzzle.config.js: unexpected token") {
+	msg := configFallbackWarning(errors.New("puzzle.json: unexpected token"))
+	if !strings.Contains(msg, "puzzle.json: unexpected token") {
 		t.Errorf("warning drops the underlying load error: %q", msg)
 	}
 	for _, want := range []string{"dev.proxy", "Tailwind", "env values", "SPA shell"} {
@@ -838,7 +838,7 @@ func TestWatchRebuildOnChange(t *testing.T) {
 // set (it must not trigger a rebuild — the config is read once at startup) while
 // app/public changes stay in it.
 func TestPartitionChanges(t *testing.T) {
-	cfg := filepath.Join("proj", "puzzle.config.js")
+	cfg := filepath.Join("proj", "puzzle.json")
 	app := filepath.Join("proj", "app", "views", "Home.pzl")
 	pub := filepath.Join("proj", "public", "logo.txt")
 
@@ -869,7 +869,7 @@ func TestPartitionChanges(t *testing.T) {
 }
 
 // TestWatcherRootPublicAndConfig proves (a) a change in a root-level public/ tree
-// watched alongside app/ surfaces as a rebuild, (c) a puzzle.config.js edit
+// watched alongside app/ surfaces as a rebuild, (c) a puzzle.json edit
 // surfaces (routed to the advisory, not a rebuild, by partitionChanges), and
 // that an unrelated root-level sibling (package.json) is ignored.
 func TestWatcherRootPublicAndConfig(t *testing.T) {
@@ -882,8 +882,8 @@ func TestWatcherRootPublicAndConfig(t *testing.T) {
 	if err := os.MkdirAll(pubDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	configPath := filepath.Join(root, "puzzle.config.js")
-	if err := os.WriteFile(configPath, []byte("export default {}\n"), 0o644); err != nil {
+	configPath := filepath.Join(root, "puzzle.json")
+	if err := os.WriteFile(configPath, []byte(`{}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -909,9 +909,9 @@ func TestWatcherRootPublicAndConfig(t *testing.T) {
 		t.Fatalf("root public change not surfaced; changed=%v want %s", changed, pubAsset)
 	}
 
-	// 2. A puzzle.config.js edit surfaces (partitionChanges routes it away from a
+	// 2. A puzzle.json edit surfaces (partitionChanges routes it away from a
 	//    rebuild — see TestPartitionChanges).
-	if err := os.WriteFile(configPath, []byte("export default { x: 1 }\n"), 0o644); err != nil {
+	if err := os.WriteFile(configPath, []byte(`{ "x": 1 }`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	changed = waitRebuild(t, rebuilds, "config change")

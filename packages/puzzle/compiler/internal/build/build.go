@@ -27,14 +27,14 @@ type Options struct {
 	// compiled-fixture test). Production (the default, Development=false) minifies.
 	Development bool
 
-	// Runner runs the Tailwind pipeline when puzzle.config.js declares it. Left
+	// Runner runs the Tailwind pipeline when puzzle.json declares it. Left
 	// nil, the real npx-backed runner is used; tests inject a fake. It is only
 	// consulted when a config actually enables Tailwind.
 	Runner styles.Runner
 
 	// Output is the prerender mode requested on the CLI: "" (no flag), "static"
 	// (the true static-pages mode, `--static`), or "hybrid" (prerender + SPA
-	// takeover, `--hybrid`). It is reconciled with puzzle.config.js `output` in
+	// takeover, `--hybrid`). It is reconciled with puzzle.json `output` in
 	// Build: a flag and a *different* config value is an error; either one alone
 	// (or agreeing) selects the mode. Empty on both sides is the default SPA build.
 	Output string
@@ -53,7 +53,7 @@ type Options struct {
 	// preload statically imported chunks.
 	Metafile *string
 
-	// Config is an ALREADY-LOADED puzzle.config.js. Non-nil, Build uses it as-is
+	// Config is an ALREADY-LOADED puzzle.json. Non-nil, Build uses it as-is
 	// and never shells out to node; nil, Build loads it itself.
 	//
 	// This exists for `puzzle dev`, which loads the config once at startup and
@@ -107,7 +107,7 @@ func Build(root string, opts Options) error {
 	}
 	outdir := filepath.Join(absRoot, "dist")
 
-	// Load puzzle.config.js ONCE for the whole build: it drives both the
+	// Load puzzle.json ONCE for the whole build: it drives both the
 	// console-stripping decision below and the Tailwind step, so loading it here
 	// (rather than inside runTailwind) avoids a second node invocation per build.
 	// No config file is not an error. A malformed one now fails the build up
@@ -128,7 +128,7 @@ func Build(root string, opts Options) error {
 		cfg = loaded
 	}
 
-	// The effective prerender mode reconciles the CLI flag with puzzle.config.js
+	// The effective prerender mode reconciles the CLI flag with puzzle.json
 	// `output`. Resolved HERE, before any work, so both a flag/config disagreement
 	// and the --fixtures conflict below fail fast instead of after a full bundle
 	// pass. The prerender switch near the end of the build reuses this value.
@@ -315,7 +315,7 @@ func Build(root string, opts Options) error {
 			buildOpts.Sourcemap = api.SourceMapLinked
 		}
 		// Strip console.* diagnostics from production bundles only (~570 B gzip),
-		// unless puzzle.config.js opts out with build.dropConsole: false. The
+		// unless puzzle.json opts out with build.dropConsole: false. The
 		// framework's advisory warnings are dev-only anyway, but this also strips
 		// the console.error a contained framework error falls back to when the app
 		// has no onError hook. Dev builds keep every console.* call regardless.
@@ -362,7 +362,7 @@ func Build(root string, opts Options) error {
 	}
 
 	// Styles → one global stylesheet (the shell follows its emitted name): the
-	// Tailwind layer (when puzzle.config.js declares it) followed by the
+	// Tailwind layer (when puzzle.json declares it) followed by the
 	// collected <style> blocks. A declared-but-unrunnable Tailwind fails the
 	// build — the pipeline is never silently skipped. Written into staging, not
 	// dist/, so a Tailwind failure above never touches the last good build.
@@ -446,7 +446,7 @@ func Build(root string, opts Options) error {
 }
 
 // resolveOutputMode reconciles the CLI --static/--hybrid flag (flag ∈ {"",
-// "static", "hybrid"}) with puzzle.config.js `output`. A flag combined with a
+// "static", "hybrid"}) with puzzle.json `output`. A flag combined with a
 // DIFFERENT config value is a hard error naming both; otherwise the non-empty
 // side wins (they agree when both are set). Empty on both sides is the default
 // SPA build.
@@ -640,7 +640,7 @@ func PublicDir(root string) string {
 // (prerender_pages.go). Off, that name belongs to the app again.
 //
 // i18n (the config's block, nil without translations) does the same for the
-// root-level locales/ entry, which the build owns while puzzle.config.js
+// root-level locales/ entry, which the build owns while puzzle.json
 // configures translations (D175). Under prefix routing (D177) it also reserves
 // one root entry per non-default locale tag: that locale's pages are written to
 // dist/<tag>/, so a public/<tag> folder or file would be merged into or
