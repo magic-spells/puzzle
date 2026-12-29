@@ -1019,13 +1019,13 @@ export default class Bio extends PuzzleView {}
 
 // An app/ folder outside root/app is another project's source (a repo of
 // tutorial or example projects beside the site, with or without their own
-// puzzle.config.js): the project walk skips it, so its `t` calls, functions
+// puzzle.json): the project walk skips it, so its `t` calls, functions
 // and features stay out of this app's usage. A plain sibling folder, and a
 // folder named app inside the app's own source, are still read.
 func TestScanUsageSkipsOtherProjectsApps(t *testing.T) {
 	const lesson = `<puzzle-view><p flip>{ t('greeting') } { raw(html) } { currency(price) }</p></puzzle-view>`
 	root := writeApp(t, map[string]string{
-		"tutorial/lesson-1/puzzle.config.js":     `export default {};`,
+		"tutorial/lesson-1/puzzle.json":          `{}`,
 		"tutorial/lesson-1/app/views/Lesson.pzl": lesson,
 		"tutorial/lesson-2/start/app/Lesson.pzl": lesson,
 		"shared/Card.pzl":                        `<puzzle-view><span>{ truncate(label, 3) }</span></puzzle-view>`,

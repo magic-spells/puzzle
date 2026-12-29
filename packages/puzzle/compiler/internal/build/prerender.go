@@ -1,5 +1,5 @@
 // Hybrid (SSG) output for `puzzle build --hybrid` (or `output: 'hybrid'` in
-// puzzle.config.js) — the prerender + SPA-takeover mode formerly spelled
+// puzzle.json) — the prerender + SPA-takeover mode formerly spelled
 // 'static'. The Go compiler needs no new parser/codegen work — compiled .pzl
 // output is already pure ViewNode-tree data — so this is entirely a downstream
 // step: bundle a SECOND, node-platform esbuild pass whose entry imports the

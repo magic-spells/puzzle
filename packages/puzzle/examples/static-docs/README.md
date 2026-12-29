@@ -4,9 +4,9 @@ A small static documentation site — a short field guide to the Puzzle framewor
 itself — built to demonstrate Puzzle's **true static output** mode (v1.47, D81 ·
 [SPEC §36](../../constellation/doc/DOC-SPEC.md)).
 
-## What `output: 'static'` is
+## What `"output": "static"` is
 
-With `output: 'static'`, the same Puzzle app you'd normally ship as a single-page
+With `"output": "static"`, the same Puzzle app you'd normally ship as a single-page
 app is **prerendered to one HTML file per static route** at build time — content
 and `<title>` baked in, so a page is readable (and crawlable) before a line of
 JavaScript runs. What makes this *static* (as of D81) is what the output does
@@ -33,17 +33,17 @@ interactive *document*, not an SPA.
 
 ### `static` vs `hybrid`
 
-`output: 'hybrid'` is the **renamed** original prerender mode (D67, formerly called
+`"output": "hybrid"` is the **renamed** original prerender mode (D67, formerly called
 `static`): the same prerendered pages **plus** the full SPA bundle and a router
 that takes over at navigation #0 and drives every subsequent navigation
 client-side (routing, transitions, morph — all unchanged).
 
 | Choose | When |
 | --- | --- |
-| `output: 'static'` | Content sites where cross-page navigation can be a normal page load and interactivity is per-page (this docs site, marketing, blogs). Smallest possible JS per page; no SPA. |
-| `output: 'hybrid'` | Apps that want prerendered first paint **and** instant client-side navigation, transitions, or shared-element morphs afterward — a prerendered SPA. |
+| `"output": "static"` | Content sites where cross-page navigation can be a normal page load and interactivity is per-page (this docs site, marketing, blogs). Smallest possible JS per page; no SPA. |
+| `"output": "hybrid"` | Apps that want prerendered first paint **and** instant client-side navigation, transitions, or shared-element morphs afterward — a prerendered SPA. |
 
-Behavior of `hybrid` is byte-identical to the old `output: 'static'`; only the
+Behavior of `hybrid` is byte-identical to the old `"output": "static"`; only the
 name changed.
 
 ## Running it
@@ -56,7 +56,7 @@ npm install
 npm run dev
 ```
 
-`puzzle dev` **follows the output mode** (D148). On this `output: 'static'`
+`puzzle dev` **follows the output mode** (D148). On this `"output": "static"`
 project it runs the real prerender pass, and the pages are served the way they
 ship: clean URLs, plain full-page navigation and a real 404, with live reload.
 At startup only the home and 404 pages are rendered; any other page renders when
@@ -68,11 +68,11 @@ project still develops as the SPA.
 | Command | Output |
 | --- | --- |
 | `puzzle build` (no `output`) | A normal **SPA**: one `dist/index.html` shell + `app-<hash>.js` + `styles-<hash>.css`. |
-| `puzzle build --static` / `output: 'static'` | **True static pages**: per-route HTML + per-page modules, no app bundle. |
-| `puzzle build --hybrid` / `output: 'hybrid'` | **Prerendered SPA**: per-route HTML + the shared `app-<hash>.js`, router takeover. |
+| `puzzle build --static` / `"output": "static"` | **True static pages**: per-route HTML + per-page modules, no app bundle. |
+| `puzzle build --hybrid` / `"output": "hybrid"` | **Prerendered SPA**: per-route HTML + the shared `app-<hash>.js`, router takeover. |
 
-This example turns static output on via `output: 'static'` in
-[`puzzle.config.js`](./puzzle.config.js). The command-line equivalent is
+This example turns static output on via `"output": "static"` in
+[`puzzle.json`](./puzzle.json). The command-line equivalent is
 `puzzle build --static` — either one is sufficient. (Passing a flag that
 contradicts the config value is an error.)
 
@@ -213,7 +213,7 @@ every URL maps to a real file on disk.
 
 ```
 static-docs/
-├── puzzle.config.js               # output: 'static'
+├── puzzle.json                    # output: 'static'
 ├── app/
 │   ├── app.js                     # export default app + build-time beforeMount seed
 │   ├── routes.js                  # static + nested + staticPaths + prerender:false + catch-all

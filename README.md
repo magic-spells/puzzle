@@ -66,7 +66,7 @@ my-app/
 │   └── public/             # static files copied into dist/
 │       └── index.html      # the page shell with <div id="app">
 ├── tests/                  # Vitest tests: Counter.test.js mounts and clicks the counter
-├── puzzle.config.js        # build config: style pipeline, output mode, i18n
+├── puzzle.json             # build config: style pipeline, output mode, i18n
 ├── vitest.config.js        # puzzle() compiles .pzl imports in tests; jsdom for the DOM
 ├── jsconfig.json           # maps the @/ import alias to app/
 └── package.json
@@ -241,15 +241,14 @@ of that code.
 
 ### Translations
 
-Add the locales to `puzzle.config.js` and one JSON file per locale under
+Add the locales to `puzzle.json` and one JSON file per locale under
 `app/locales/`:
 
-```js
-// puzzle.config.js
-export default {
-  styles: { use: ['tailwindcss'] },
-  i18n: { locales: ['en', 'es'], defaultLocale: 'en' },
-};
+```json
+{
+  "styles": { "use": ["tailwindcss"] },
+  "i18n": { "locales": ["en", "es"], "defaultLocale": "en" }
+}
 ```
 
 `app/locales/en.json`:
@@ -302,8 +301,8 @@ Polish with a live locale switch.
 ### Build output
 
 `puzzle build` produces a single-page app by default. Two optional prerender
-modes are there when you need HTML up front: `output: 'hybrid'` prerenders each
-page and the SPA takes over, and `output: 'static'` emits plain static pages
+modes are there when you need HTML up front: `"output": "hybrid"` prerenders each
+page and the SPA takes over, and `"output": "static"` emits plain static pages
 with no router and no `app.js`. Both prerender a `:param` route from the
 pages its `staticPaths` lists, and with `i18n.routing: 'prefix'` they write
 one page per language under its own URL prefix, with `hreflang` alternates
@@ -327,7 +326,7 @@ Every example is a complete app under
 | [kanban-morph](packages/puzzle/examples/kanban-morph) | A drag-and-drop board whose cards morph open into a detail dialog |
 | [grimoire](packages/puzzle/examples/grimoire) | A Notion-style block editor built on DOM islands |
 | [canvas](packages/puzzle/examples/canvas) | A mini-Figma: drag, resize and edit shapes over store-driven rendering |
-| [static-docs](packages/puzzle/examples/static-docs) | A docs site built with `output: 'static'`: one HTML file per page, no router |
+| [static-docs](packages/puzzle/examples/static-docs) | A docs site built with `"output": "static"`: one HTML file per page, no router |
 | [typed-todos](packages/puzzle/examples/typed-todos) | TypeScript in `.pzl` scripts, models and routes |
 | [hello-world](packages/puzzle/examples/hello-world) | The smallest app, and the baseline for the size figures above |
 

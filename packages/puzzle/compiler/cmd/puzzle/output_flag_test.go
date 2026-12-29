@@ -6,7 +6,7 @@ import (
 )
 
 // TestOutputFlag pins the --static / --hybrid mutual exclusion and the mode
-// string each produces (CONTRACT 1). Neither set defers to puzzle.config.js.
+// string each produces (CONTRACT 1). Neither set defers to puzzle.json.
 func TestOutputFlag(t *testing.T) {
 	tests := []struct {
 		name    string

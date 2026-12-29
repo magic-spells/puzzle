@@ -41,7 +41,7 @@ rebuild costs milliseconds, and a failed one never degrades what is served. Mech
 and gotchas live on [[COMPONENT-DEV-SERVER]].
 
 1. **Startup**: resolve and canonicalize the root, runtime preflight, sweep stale scratch
-   trees ([[DECISION-D153-PUZZLE-SCRATCH-DIR]]), load `puzzle.config.js` exactly once. A
+   trees ([[DECISION-D153-PUZZLE-SCRATCH-DIR]]), load `puzzle.json` exactly once. A
    failed config load falls back to the zero config with a warning and is NOT passed to
    builds (they keep their hard failure).
 2. **Fix the serving mode**: `output: 'static'` serves real static pages; everything else,

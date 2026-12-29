@@ -6,7 +6,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -18,15 +17,6 @@ import (
 	"github.com/magic-spells/puzzle/compiler/internal/version"
 	embeddedskills "github.com/magic-spells/puzzle/skills"
 )
-
-// addRequireNode skips a test when node is unavailable — loading an existing
-// puzzle.config.js shells out to node (D3).
-func addRequireNode(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node not on PATH")
-	}
-}
 
 // plainPrinter returns a color-disabled printer so test assertions match raw
 // substrings.
@@ -226,9 +216,8 @@ func TestAddTailwindNeverOverwritesExistingStylesCSS(t *testing.T) {
 }
 
 func TestAddTailwindConfigExistsWithTailwindNoOp(t *testing.T) {
-	addRequireNode(t)
 	dir := t.TempDir()
-	cfg := "export default { styles: { use: ['tailwindcss'] } };\n"
+	cfg := `{ "styles": { "use": ["tailwindcss"] } }`
 	cfgPath := filepath.Join(dir, config.ConfigFileName)
 	if err := os.WriteFile(cfgPath, []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
@@ -248,9 +237,8 @@ func TestAddTailwindConfigExistsWithTailwindNoOp(t *testing.T) {
 }
 
 func TestAddTailwindConfigExistsWithoutTailwindPrintsSnippet(t *testing.T) {
-	addRequireNode(t)
 	dir := t.TempDir()
-	cfg := "export default {};\n"
+	cfg := `{}`
 	cfgPath := filepath.Join(dir, config.ConfigFileName)
 	if err := os.WriteFile(cfgPath, []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
@@ -263,7 +251,7 @@ func TestAddTailwindConfigExistsWithoutTailwindPrintsSnippet(t *testing.T) {
 	if !strings.Contains(out, "manual step") {
 		t.Errorf("expected a manual-step message, got:\n%s", out)
 	}
-	if !strings.Contains(out, "use: ['tailwindcss']") {
+	if !strings.Contains(out, `"use": ["tailwindcss"]`) {
 		t.Errorf("expected the styles.use snippet, got:\n%s", out)
 	}
 	if !strings.Contains(out, npmInstallLine) {
@@ -277,8 +265,8 @@ func TestAddTailwindConfigExistsWithoutTailwindPrintsSnippet(t *testing.T) {
 }
 
 // TestAddTailwindWritesConfigAtProjectRoot: `add tailwind` resolves the app root
-// by walking up for package.json / puzzle.config.js, exactly like `add piece`.
-// Run from app/, it used to write app/puzzle.config.js — a file the compiler
+// by walking up for package.json / puzzle.json, exactly like `add piece`.
+// Run from app/, it used to write app/puzzle.json — a file the compiler
 // never loads (it reads the ROOT config), so the command reported success and
 // changed nothing about the build.
 func TestAddTailwindWritesConfigAtProjectRoot(t *testing.T) {
@@ -313,9 +301,8 @@ func TestAddTailwindWritesConfigAtProjectRoot(t *testing.T) {
 // EXISTING root config is found from a subdirectory, so the command no-ops
 // instead of writing a second, ignored config next to the user.
 func TestAddTailwindExistingRootConfigSeenFromSubdir(t *testing.T) {
-	addRequireNode(t)
 	root := t.TempDir()
-	cfg := "export default { styles: { use: ['tailwindcss'] } };\n"
+	cfg := `{ "styles": { "use": ["tailwindcss"] } }`
 	if err := os.WriteFile(filepath.Join(root, config.ConfigFileName), []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}

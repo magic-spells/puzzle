@@ -282,7 +282,7 @@ After every committed navigation the router moves focus to the incoming view and
 - The gate is decided before commit; the target element after mount.
 - **Skips:** memory mode; navigation #0 (nothing committed yet — so a guard redirect before any commit is still #0, while a push superseding a slow #0 focuses normally); failed or superseded navigations; a **params-only replace** — URL-backed state churn, where focusing would steal an input's focus on each keystroke (D135); the §9 locale rebuild.
 - `push`, `replace` and pop otherwise all move focus. A custom function that declines still announces, and so does a view that kept its own focus. Focus comes **before** the announcement (a polite update right before a focus change is often dropped). A throw is logged and treated as falsy.
-- `output: 'static'` pages have no router, so no focus management or live region.
+- `"output": "static"` pages have no router, so no focus management or live region.
 
 ## 62. Lazy route views: `lazy()`
 

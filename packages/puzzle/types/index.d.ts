@@ -652,7 +652,7 @@ export interface PuzzleContext {
 	/** The app's bound idle method: true when quiet, false on timeout (D185/D189). */
 	idle: PuzzleApp['idle'];
 	/**
-	 * The translation service (D175) — present only when `puzzle.config.js`
+	 * The translation service (D175) — present only when `puzzle.json`
 	 * configures `i18n`, so it is optional here.
 	 */
 	i18n?: PuzzleI18n;
@@ -667,7 +667,7 @@ export type TranslationVars = object;
 
 /**
  * The translation service (D175) — `this.ctx.i18n` and `app.i18n` when
- * `i18n: { locales, defaultLocale }` is configured in `puzzle.config.js`.
+ * `i18n: { locales, defaultLocale }` is configured in `puzzle.json`.
  * The template's `t(key, vars)` library function calls the same `t`.
  */
 export interface PuzzleI18n {

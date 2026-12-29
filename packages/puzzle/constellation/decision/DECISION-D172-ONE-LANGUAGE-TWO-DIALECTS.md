@@ -148,7 +148,7 @@ keep their names, `@magic-spells/puzzle` and `puzzle`.
   bump.
 - **Dialect-aware tooling is not built**: the plugins and editor grammars
   read every `.pzl` as PuzzleKit. Picking the dialect per project
-  (`puzzle.config.js` vs Sites' `theme.json`) must exist before third-party
+  (`puzzle.json` vs Sites' `theme.json`) must exist before third-party
   Sites theme authors; it does not block the Puzzle launch.
 - **Docs**: puzzlejs.dev documents the core plus the PuzzleKit dialect; Sites
   is not mentioned until public, then documented as "Puzzle, with these

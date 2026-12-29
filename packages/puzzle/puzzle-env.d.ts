@@ -15,7 +15,7 @@ declare module '*.pzl' {
 	export default component;
 }
 
-/** Public compile-time values from puzzle.config.js; apps can augment this interface. */
+/** Public compile-time values from puzzle.json; apps can augment this interface. */
 interface ImportMetaEnv {
 	readonly [key: string]: string | number | boolean | undefined;
 }

@@ -48,7 +48,7 @@ test.beforeAll(async () => {
 	for (const dir of ['app/views', 'app/components', 'app/public', 'bin'])
 		mkdirSync(join(appDir, dir), { recursive: true });
 	save('package.json', '{ "type": "module" }\n');
-	save('puzzle.config.js', 'export default {};\n');
+	save('puzzle.json', '{}\n');
 	save(
 		'app/public/index.html',
 		`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>hot</title>

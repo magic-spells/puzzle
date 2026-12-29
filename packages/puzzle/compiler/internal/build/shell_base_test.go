@@ -19,7 +19,7 @@ func TestBuildHashedShellBaseReferences(t *testing.T) {
 					base = "/docs/site"
 				}
 				files := i18nFixture()
-				files["puzzle.config.js"] = `export default { build: { splitting: true }, i18n: { locales: ['en', 'es'], defaultLocale: 'en', routing: 'prefix', detect: false } };`
+				files["puzzle.json"] = `{ "build": { "splitting": true }, "i18n": { "locales": ["en", "es"], "defaultLocale": "en", "routing": "prefix", "detect": false } }`
 				files["app/app.js"] = "import './imported.css';\n" + strings.Replace(files["app/app.js"], "target: '#app', routes", "target: '#app', routerBase: '"+base+"', routes", 1)
 				files["app/app.js"] += "\nglobalThis.loadLazy = () => import('./lazy.js');\n"
 				files["app/lazy.js"] = `import { PuzzleView } from '@magic-spells/puzzle'; export default class Lazy extends PuzzleView {}`
@@ -103,7 +103,7 @@ func TestBuildHashedShellBaseReferences(t *testing.T) {
 
 func TestHashedShellMissingStylesheetFailsBeforeSwap(t *testing.T) {
 	requireNodeBin(t)
-	root := writeSplitFixture(t, `export default { build: { hashNames: true } };`)
+	root := writeSplitFixture(t, `{ "build": { "hashNames": true } }`)
 	if err := Build(root, Options{}); err != nil {
 		t.Fatal(err)
 	}

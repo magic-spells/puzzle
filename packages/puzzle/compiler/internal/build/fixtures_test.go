@@ -159,7 +159,7 @@ func TestBuildFixturesRequiresConfigFile(t *testing.T) {
 
 // Prerendering runs the app in Node at build time, so fixtures would bake
 // generated records into the emitted HTML. Both prerender modes are rejected,
-// and the check runs on the RESOLVED mode so a puzzle.config.js `output` is
+// and the check runs on the RESOLVED mode so a puzzle.json `output` is
 // caught exactly like the flag.
 func TestBuildFixturesRejectsPrerenderModes(t *testing.T) {
 	for _, mode := range []string{"static", "hybrid"} {
@@ -183,16 +183,16 @@ func TestBuildFixturesRejectsPrerenderModes(t *testing.T) {
 }
 
 // The config-file half of the conflict check: no CLI --static/--hybrid at all,
-// the mode comes from puzzle.config.js, and --fixtures still has to lose.
+// the mode comes from puzzle.json, and --fixtures still has to lose.
 func TestBuildFixturesRejectsConfigOutputMode(t *testing.T) {
 	root := writeFixturesApp(t, true)
-	cfg := "export default { output: 'static' };\n"
-	if err := os.WriteFile(filepath.Join(root, "puzzle.config.js"), []byte(cfg), 0o644); err != nil {
+	cfg := `{ "output": "static" }`
+	if err := os.WriteFile(filepath.Join(root, "puzzle.json"), []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	err := Build(root, Options{Development: false, Fixtures: true})
 	if err == nil {
-		t.Fatal("Build with Fixtures and output: 'static' in puzzle.config.js must fail")
+		t.Fatal("Build with Fixtures and output: 'static' in puzzle.json must fail")
 	}
 	if !strings.Contains(err.Error(), "--fixtures") || !strings.Contains(err.Error(), "static") {
 		t.Errorf("error must name both --fixtures and the config mode, got: %v", err)

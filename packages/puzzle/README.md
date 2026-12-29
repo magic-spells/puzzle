@@ -76,14 +76,14 @@ npm install -D @magic-spells/puzzle
 - **Prerendered `:param` routes** — `staticPaths` lists a route's pages at build time (`/blog/:slug` becomes one page per post, per language), as an array, a function, or a model name
 - **Runtime component selection** — `<Component is={ cards[embed.type] }>` picks one of the constructors the file imports; no registry, no runtime module lookup
 - **Hooks for tests and tools** — `router.push()` resolves a `NavigationResult` instead of rejecting, `router.views` lists every page (with an optional `agent` description per route), `store.observe()` watches records from outside a view, and `await app.idle()` waits for the app to go quiet
-- **On-demand route views** — `view: lazy(() => import('./views/Admin.pzl'))` in the route table downloads a view or layout on demand under `build: { splitting: true }`, guards first. A link to an unguarded lazy route starts the download when the pointer rests on it, a finger touches it or keyboard focus reaches it; `data-prefetch="off"` on a link or `prefetch: false` in the app config turns that off
+- **On-demand route views** — `view: lazy(() => import('./views/Admin.pzl'))` in the route table downloads a view or layout on demand under `"build": { "splitting": true }`, guards first. A link to an unguarded lazy route starts the download when the pointer rests on it, a finger touches it or keyboard focus reaches it; `data-prefetch="off"` on a link or `prefetch: false` in the app config turns that off
 - **Virtual DOM** with efficient diffing, pk-aware list keying, and `{#for}` rows and static markup cached between renders
 - **Built-in view & component animations** (Web Animations API), including visibility-triggered enters and app lifecycle hooks
 - **Route transitions**: sequential by default; overlapping cross-fades and shared-element morphs *(experimental — see below)*
 - **App-level error handling** — one compiled `errorView` replaces a failed view in place with `{ error, info, retry }`; the `onError` hook funnels every framework-contained error
 - **Go-based compiler** for fast builds and hot updates: template and style edits appear without a reload, and script edits reload with the store and local view state kept
 - **`puzzle check`** — runs the app's own TypeScript over every `.pzl` and reports at the real line and column: `lang="ts"` scripts as written, and in templates the event handlers (an undeclared handler name, and in a `lang="ts"` component the wrong number of arguments or an argument of a known type that does not fit) and calls to the standard functions. Values a template reads from `data()` are untyped, so `{ user.nmae }` is not an error
-- **SPA-first output with two optional prerender modes** — `output: 'hybrid'` (prerendered pages the SPA takes over) and `output: 'static'` (true static pages, no router or `app.js`); no request-time SSR server or hydration layer
+- **SPA-first output with two optional prerender modes** — `"output": "hybrid"` (prerendered pages the SPA takes over) and `"output": "static"` (true static pages, no router or `app.js`); no request-time SSR server or hydration layer
 - **[Puzzle Pieces](../puzzle-pieces) component library** — ready-made `.pzl` components installed with `puzzle add piece <name>` ([browse the catalog](https://magicspells.io/puzzle-pieces))
 
 > **Experimental:** overlapping route transitions (`transitionMode:
@@ -186,7 +186,7 @@ my-puzzle-app/
 │   ├── styles/               # Tailwind entry + global CSS
 │   └── public/               # Static assets + index.html
 ├── tests/                    # Vitest tests (npm test)
-├── puzzle.config.js          # Compiler, styles, and output config
+├── puzzle.json               # Compiler, styles, and output config
 ├── vitest.config.js          # puzzle() compiles .pzl imports in tests; jsdom for the DOM
 └── package.json
 ```
@@ -466,8 +466,8 @@ an unknown preset renders the default.
 
 ### Translations
 
-With `i18n: { locales: ['en', 'es'], defaultLocale: 'en' }` in
-`puzzle.config.js` and one `app/locales/<tag>.json` per locale:
+With `"i18n": { "locales": ["en", "es"], "defaultLocale": "en" }` in
+`puzzle.json` and one `app/locales/<tag>.json` per locale:
 
 ```json
 {
@@ -494,7 +494,7 @@ languages with
 `this.ctx.i18n.setLocale('es')`: the new file loads first, then the page
 rebuilds in place and the choice is remembered. See `examples/i18n`.
 
-Add `routing: 'prefix'` to the `i18n` block and every non-default locale gets
+Add `"routing": "prefix"` to the `i18n` block and every non-default locale gets
 its own URLs under its tag (`/es/about`; the default stays unprefixed), with one
 prerendered page per locale in static and hybrid output. `link()` adds the
 active prefix for you, and `this.ctx.i18n.locales` is a list of
@@ -740,21 +740,22 @@ puzzle add skills
 puzzle upgrade skills
 ```
 
-Every command above is built and verified today. `puzzle build` compiles `.pzl` files and produces a working bundle; `puzzle dev` watches `app/`, rebuilds on change, and updates the open page: template and style edits swap in place, and other edits reload it with its state kept (the client is injected into `index.html` at serve time). Both run the declared style pipeline automatically — `styles: { use: ['tailwindcss'] }` in `puzzle.config.js` (tailwindcss-only in v1) — so Tailwind output is included in the served/built stylesheet.
+Every command above is built and verified today. `puzzle build` compiles `.pzl` files and produces a working bundle; `puzzle dev` watches `app/`, rebuilds on change, and updates the open page: template and style edits swap in place, and other edits reload it with its state kept (the client is injected into `index.html` at serve time). Both run the declared style pipeline automatically — `"styles": { "use": ["tailwindcss"] }` in `puzzle.json` (tailwindcss-only in v1) — so Tailwind output is included in the served/built stylesheet.
 
 ### Build configuration
 
-Public values that vary by environment belong in the top-level `env` object:
+Public values that vary by environment belong in the top-level `env` object of `puzzle.json`:
+
+```json
+{
+  "env": {
+    "API_URL": "${API_URL:-http://localhost:3000}",
+    "BETA": false
+  }
+}
+```
 
 ```js
-// puzzle.config.js
-export default {
-  env: {
-    API_URL: process.env.API_URL ?? 'http://localhost:3000',
-    BETA: false,
-  },
-};
-
 // app code (including .pzl scripts)
 fetch(import.meta.env.API_URL + '/users');
 ```
@@ -764,17 +765,22 @@ booleans. The compiler substitutes JSON literals in build, dev and prerender
 bundles; these values are written into the public bundle, so secrets do not
 belong in them. `import.meta.env` is always an object (empty without config),
 and undeclared keys read `undefined`; destructuring and computed reads work.
-Read `process.env` in the config itself: Puzzle adds no `.env` loading, modes
-or built-in keys. `puzzle dev` reads the config once; restart it after an edit.
+
+`"${NAME}"` is filled from the environment variable `NAME` when the CLI reads
+the config, and `"${NAME:-default}"` falls back when it is unset or empty.
+Without a default, an unset variable is an error. Placeholders work in `env`,
+`site` and `dev.proxy` targets (an unset target leaves its prefix unproxied);
+write `$${` for a literal `${`. Puzzle adds no `.env` loading, modes or
+built-in keys. `puzzle dev` reads the config once; restart it after an edit.
 
 For TypeScript, reference `@magic-spells/puzzle/puzzle-env` and augment the global
 `ImportMetaEnv` interface with exact keys, for example
 `interface ImportMetaEnv { readonly API_URL: string; readonly BETA: boolean; }`.
 A view test under Vitest sees Vitest's own `import.meta.env`, not the values in
-`puzzle.config.js`; supply test values through Vitest's configuration.
+`puzzle.json`; supply test values through Vitest's configuration.
 
 By default a build emits one entry bundle (`dist/app-<hash>.js` in production,
-see below), and a dynamic `import()` is inlined into it. Set `build: { splitting: true }` in `puzzle.config.js` and each dynamic
+see below), and a dynamic `import()` is inlined into it. Set `"build": { "splitting": true }` in `puzzle.json` and each dynamic
 `import()` becomes a lazy chunk under `dist/chunks/` that the browser fetches
 only when that code path runs — the way to keep a heavy on-demand dependency (a
 chart library, a diagram renderer, an editor) off the first page load.
@@ -789,7 +795,7 @@ Production builds content-hash their output names, split or not: the entry is
 `app-<hash>.js`, the stylesheet `styles-<hash>.css`, and any CSS imported by the
 entry `app-<hash>.css`. The build rewrites the shell's references to follow
 them, so a deploy never leaves a browser holding a stale stylesheet or bundle.
-Set `build: { hashNames: false }` to keep the fixed `app.js` and `styles.css`
+Set `"build": { "hashNames": false }` to keep the fixed `app.js` and `styles.css`
 (preloads stay on when splitting). Development builds always keep fixed names
 and add no preloads. Files copied from `public/` are never renamed.
 
@@ -800,16 +806,16 @@ for it; a missing `public/index.html` falls back for both files. The same holds
 when another HTML page in `public/` (a hand-written `404.html`, an
 `embed.html`) names `app.js`, `app.css` or `styles.css`: that file keeps its
 fixed name, and the warning names the page. An app with no CSS gets no
-stylesheet warning. An explicit `hashNames: true` is strict instead: a shell
+stylesheet warning. An explicit `"hashNames": true` is strict instead: a shell
 with no entry reference, or one naming an output the build did not emit, fails
 the build; other public HTML pages are rewritten to the hashed names; and a
 stylesheet nothing links still ships as `styles-<hash>.css`. Use
-`hashNames: false` when a host rule or another site needs the fixed URL.
+`"hashNames": false` when a host rule or another site needs the fixed URL.
 
-`output: 'hybrid'` uses the same entry and stylesheet names as the SPA, with
-prerendered HTML under `dist/<path>/index.html`. `output: 'static'` ships no
+`"output": "hybrid"` uses the same entry and stylesheet names as the SPA, with
+prerendered HTML under `dist/<path>/index.html`. `"output": "static"` ships no
 app entry: each page loads `dist/_puzzle/<slug>-<hash>.js` (or
-`dist/_puzzle/<slug>.js` with `hashNames: false`) and, in production, preloads
+`dist/_puzzle/<slug>.js` with `"hashNames": false`) and, in production, preloads
 its shared `dist/_puzzle/chunks/`.
 
 Splitting adds one deployment rule: chunk filenames are content-hashed, so a

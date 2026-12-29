@@ -1,0 +1,9 @@
+{
+	"output": "static",
+	"site": "https://example.com",
+	"i18n": {
+		"locales": ["en", "es", "pt-BR"],
+		"defaultLocale": "en",
+		"routing": "prefix"
+	}
+}

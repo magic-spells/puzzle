@@ -44,7 +44,7 @@ breaking release from the CLI ([[DECISION-D202-CLI-RUNTIME-VERSION-PAIR]]), goes
 through Serve to stderr + exit 1 before the listener binds) → `build.SweepWorkDirs` (the
 SPA path never calls `build.Build`, so it must sweep
 itself) → watchers → listener. The config loaded here is handed to every `build.Build` of
-the session (`build.Options.Config`), so rebuilds never re-spawn node to read it. A config
+the session (`build.Options.Config`), so rebuilds never re-read it. A config
 that FAILS to load is non-fatal: dev serves from the zero `Config`, and
 `configFallbackWarning` names the losses nothing else reports — the Tailwind pipeline,
 `env` values ([[DECISION-D190-CONFIG-ENV]]) and `dev.proxy`, whose loss makes the SPA
@@ -53,7 +53,7 @@ fallback answer `/api/*` with `index.html`. Config edits advise a restart.
 ## Watching and change filtering
 
 Recursive watches on `app/` (new subdirs included) and root/app `public/`, plus a
-non-recursive root watch that drops everything but `puzzle.config.js` — so `.puzzle/`
+non-recursive root watch that drops everything but `puzzle.json` — so `.puzzle/`
 (the `--fixtures` wrapper, `tmp/`) can never feed a rebuild loop. A save of one or
 two files is handled after 15 ms; a bigger burst, or a file caught missing or empty, waits
 150 ms.

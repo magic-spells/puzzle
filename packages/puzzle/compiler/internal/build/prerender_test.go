@@ -188,7 +188,7 @@ export default class About extends PuzzleView {}
 </script>
 `
 	if configSource != "" {
-		files["puzzle.config.js"] = configSource
+		files["puzzle.json"] = configSource
 	}
 	return files
 }
@@ -270,12 +270,12 @@ func TestBuildHybridEmitsPerRouteHTML(t *testing.T) {
 	}
 }
 
-// TestBuildHybridViaConfig proves output: 'hybrid' in puzzle.config.js enables
+// TestBuildHybridViaConfig proves output: 'hybrid' in puzzle.json enables
 // the takeover prerender step WITHOUT any flag (Options.Output=="").
 func TestBuildHybridViaConfig(t *testing.T) {
 	requireSSGRuntime(t)
 	files := baseSSGFixture()
-	files["puzzle.config.js"] = "export default { output: 'hybrid' };\n"
+	files["puzzle.json"] = `{ "output": "hybrid" }`
 	root := writeSSGFixture(t, files)
 
 	if err := Build(root, Options{Development: true}); err != nil {
@@ -291,7 +291,7 @@ func TestBuildHybridViaConfig(t *testing.T) {
 // own chunk stays behind the dynamic import.
 func TestBuildHybridHashedEntriesAndPreloads(t *testing.T) {
 	requireSSGRuntime(t)
-	files := lazyRouteFixture("export default { output: 'hybrid', build: { splitting: true } };\n")
+	files := lazyRouteFixture(`{ "output": "hybrid", "build": { "splitting": true } }`)
 	files["app/routes.js"] = strings.Replace(files["app/routes.js"], "  { path: '*',", "  { path: '/client-only', name: 'client-only', view: Home, layout: DefaultLayout, prerender: false },\n  { path: '*',", 1)
 	root := writeSSGFixture(t, files)
 	if err := Build(root, Options{}); err != nil {
@@ -420,7 +420,7 @@ export default class Home extends PuzzleView {
 func TestBuildInvalidOutputConfigFailsBuild(t *testing.T) {
 	requireNodeBin(t)
 	files := baseSSGFixture()
-	files["puzzle.config.js"] = "export default { output: 'server' };\n"
+	files["puzzle.json"] = `{ "output": "server" }`
 	root := writeSSGFixture(t, files)
 
 	err := Build(root, Options{Development: true})

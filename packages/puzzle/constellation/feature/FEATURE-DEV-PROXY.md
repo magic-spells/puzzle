@@ -18,16 +18,17 @@ A dev-only reverse proxy so an app can use same-origin API paths (`apiURL: ''`)
 with no CORS middleware and no dev/prod URL split. `puzzle dev` forwards each
 configured prefix to its backend; everything else is served from `dist/`.
 
-```js
-// puzzle.config.js
-export default {
-	dev: {
-		proxy: {
-			'/api': 'http://localhost:3091',
-			'/cms': { target: 'https://cms.example.com', changeOrigin: true },
-		},
-	},
-};
+In `puzzle.json`:
+
+```json
+{
+	"dev": {
+		"proxy": {
+			"/api": "http://localhost:3091",
+			"/cms": { "target": "https://cms.example.com", "changeOrigin": true }
+		}
+	}
+}
 ```
 
 ## Contract
@@ -36,8 +37,8 @@ export default {
   value is a target URL string or Vite's object form `{ target, changeOrigin }`;
   the string is the target alone. The target is an absolute http(s) URL with a
   host, `changeOrigin` a boolean (default `false`), and other keys, Vite's
-  `rewrite` among them, are ignored. An undefined or null target leaves its
-  prefix unproxied ([[DECISION-D201-DEV-PROXY-CHANGE-ORIGIN]]). A `/` prefix and
+  `rewrite` among them, are ignored. A null target, or a `"${NAME}"`
+  placeholder whose variable is unset, leaves its prefix unproxied ([[DECISION-D201-DEV-PROXY-CHANGE-ORIGIN]]). A `/` prefix and
   two prefixes that normalize to the same route are config errors
   ([[DECISION-D110-DEV-PROXY-PREFIX-VALIDATION]]). A trailing `/` on a prefix is
   normalized.

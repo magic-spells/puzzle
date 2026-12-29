@@ -31,7 +31,7 @@ __APP_NAME__/
 │   ├── public/           # Static assets + index.html
 │   └── styles/           # Tailwind entry stylesheet
 ├── tests/                # Vitest tests (Home.test.ts)
-├── puzzle.config.js      # Compiler config (Tailwind pipeline, output: 'static')
+├── puzzle.json           # Compiler config (Tailwind pipeline, output: 'static')
 ├── vitest.config.js      # Test config: compiles .pzl imports, jsdom for the DOM
 ├── tsconfig.json         # Strict TypeScript settings for editors and `npm run check`
 └── package.json
@@ -58,7 +58,7 @@ checking them, so it stays fast; type-checking is its own step.
 - Add a page: a view under `app/views/` (`npx puzzle generate view Contact`),
   a route in `app/routes.ts`, and a link in the header in
   `app/layouts/Default.pzl`.
-- Without `output: 'static'` in `puzzle.config.js`, Puzzle builds a
+- Without `"output": "static"` in `puzzle.json`, Puzzle builds a
   single-page app, as the
   [default starter](https://github.com/magic-spells/puzzle-starter-ts) does.
 - For JavaScript, see the [JavaScript static starter](https://github.com/magic-spells/puzzle-starter-static).

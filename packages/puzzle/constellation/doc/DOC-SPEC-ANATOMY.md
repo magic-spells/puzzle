@@ -64,20 +64,20 @@ app.mount();
 
 **The whole `PuzzleApp` config:** `target` (required), `routes`, `models`, `functions`, `apiURL`, `storage` (a Storage-like object for persistence, §8), `adapter` (§58), `beforeRequest` (§49), `scrollBehavior` (§14), `focusBehavior` (§51), `routerMode` (an imported mode object, §15), `routerBase` (§23), `transitionMode` (§26), `prefetch` (the link prefetch default, §69), `beforeMount`/`mounted`/`beforeUnmount` (§34), and `onError`/`errorView` (§60). The `functions` key registers the app's template **functions** (§6; the pre-0.10 `formatters` key throws, D199); one named like a standard function (`pluralize`, `currency`, …) replaces it, with a development warning ([[DECISION-D174-FUNCTION-LIBRARY]]). App-level `settings`, `computed`, global `events` and `methods` are rejected ([[DOC-SPEC]] cut list).
 
-**`puzzle.config.js`** is build config. The compiler reads it (`compiler/internal/config`); the runtime never does. Unknown keys are ignored.
+**`puzzle.json`** is build config. The compiler reads it (`compiler/internal/config`); the runtime never does. It is strict JSON (no comments, no trailing commas) and unknown keys are ignored. `"${NAME}"` and `"${NAME:-default}"` inside `env` values, `site` and `dev.proxy` targets are filled from the environment ([[DECISION-D190-CONFIG-ENV]]). A `puzzle.config.js` with no `puzzle.json` beside it is an error, never ignored ([[DECISION-D26-TAILWIND-PIPELINE]]).
 
 | Key | Meaning |
 | --- | --- |
-| `styles: { use: ['tailwindcss'] }` | The only style pipeline (§11). |
+| `"styles": { "use": ["tailwindcss"] }` | The only style pipeline (§11). |
 | `build.dropConsole` | Boolean. Production strips `console.*` unless `false` ([[DECISION-D60-DROP-CONSOLE-OPT-OUT]]). |
 | `build.sourceMap` | Boolean, default `false`: a linked source map for builds ([[DECISION-D88-SOURCEMAP-OPT-OUT]]). |
 | `build.splitting` | Boolean, default `false`: lazy chunks for dynamic `import()` (§59). |
 | `build.hashNames` | Boolean, on by default in production: content-hashed output names (§59). |
-| `dev.proxy` | `{ '/api': 'http://localhost:8080' }`: same-origin prefixes `puzzle dev` forwards, with the browser's `Host`; `{ target, changeOrigin: true }` sends the target's `Host` instead ([[DECISION-D110-DEV-PROXY-PREFIX-VALIDATION]], [[DECISION-D201-DEV-PROXY-CHANGE-ORIGIN]]). |
-| `output` | `'static'` or `'hybrid'`; absent is the SPA build (§36). |
+| `dev.proxy` | `{ "/api": "http://localhost:8080" }`: same-origin prefixes `puzzle dev` forwards, with the browser's `Host`; `{ target, changeOrigin: true }` sends the target's `Host` instead ([[DECISION-D110-DEV-PROXY-PREFIX-VALIDATION]], [[DECISION-D201-DEV-PROXY-CHANGE-ORIGIN]]). |
+| `output` | `"static"` or `"hybrid"`; absent is the SPA build (§36). |
 | `i18n` | `{ locales, defaultLocale, routing?: 'prefix', detect?: boolean }`: translations (§11, §66, [[DOC-SPEC-BUILD]] §13). |
 | `site` | The app's public origin, for `hreflang` and the sitemap ([[DOC-SPEC-BUILD]] §13). |
-| `env` | `{ API_URL: 'https://api.example.com' }`: public strings, numbers or booleans compiled into the bundle, read as `import.meta.env.KEY` ([[DECISION-D190-CONFIG-ENV]]). |
+| `env` | `{ "API_URL": "${API_URL:-http://localhost:3000}" }`: public strings, numbers or booleans compiled into the bundle, read as `import.meta.env.KEY` ([[DECISION-D190-CONFIG-ENV]]). |
 
 ### `app.idle()` — wait for the app to go quiet
 
@@ -180,16 +180,16 @@ export default class TodoHome extends PuzzleView {
 
 ## 10. Component context
 
-`this.ctx` holds `store`, `router`, `formatters` (the function registry), and `idle(options?)`, the app's `idle()` bound to the app (§2, [[DECISION-D189-AGENT-HOOKS]]), so a view can await it without holding the app. `i18n` is present only when `puzzle.config.js` configures translations (§66, [[DECISION-D175-TRANSLATIONS]]). With the adapter capability, `ctx.store` is a per-view handle on the app's store, the only channel through which a tracked read may fetch (§61). `this.$app`, `this.$events`, `ctx.utils` and a global event bus are rejected ([[DOC-SPEC]] cut list).
+`this.ctx` holds `store`, `router`, `formatters` (the function registry), and `idle(options?)`, the app's `idle()` bound to the app (§2, [[DECISION-D189-AGENT-HOOKS]]), so a view can await it without holding the app. `i18n` is present only when `puzzle.json` configures translations (§66, [[DECISION-D175-TRANSLATIONS]]). With the adapter capability, `ctx.store` is a per-view handle on the app's store, the only channel through which a tracked read may fetch (§61). `this.$app`, `this.$events`, `ctx.utils` and a global event bus are rejected ([[DOC-SPEC]] cut list).
 
 ## 11. Project layout & build
 
-- Source directory: **`app/`**. The entry is **`app/app.ts`** when it exists, otherwise **`app/app.js`**; both is a build error naming both files (D54, one resolver for every consumer; [[DOC-SPEC-BUILD]] §13). `puzzle.config.js` stays JavaScript. Output goes to **`dist/`**: `dist/app.js`, or `dist/app-[hash].js` with production name hashing (§59).
+- Source directory: **`app/`**. The entry is **`app/app.ts`** when it exists, otherwise **`app/app.js`**; both is a build error naming both files (D54, one resolver for every consumer; [[DOC-SPEC-BUILD]] §13). Output goes to **`dist/`**: `dist/app.js`, or `dist/app-[hash].js` with production name hashing (§59).
 - **`app/public/`** is copied verbatim into `dist/`. **`app/assets/`** is compile-time-only input for `{#svg}` (§18), never copied.
-- Translations (§66): **`app/locales/<tag>.json`**, one per locale, read only when `puzzle.config.js` declares `i18n: { locales: [...], defaultLocale: '…' }`. `locales` is a non-empty list of distinct BCP 47 tags (`-`, never `_`; compared case-insensitively) that must include `defaultLocale`. Every listed locale needs a file; an unlisted file is skipped with a warning, and `app/locales/` without `i18n` is a warning. Build details: [[DOC-SPEC-BUILD]] §13.
+- Translations (§66): **`app/locales/<tag>.json`**, one per locale, read only when `puzzle.json` declares `i18n: { locales: [...], defaultLocale: '…' }`. `locales` is a non-empty list of distinct BCP 47 tags (`-`, never `_`; compared case-insensitively) that must include `defaultLocale`. Every listed locale needs a file; an unlisted file is skipped with a warning, and `app/locales/` without `i18n` is a warning. Build details: [[DOC-SPEC-BUILD]] §13.
 - `.pzl` compilation is an **esbuild plugin**: Go parses templates and generates render functions; esbuild owns module resolution, bundling, sourcemaps and minification.
 - CLI: `puzzle build` (production by default) and `puzzle dev` (watch + static server with history fallback + reload); the rest of the CLI is §13.
-- Styling: Tailwind-first via `styles: { use: ['tailwindcss'] }`. Sass is **not supported and will not be** ([[DECISION-D12-TAILWIND-FIRST]]); native CSS nesting plus Tailwind cover it. `<style>` blocks compose into the global stylesheet after the Tailwind layer, minified in production builds. A script may also `import './x.css'`: SPA and hybrid builds emit it as `app.css` for the shell to link, and `output: 'static'` links each page to a sheet holding only the CSS its own graph imports ([[DOC-SPEC-BUILD]] §59).
+- Styling: Tailwind-first via `"styles": { "use": ["tailwindcss"] }`. Sass is **not supported and will not be** ([[DECISION-D12-TAILWIND-FIRST]]); native CSS nesting plus Tailwind cover it. `<style>` blocks compose into the global stylesheet after the Tailwind layer, minified in production builds. A script may also `import './x.css'`: SPA and hybrid builds emit it as `app.css` for the shell to link, and `"output": "static"` links each page to a sheet holding only the CSS its own graph imports ([[DOC-SPEC-BUILD]] §59).
 
 ## 25. TypeScript scripts: `<script lang="ts">`
 

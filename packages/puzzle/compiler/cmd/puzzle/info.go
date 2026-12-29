@@ -125,7 +125,7 @@ func stylesSummary(dir string) string {
 	}
 	cfg, err := config.LoadConfig(dir)
 	if err != nil {
-		return "unavailable (puzzle.config.js failed to load)"
+		return "unavailable (puzzle.json failed to load)"
 	}
 	if cfg.TailwindEnabled() {
 		return "tailwindcss"

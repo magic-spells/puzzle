@@ -35,7 +35,7 @@ How to route a Puzzle app: routes, params, layouts, nested routes, links, URL-ba
 
 # Puzzle Router
 
-The router maps URLs to views, wraps them in layouts, hands `:param` segments to `data()`, and keeps history honest. It runs in the SPA and in `output: 'hybrid'` builds (after takeover). `output: 'static'` pages have no router: links are plain page loads and navigation methods throw.
+The router maps URLs to views, wraps them in layouts, hands `:param` segments to `data()`, and keeps history honest. It runs in the SPA and in `"output": "hybrid"` builds (after takeover). `"output": "static"` pages have no router: links are plain page loads and navigation methods throw.
 
 Path routing (the default) needs the server to serve `index.html` for every app route; `puzzle dev` and `puzzle preview` do this. On hosts where you can't set up that fallback, use hash mode.
 

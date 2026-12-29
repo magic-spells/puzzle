@@ -13,7 +13,7 @@ package plugin
 // Which packages count: one whose package.json lists "@magic-spells/puzzle" in
 // peerDependencies or dependencies — except Puzzle itself, and except an app
 // (the scan root, or a directory outside every node_modules with a
-// puzzle.config.js: a workspace sibling app linked into node_modules is not a
+// puzzle.json: a workspace sibling app linked into node_modules is not a
 // dependency; app folders inside a counted package's tree are skipped too). One
 // manifest read per package root is the whole cost of an ordinary package, and
 // an uncounted package's files are never read. Inside a counted package the
@@ -197,9 +197,9 @@ func (w *pkgWalk) pkg(dir string, link bool) {
 
 // isApp reports whether a declaring package is really an app: the scan root
 // itself, or a directory outside every node_modules that holds a
-// puzzle.config.js (a workspace sibling app, which resolves to its real place
+// puzzle.json (a workspace sibling app, which resolves to its real place
 // in the workspace). An installed package sits inside a node_modules, so a
-// puzzle.config.js it ships for its own demo does not make it an app. A
+// puzzle.json it ships for its own demo does not make it an app. A
 // package repo whose example app links the package back (`"kit": "file:.."`)
 // is an ancestor of the scan root and counts like any other package.
 func (w *pkgWalk) isApp(real string) bool {
@@ -210,12 +210,12 @@ func (w *pkgWalk) isApp(real string) bool {
 }
 
 // hasAppConfig reports whether dir, outside every node_modules, holds a
-// puzzle.config.js.
+// puzzle.json.
 func hasAppConfig(dir string) bool {
 	if strings.Contains(filepath.ToSlash(dir)+"/", "/node_modules/") {
 		return false
 	}
-	_, err := os.Stat(filepath.Join(dir, "puzzle.config.js"))
+	_, err := os.Stat(filepath.Join(dir, "puzzle.json"))
 	return err == nil
 }
 

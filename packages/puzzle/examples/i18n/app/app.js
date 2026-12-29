@@ -2,7 +2,7 @@ import { PuzzleApp } from '@magic-spells/puzzle';
 import routes from './routes.js';
 import models from './models/index.js';
 
-// Nothing about translations is configured here: puzzle.config.js lists the
+// Nothing about translations is configured here: puzzle.json lists the
 // locales and turns on locale URL prefixes, and the build hands the runtime its
 // manifest. Every view reaches the service as this.ctx.i18n, and templates use
 // `{ t('key') }` and `{ link('/path') }`.

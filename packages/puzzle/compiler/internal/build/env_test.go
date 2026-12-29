@@ -54,10 +54,10 @@ globalThis.envResult = [import.meta.env.API_URL, API_URL, import.meta.env[key], 
 `}
 				want := `[null,null,null,true,"object",null,null]`
 				if configured {
-					files[config.ConfigFileName] = `export default { env: { API_URL: 'https://api.example', BETA: false, LIMIT: 3 } };`
+					files[config.ConfigFileName] = `{ "env": { "API_URL": "https://api.example", "BETA": false, "LIMIT": 3 } }`
 					want = `["https://api.example","https://api.example","https://api.example",true,"object",false,3]`
 				} else {
-					files[config.ConfigFileName] = `export default {};`
+					files[config.ConfigFileName] = `{}`
 				}
 				root := writeSSGFixture(t, files)
 				if dev {
@@ -93,7 +93,7 @@ func TestPrerenderEnv(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			files := baseSSGFixture()
 			output := strings.TrimSuffix(mode, "-dev")
-			files[config.ConfigFileName] = `export default { output: '` + output + `', env: { API_URL: 'https://api.example', BETA: false } };`
+			files[config.ConfigFileName] = `{ "output": "` + output + `", "env": { "API_URL": "https://api.example", "BETA": false } }`
 			files["app/views/Home.pzl"] = `<puzzle-view><p>{ value }</p></puzzle-view>
 <script>
 import { PuzzleView } from '@magic-spells/puzzle';

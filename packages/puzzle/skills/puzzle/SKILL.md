@@ -4,7 +4,7 @@ description: >
   Triggers on any work building or editing a Puzzle framework app: .pzl files,
   "puzzle view", "puzzle component", "PuzzleApp", "puzzle routes", "puzzle build",
   "puzzle dev", SSG/static export of a Puzzle app, or work in a repo containing
-  puzzle.config.js. Covers app structure, .pzl anatomy, events, routing, the data
+  puzzle.json. Covers app structure, .pzl anatomy, events, routing, the data
   layer, testing and fixtures, loading skeletons, morph transitions, static
   prerendering rules, and puzzle-pieces conventions.
 version: 1.3.0
@@ -25,7 +25,7 @@ canonical app).
 
 ```
 my-app/
-├── puzzle.config.js       # { styles: { use: ['tailwindcss'] }, output: 'static' | 'hybrid' }
+├── puzzle.json            # { "styles": { "use": ["tailwindcss"] }, "output": "static" or "hybrid" }
 └── app/
     ├── app.js             # new PuzzleApp({ target: '#app', routes, models, functions }); MUST `export default app` for prerender modes
     │                      #   (app.ts in a TypeScript app — the build takes app/app.ts over app/app.js and refuses both)
@@ -35,7 +35,7 @@ my-app/
     ├── layouts/*.pzl      # chrome with <Outlet/>
     ├── views/*.pzl        # pages
     ├── components/*.pzl
-    ├── locales/<tag>.json # translations, only with `i18n` in puzzle.config.js (see Translations)
+    ├── locales/<tag>.json # translations, only with `i18n` in puzzle.json (see Translations)
     └── models/*.js
 ```
 
@@ -44,7 +44,7 @@ CLI (bin `puzzle`, installed with `@magic-spells/puzzle`; needs Node 24 or later
 `--hybrid`, `--mode production|development`), `check` (run the app-installed
 TypeScript compiler over `.pzl` scripts and template expressions), `preview`
 (serve an existing `dist/` with production-host semantics), `init` (`puzzle create`
-is the same command; `--template default|static`, the second an `output: 'static'` site; `--typescript`
+is the same command; `--template default|static`, the second an `"output": "static"` site; `--typescript`
 scaffolds `<script lang="ts">` components, `.ts` modules with an `app/app.ts`
 entry, a strict tsconfig and an `npm run check` script), `generate` (TypeScript stubs — `<script lang="ts">`,
 `app/models/<name>.ts`, an `index.ts` family barrel — when the project root
@@ -84,17 +84,18 @@ has a `tsconfig.json`),
 
 ## Build configuration
 
-Public values that vary by environment belong in the top-level `env` object:
+Public values that vary by environment belong in the top-level `env` object of `puzzle.json`:
+
+```json
+{
+  "env": {
+    "API_URL": "${API_URL:-http://localhost:3000}",
+    "BETA": false
+  }
+}
+```
 
 ```js
-// puzzle.config.js
-export default {
-  env: {
-    API_URL: process.env.API_URL ?? 'http://localhost:3000',
-    BETA: false,
-  },
-};
-
 // app code (including .pzl scripts)
 fetch(import.meta.env.API_URL + '/users');
 ```
@@ -104,18 +105,23 @@ booleans. The compiler substitutes JSON literals in build, dev and prerender
 bundles; these values are written into the public bundle, so secrets do not
 belong in them. `import.meta.env` is always an object (empty without config),
 and undeclared keys read `undefined`; destructuring and computed reads work.
-Read `process.env` in the config itself: Puzzle adds no `.env` loading, modes
-or built-in keys. `puzzle dev` reads the config once; restart it after an edit.
+
+`"${NAME}"` is filled from the environment variable `NAME` when the CLI reads
+the config, and `"${NAME:-default}"` falls back when it is unset or empty.
+Without a default, an unset variable is an error. Placeholders work in `env`,
+`site` and `dev.proxy` targets (an unset target leaves its prefix unproxied);
+write `$${` for a literal `${`. Puzzle adds no `.env` loading, modes or
+built-in keys. `puzzle dev` reads the config once; restart it after an edit.
 
 For TypeScript, reference `@magic-spells/puzzle/puzzle-env` and augment the global
 `ImportMetaEnv` interface with exact keys, for example
 `interface ImportMetaEnv { readonly API_URL: string; readonly BETA: boolean; }`.
 A view test under Vitest sees Vitest's own `import.meta.env`, not the values in
-`puzzle.config.js`; supply test values through Vitest's configuration.
+`puzzle.json`; supply test values through Vitest's configuration.
 
 Production builds default to ES2022, minification, and **console stripping** —
-set `build: { dropConsole: false }` in puzzle.config.js to keep console calls.
-Linked source maps are **opt-in** in production (`build: { sourceMap: true }`);
+set `"build": { "dropConsole": false }` in puzzle.json to keep console calls.
+Linked source maps are **opt-in** in production (`"build": { "sourceMap": true }`);
 dev always emits them. Note that a JSON `null` means "unset" for these keys, not
 `false`.
 
@@ -123,7 +129,7 @@ dev always emits them. Note that a JSON `null` means "unset" for these keys, not
 (`dist/app-<hash>.js` in production) and a dynamic `import()` is inlined into
 it — a heavy on-demand dependency (mermaid, a chart library, an editor) is paid
 for on every page load. Set
-`build: { splitting: true }` and each dynamic `import()` becomes a lazy chunk
+`"build": { "splitting": true }` and each dynamic `import()` becomes a lazy chunk
 under `dist/chunks/`, fetched by the browser only when that code path runs.
 The build adds `modulepreload` links to the shell for the entry's transitive
 static-import chunks; lazy chunks stay on demand. esbuild's ESM splitting has
@@ -132,20 +138,20 @@ no chunk-loader runtime, so it adds no runtime bytes. Notes:
 - **Production names are content-hashed by default, split or not:**
   `app-<hash>.js`, `styles-<hash>.css`, and `app-<hash>.css` when the entry
   imports CSS; the shell's references are rewritten to match. Set
-  `build: { hashNames: false }` for the fixed `app.js` / `styles.css` (preloads
+  `"build": { "hashNames": false }` for the fixed `app.js` / `styles.css` (preloads
   stay on with splitting). Development builds keep fixed names and add no
   preloads. `public/` files are never renamed.
 - Hashing needs a shell reference to `/app.js`, `./app.js` or `app.js` (and the
   same for `styles.css`). With `hashNames` unset, an unreferenced file (or one
   another `public/*.html` page names by its fixed name) keeps its fixed name and
-  the build warns once for it; an explicit `hashNames: true` fails on a shell
+  the build warns once for it; an explicit `"hashNames": true` fails on a shell
   with no entry reference and rewrites the other public pages. Choose
-  `hashNames: false` when another page or a host rule needs a fixed URL.
+  `"hashNames": false` when another page or a host rule needs a fixed URL.
 - **`chunks/` becomes a reserved output name** while the flag is on: a
   root-level `public/chunks` asset fails the build (as `app.js` already does).
-- `output: 'static'` always splits its own per-page bundles and ships no app
+- `"output": "static"` always splits its own per-page bundles and ships no app
   entry. Its page modules and stylesheet are hashed in production too;
-  `hashNames: false` keeps the fixed names. `hybrid` splits like the SPA.
+  `"hashNames": false` keeps the fixed names. `hybrid` splits like the SPA.
 - The build's size banner prints a **largest-dependencies** breakdown from
   esbuild's metafile and, in production, flags any single dependency over
   200 KB — the signal to move it behind a dynamic `import()`. Your own code and
@@ -154,7 +160,7 @@ no chunk-loader runtime, so it adds no runtime bytes. Notes:
   through a variable URL so esbuild leaves it alone) is no longer necessary —
   write a plain `await import('pkg')` instead.
 
-**Dev API proxy.** `dev: { proxy: { '/api': 'http://localhost:3091' } }` forwards
+**Dev API proxy.** `"dev": { "proxy": { "/api": "http://localhost:3091" } }` forwards
 matching prefixes to a backend so the app can use same-origin paths
 (`apiURL: ''`) with no CORS middleware. Paths are forwarded unrewritten, and the
 backend sees the browser's `Host` (`localhost:<dev port>`), as a local backend
@@ -838,8 +844,8 @@ export default class EditPost extends PuzzleView {
 
 ## Translations (puzzle ≥ 0.8.0)
 
-Configure `i18n: { locales: ['en', 'es'], defaultLocale: 'en' }` in
-`puzzle.config.js` (the key is `defaultLocale`, not `default`) and write one
+Configure `"i18n": { "locales": ["en", "es"], "defaultLocale": "en" }` in
+`puzzle.json` (the key is `defaultLocale`, not `default`) and write one
 `app/locales/<tag>.json` per locale (BCP 47 with `-`: `pt-BR.json`, never
 `pt_BR.json`). Files may nest — `{ "cart": { "title": "…" } }` is the key
 `cart.title`. An object whose keys are ALL CLDR categories (`zero one two few
@@ -1258,7 +1264,7 @@ monorepo) inspects views, store records, and the subscription graph. The
 framework ships only a dev-only bridge that activates when the extension is
 installed; it costs **zero production bytes** and needs no config. Nothing to
 wire up — but if you are debugging reactivity, `window.__PUZZLE_APP__` is also
-available in dev builds. Pages built with `output: 'static'` have neither: they
+available in dev builds. Pages built with `"output": "static"` have neither: they
 run no `PuzzleApp`, so the extension reports no app there.
 
 ## Loading skeletons
@@ -1323,20 +1329,20 @@ Working example: `packages/puzzle/examples/kanban-morph` in the framework repo.
 
 ## Prerendered output — THE RULES (bugs happen when these are missed)
 
-Two output modes, chosen in puzzle.config.js or by flag. Both emit
+Two output modes, chosen in puzzle.json or by flag. Both emit
 `dist/<path>/index.html` per static route + `styles-<hash>.css` (`styles.css`
-with `build: { hashNames: false }` or in development); top-level `*` renders to
+with `"build": { "hashNames": false }` or in development); top-level `*` renders to
 `dist/404.html`; the route's `meta.title` is injected via a leaf→root walk.
 
-- **`output: 'static'`** / `puzzle build --static` — a TRUE static site. No
+- **`"output": "static"`** / `puzzle build --static` — a TRUE static site. No
   router, no SPA, no `app.js` in `dist/`. Each page ships a small module
-  (`/_puzzle/<slug>-<hash>.js`, or `/_puzzle/<slug>.js` with `hashNames: false`) that mounts
+  (`/_puzzle/<slug>-<hash>.js`, or `/_puzzle/<slug>.js` with `"hashNames": false`) that mounts
   only that page's components over the prerendered markup, so `@event` handlers
   and local state work; navigation is
   plain `<a href="/path/">` page loads. Every production page preloads its shared
   `/_puzzle/chunks/`, including with fixed names. Pick this for
   docs/marketing/blogs.
-- **`output: 'hybrid'`** / `puzzle build --hybrid` — prerendered first paint,
+- **`"output": "hybrid"`** / `puzzle build --hybrid` — prerendered first paint,
   then the full SPA bundle takes over on load and re-renders (not true
   DOM-adoption hydration); all later navigation is client-side (transitions,
   morphs work). Entry/CSS names and preloads follow the SPA rules above. Pick
@@ -1402,7 +1408,7 @@ for the app's output mode; don't hand-write a `/* /index.html 200` rule
    page-weight cost). A bare `adapter` needs no file either way.
    The app config's `storage`, `beforeRequest`, `onError` and `errorView` do
    not reach a static page (`beforeRequest` still runs at build time). Use
-   `output: 'hybrid'` when a page needs one of them.
+   `"output": "hybrid"` when a page needs one of them.
 6. `prerender: false` on a route emits an empty shell (invisible to any static
    search indexer): in hybrid it's an SPA island; in static it still gets its
    per-page module and renders fully client-side. Escape hatch for
@@ -1412,17 +1418,17 @@ for the app's output mode; don't hand-write a `/* /index.html 200` rule
    `<title>` PLUS og/twitter/canonical tags from the route `meta` head fields
    (see Routing) — and the build is the ONLY place those tags are ever written,
    so prerendering is what makes them exist at all. Set the top-level
-   `site: 'https://example.com'` (the origin only) in puzzle.config.js and the
+   `"site": "https://example.com"` (the origin only) in puzzle.json and the
    build writes `dist/sitemap.xml`; a `public/sitemap.xml` of your own is kept
    instead.
 
 ## Styling
 
-Tailwind v4 is the supported pipeline (`styles: { use: ['tailwindcss'] }` — the
+Tailwind v4 is the supported pipeline (`"styles": { "use": ["tailwindcss"] }` — the
 CLI folds Tailwind output + collected `<style>` blocks into `dist/styles.css`
 or `dist/styles-<hash>.css` when production hashing is on, `<style>` blocks
 minified in production; wire it with `puzzle add tailwind`). A view, layout or
-component `<script>` may also `import './page.css'`: in `output: 'static'`
+component `<script>` may also `import './page.css'`: in `"output": "static"`
 every page links its own `_puzzle/<slug>.css` (hashed with the page module)
 holding only the CSS its graph imports, in `build` and `dev` alike, so
 page-only CSS loads only on that page. CSS imported from `app.js` reaches no

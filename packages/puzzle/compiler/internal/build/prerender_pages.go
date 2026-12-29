@@ -1,5 +1,5 @@
 // True static-pages output for `puzzle build --static` (or `output: 'static'`
-// in puzzle.config.js), decision D81. Unlike the hybrid mode (prerender.go),
+// in puzzle.json), decision D81. Unlike the hybrid mode (prerender.go),
 // which prerenders per-route HTML that the full SPA runtime takes over, the
 // static mode ships content-complete HTML pages plus a SMALL per-page ES-module
 // bundle: no router, no SPA takeover, no history API. Navigation is plain <a>
@@ -697,7 +697,7 @@ func absModuleImport(absRoot, rel string) string {
 // staticPagesSourcemap selects the per-page bundle pass's source-map mode from
 // the SAME policy the main app.js pass uses (options.go newBundleOptions +
 // build.Build): development keeps linked maps, production emits them only when
-// puzzle.config.js opts in with `build.sourceMap`.
+// puzzle.json opts in with `build.sourceMap`.
 //
 // The pass used to emit linked maps unconditionally and a post-pass then deleted
 // every .js.map under staging/_puzzle and rewrote every .js to strip its

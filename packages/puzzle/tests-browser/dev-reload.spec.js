@@ -76,8 +76,8 @@ test.beforeAll(async () => {
 		'{ "type": "module" }\n'
 	);
 	writeFileSync(
-		join(appDir, 'puzzle.config.js'),
-		'export default {};\n'
+		join(appDir, 'puzzle.json'),
+		'{}\n'
 	);
 	writeFileSync(
 		join(appDir, 'app/public/index.html'),

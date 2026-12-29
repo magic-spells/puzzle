@@ -75,8 +75,8 @@ hand ([[FLOW-RELEASE]]). CI is a backstop; run the suites yourself.
 The full CLI contract is [[DOC-SPEC-BUILD]] §13. For day-to-day work: `puzzle build` is
 production by default and content-hashes names (`build.hashNames: false` keeps
 `app.js`/`styles.css`); `puzzle dev` serves the SPA loop, or the real static pipeline for
-`output: 'static'`; `puzzle preview` serves a built `dist/` like a production host on port
-4000. Config is `puzzle.config.js`, loaded by Node — Go never parses JavaScript. Tailwind
+`"output": "static"`; `puzzle preview` serves a built `dist/` like a production host on port
+4000. Config is `puzzle.json`, read in Go with no Node process. Tailwind
 is the only style pipeline; Sass is intentionally unsupported. Smoke-testing the npm pieces
 transport needs `PUZZLE_PIECES_REGISTRY` unset (the maintainer's shell sets it).
 

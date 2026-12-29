@@ -56,7 +56,7 @@ export default {
 		// Copied from the example; everything else (dist/, node_modules/) is not.
 		// The copy lives inside the repo, so `@magic-spells/puzzle` still resolves
 		// through the root node_modules exactly as it does for the example.
-		copyEntries: ['app', 'public', 'puzzle.config.js', 'package.json'],
+		copyEntries: ['app', 'public', 'puzzle.json', 'package.json'],
 	},
 
 	server: {

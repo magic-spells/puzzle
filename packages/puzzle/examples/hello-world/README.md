@@ -39,7 +39,7 @@ hello-world/
 │   ├── app.js            # new PuzzleApp({ target, routes }); mount()
 │   ├── public/index.html # the shell: #app + <script type="module" src="/app.js">
 │   └── views/Home.pzl    # <h1>Hello World</h1>
-├── puzzle.config.js      # {} — no styles pipeline
+├── puzzle.json           # {} — no styles pipeline
 └── package.json
 ```
 

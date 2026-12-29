@@ -19,27 +19,14 @@ import (
 // only wires configuration, never node_modules (no network at build time).
 const npmInstallLine = "npm install -D tailwindcss @tailwindcss/cli"
 
-// canonicalTailwindConfig mirrors examples/todos/puzzle.config.js: an ES module
-// default-exporting the styles.use block. Tabs match the reference file so a
-// freshly written config reads like the hand-authored one.
-const canonicalTailwindConfig = `// Puzzle app configuration (D12/D26). Read by the
-// compiler via node — the Go side never parses JS (D3). Declaring the Tailwind
-// pipeline makes ` + "`puzzle build`" + ` / ` + "`puzzle dev`" + ` run the Tailwind CLI and fold
-// its output into dist/styles.css ahead of the collected <style> blocks.
-export default {
-	styles: {
-		use: ['tailwindcss'],
-	},
-};
+// tailwindConfig is both the puzzle.json written when there is none and the
+// snippet printed when one exists: the CLI never rewrites it (D32).
+const tailwindConfig = `{
+	"styles": {
+		"use": ["tailwindcss"]
+	}
+}
 `
-
-// tailwindConfigSnippet is what we print for a user to paste when a config
-// already exists — we never rewrite their JavaScript (D3).
-const tailwindConfigSnippet = `export default {
-	styles: {
-		use: ['tailwindcss'],
-	},
-};`
 
 // tailwindStylesCSS is the Tailwind v4 entry stylesheet. Tailwind already scans the app
 // root, minus what .gitignore lists (internal/styles), so the import is all it needs.
@@ -54,7 +41,7 @@ palette or a host's deploy config in, or install the Puzzle agent skill for
 supported coding tools.
 
 Integrations (v1: tailwind):
-  puzzle add tailwind          declares the Tailwind pipeline in puzzle.config.js
+  puzzle add tailwind          declares the Tailwind pipeline in puzzle.json
                                and adds an entry stylesheet. It never installs npm
                                dependencies and never rewrites an existing config —
                                it prints the manual steps.
@@ -169,7 +156,7 @@ func init() {
 	addCmd.Flags().BoolVar(&addForce, "overwrite", false, "Compatibility alias for --force")
 	_ = addCmd.Flags().MarkHidden("overwrite")
 	addCmd.Flags().BoolP("yes", "y", false, "Accept the defaults without prompting: install the skill to every detected target and replace older installs")
-	addCmd.Flags().String("dir", "", "App root to add pieces into (default: walk up from the current directory for package.json/puzzle.config.js)")
+	addCmd.Flags().String("dir", "", "App root to add pieces into (default: walk up from the current directory for package.json/puzzle.json)")
 	// --static / --hybrid mirror `puzzle build`: they pick the deploy template
 	// when the config's output key is not the mode the app ships with.
 	addCmd.Flags().Bool("static", false, "Deploy template for output: 'static' (clean URLs, real 404s), whatever the config says")
@@ -221,7 +208,7 @@ func addPieces(w io.Writer, out *ui.Printer, dir, registry, piecesVersion string
 		return fmt.Errorf("usage: puzzle add piece <name…>")
 	}
 	// Reuse generate's project-root convention: walk up for package.json /
-	// puzzle.config.js so `add piece` works from anywhere inside the app.
+	// puzzle.json so `add piece` works from anywhere inside the app.
 	root, err := generate.FindProjectRoot(dir)
 	if err != nil {
 		return err
@@ -301,15 +288,15 @@ func themeSource(registry, piecesVersion string) (string, error) {
 	return source, nil
 }
 
-// addTailwind wires the Tailwind pipeline. When no puzzle.config.js exists it
+// addTailwind wires the Tailwind pipeline. When no puzzle.json exists it
 // writes the canonical one (and an entry stylesheet if app/styles/ needs it).
-// When a config already exists it never rewrites the user's JS (D3): a config
+// When a config already exists it never rewrites it (D32): a config
 // that already declares Tailwind is a friendly no-op; otherwise the exact
 // snippet to add is printed as a manual step.
 //
 // Like `add piece`, the app root is the walk-up root, not the working
 // directory: running `puzzle add tailwind` from app/ used to write
-// app/puzzle.config.js, which the compiler never loads (it reads the project
+// app/puzzle.json, which the compiler never loads (it reads the project
 // root's config), so the command reported success and changed nothing.
 func addTailwind(w io.Writer, out *ui.Printer, dir string) error {
 	root := tailwindRoot(dir)
@@ -322,8 +309,12 @@ func addTailwind(w io.Writer, out *ui.Printer, dir string) error {
 		return fmt.Errorf("checking for %s: %w", config.ConfigFileName, statErr)
 	}
 
-	// No config file: write the canonical one.
-	if err := os.WriteFile(configPath, []byte(canonicalTailwindConfig), 0o644); err != nil {
+	// No puzzle.json: write the canonical one, unless a config from before 0.12 is
+	// still waiting to be moved.
+	if _, err := config.LoadConfig(root); err != nil {
+		return err
+	}
+	if err := os.WriteFile(configPath, []byte(tailwindConfig), 0o644); err != nil {
 		return fmt.Errorf("writing %s: %w", config.ConfigFileName, err)
 	}
 	fmt.Fprintf(w, "%s Wrote %s (Tailwind pipeline declared).\n",
@@ -342,7 +333,7 @@ func addTailwind(w io.Writer, out *ui.Printer, dir string) error {
 }
 
 // tailwindRoot resolves the app root for `add tailwind` the way addPieces does:
-// walk up from dir for package.json / puzzle.config.js. Unlike `add piece` this
+// walk up from dir for package.json / puzzle.json. Unlike `add piece` this
 // is best-effort — a directory with no project marker anywhere above it is not
 // an error, it is the bootstrap case (`puzzle add tailwind` in a bare directory
 // still writes the config where the user is standing).
@@ -358,8 +349,7 @@ func tailwindRoot(dir string) string {
 	return root
 }
 
-// addTailwindExisting handles the "config already present" case: load it (D3 —
-// via node, never parsed in Go) and either no-op or print the manual snippet.
+// addTailwindExisting handles the "config already present" case: load it and either no-op or print the manual snippet.
 func addTailwindExisting(w io.Writer, out *ui.Printer, dir string) error {
 	cfg, err := config.LoadConfig(dir)
 	if err != nil {
@@ -374,7 +364,7 @@ func addTailwindExisting(w io.Writer, out *ui.Printer, dir string) error {
 	fmt.Fprintf(w, "%s %s exists but does not declare Tailwind — manual step required.\n\n",
 		out.Yellow("!"), config.ConfigFileName)
 	fmt.Fprintf(w, "Add the Tailwind entry to styles.use in %s:\n\n%s\n\n",
-		config.ConfigFileName, tailwindConfigSnippet)
+		config.ConfigFileName, strings.TrimSpace(tailwindConfig))
 	fmt.Fprintf(w, "Then install the Tailwind CLI:\n\n  %s\n", out.Bold(npmInstallLine))
 	return nil
 }

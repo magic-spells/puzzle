@@ -17,7 +17,7 @@ Current terms. [[DOC-SPEC]] is authoritative.
 
 **adapter** — The opt-in server sync capability (`@magic-spells/puzzle/adapter`) plus each model's per-verb fetch functions or `endpoint` shorthand.
 
-**app root** — The directory holding `app/`, `puzzle.config.js` and `package.json`.
+**app root** — The directory holding `app/`, `puzzle.json` and `package.json`.
 
 **collection key / record key** — Store subscription identities for a whole model type or one primary-keyed record.
 
@@ -49,7 +49,7 @@ Current terms. [[DOC-SPEC]] is authoritative.
 
 **path routing** — The default router mode (real URL paths). Never call it "history" mode.
 
-**prerender** — Build-time execution and serialization of routes to HTML; never request-time SSR or hydration. `output: 'hybrid'` ships the pages plus the SPA, which takes over at navigation zero; `output: 'static'` ships pages with no router or `app.js`, each woken by a per-page `mountStatic` module.
+**prerender** — Build-time execution and serialization of routes to HTML; never request-time SSR or hydration. `"output": "hybrid"` ships the pages plus the SPA, which takes over at navigation zero; `"output": "static"` ships pages with no router or `app.js`, each woken by a per-page `mountStatic` module.
 
 **PuzzleApp / PuzzleView / PuzzleModel** — The app owner (config, context, router startup, lifecycle, teardown); the plain base class for views, layouts and components; the base class for schema-backed records.
 

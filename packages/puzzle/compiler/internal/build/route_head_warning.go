@@ -29,7 +29,7 @@ func warnDeadSPARouteMeta(root, mode string, w io.Writer) {
 	for _, usage := range findRouteHeadUsages(root) {
 		fmt.Fprintf(
 			w,
-			"%s:%d:%d: warning: route meta.%s has no effect with SPA output; set output: 'hybrid' or 'static' to emit managed head tags at build time\n",
+			"%s:%d:%d: warning: route meta.%s has no effect with SPA output; set \"output\" to \"hybrid\" or \"static\" to emit managed head tags at build time\n",
 			usage.file,
 			usage.line,
 			usage.column,
@@ -54,7 +54,7 @@ func warnUntranslatedRouteMeta(root string, i18n *config.I18n, w io.Writer) {
 		}
 		fmt.Fprintf(
 			w,
-			"%s:%d:%d: warning: route meta.%s is %s, but %s configures no i18n, so the page gets no %s — add i18n: { locales: ['en'], defaultLocale: 'en' } with app/locales/en.json, or write a plain string\n",
+			"%s:%d:%d: warning: route meta.%s is %s, but %s configures no i18n, so the page gets no %s — add \"i18n\": { \"locales\": [\"en\"], \"defaultLocale\": \"en\" } with app/locales/en.json, or write a plain string\n",
 			usage.file,
 			usage.line,
 			usage.column,

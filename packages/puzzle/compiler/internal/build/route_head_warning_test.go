@@ -39,7 +39,7 @@ func TestWarnDeadSPARouteMeta(t *testing.T) {
 			"app/routes.js:4:",
 			"warning:",
 			"meta.description",
-			"output: 'hybrid' or 'static'",
+			`"output" to "hybrid" or "static"`,
 		} {
 			if !strings.Contains(out.String(), want) {
 				t.Errorf("warning missing %q:\n%s", want, out.String())
@@ -95,8 +95,8 @@ func TestWarnUntranslatedRouteMeta(t *testing.T) {
   { path: '/x', meta: { title: { t: key } } },
 ];`
 	root := writeRoutesModule(t, "app/routes.js", routes)
-	fix := ", but puzzle.config.js configures no i18n, so the page gets no "
-	tail := " — add i18n: { locales: ['en'], defaultLocale: 'en' } with app/locales/en.json, or write a plain string"
+	fix := ", but puzzle.json configures no i18n, so the page gets no "
+	tail := " — add \"i18n\": { \"locales\": [\"en\"], \"defaultLocale\": \"en\" } with app/locales/en.json, or write a plain string"
 
 	t.Run("warns without i18n", func(t *testing.T) {
 		var out bytes.Buffer

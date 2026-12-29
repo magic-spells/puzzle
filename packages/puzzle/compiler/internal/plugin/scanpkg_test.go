@@ -386,7 +386,7 @@ func TestScanUsageFindsPuzzlePackagesUnderPlainParents(t *testing.T) {
 }
 
 // An app is not a dependency: a workspace sibling app linked into the shared
-// node_modules (it has a puzzle.config.js and lives outside node_modules)
+// node_modules (it has a puzzle.json and lives outside node_modules)
 // contributes nothing, and neither does it when a declaring workspace root
 // linked into node_modules is walked — app folders inside a counted package's
 // tree are skipped.
@@ -394,10 +394,10 @@ func TestScanUsageSkipsAppsLinkedAsPackages(t *testing.T) {
 	ws := writeApp(t, map[string]string{
 		"package.json":                      `{"name":"ws","dependencies":{"@magic-spells/puzzle":"*"}}`,
 		"packages/app-a/package.json":       `{"name":"app-a","dependencies":{"@magic-spells/puzzle":"*"}}`,
-		"packages/app-a/puzzle.config.js":   "export default {};\n",
+		"packages/app-a/puzzle.json":        `{}`,
 		"packages/app-a/app/views/Home.pzl": plainHome,
 		"packages/app-b/package.json":       `{"name":"app-b","dependencies":{"@magic-spells/puzzle":"*"}}`,
-		"packages/app-b/puzzle.config.js":   "export default {};\n",
+		"packages/app-b/puzzle.json":        `{}`,
 		"packages/app-b/app/views/Rich.pzl": kitMessage,
 	})
 	nm := filepath.Join(ws, "node_modules")
@@ -496,7 +496,7 @@ func TestScanUsageReadsAPackageRepoFromItsExampleApp(t *testing.T) {
 		"package.json":               peerManifest,
 		"src/Msg.pzl":                kitMessage,
 		"example/package.json":       `{"name":"example","dependencies":{"kit":"file:..","@magic-spells/puzzle":"*"}}`,
-		"example/puzzle.config.js":   "export default {};\n",
+		"example/puzzle.json":        `{}`,
 		"example/app/views/Home.pzl": plainHome,
 	})
 	symlink(t, "../..", filepath.Join(kit, "example", "node_modules", "kit"))
@@ -509,20 +509,20 @@ func TestScanUsageReadsAPackageRepoFromItsExampleApp(t *testing.T) {
 	}
 }
 
-// An installed package that ships a puzzle.config.js (for its own demo) is
+// An installed package that ships a puzzle.json (for its own demo) is
 // still a package: the app marker only counts outside node_modules.
 func TestScanUsageReadsInstalledPackageWithAConfig(t *testing.T) {
 	root := writeApp(t, map[string]string{
-		"app/views/Home.pzl":                plainHome,
-		"node_modules/kit/package.json":     peerManifest,
-		"node_modules/kit/puzzle.config.js": "export default {};\n",
-		"node_modules/kit/Msg.pzl":          kitMessage,
+		"app/views/Home.pzl":            plainHome,
+		"node_modules/kit/package.json": peerManifest,
+		"node_modules/kit/puzzle.json":  `{}`,
+		"node_modules/kit/Msg.pzl":      kitMessage,
 	})
 	usage, err := ScanUsage(root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !usage.HasRawHTML || !usage.Formatters["currency"] {
-		t.Errorf("an installed package with a puzzle.config.js was skipped: %+v", usage)
+		t.Errorf("an installed package with a puzzle.json was skipped: %+v", usage)
 	}
 }

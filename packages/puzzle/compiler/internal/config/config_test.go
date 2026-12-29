@@ -1,15 +1,15 @@
 package config
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// writeConfig writes a puzzle.config.js into a fresh temp app root.
+// writeConfig writes a puzzle.json into a fresh temp app root.
 func writeConfig(t *testing.T, body string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -19,31 +19,8 @@ func writeConfig(t *testing.T, body string) string {
 	return root
 }
 
-// writeConfigIn writes a puzzle.config.js into a named subdirectory of a fresh
-// temp root, so the project path can contain characters (like '#' or '%') that a
-// bare t.TempDir() never produces.
-func writeConfigIn(t *testing.T, dirName, body string) string {
-	t.Helper()
-	root := filepath.Join(t.TempDir(), dirName)
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, ConfigFileName), []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
-
-// requireNode skips a test when node is not on PATH — reading a config needs it.
-func requireNode(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node not on PATH")
-	}
-}
-
 func TestLoadConfigNoFile(t *testing.T) {
-	// No puzzle.config.js: zero-config defaults, no node invocation, no error.
+	// No puzzle.json: zero-config defaults, no error.
 	cfg, err := LoadConfig(t.TempDir())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -60,8 +37,7 @@ func TestLoadConfigNoFile(t *testing.T) {
 }
 
 func TestLoadConfigValidTailwind(t *testing.T) {
-	requireNode(t)
-	root := writeConfig(t, "export default { styles: { use: ['tailwindcss'] } };\n")
+	root := writeConfig(t, `{ "styles": { "use": ["tailwindcss"] } }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -72,9 +48,8 @@ func TestLoadConfigValidTailwind(t *testing.T) {
 }
 
 func TestLoadConfigEmptyDefault(t *testing.T) {
-	requireNode(t)
 	// A config that exports nothing relevant is valid and enables nothing.
-	root := writeConfig(t, "export default {};\n")
+	root := writeConfig(t, `{}`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -85,22 +60,54 @@ func TestLoadConfigEmptyDefault(t *testing.T) {
 }
 
 func TestLoadConfigMalformed(t *testing.T) {
-	requireNode(t)
-	// A JS syntax error must surface as a clear load error, not a silent default.
-	root := writeConfig(t, "export default { styles: { use: [ };\n")
-	_, err := LoadConfig(root)
-	if err == nil {
-		t.Fatal("expected an error for malformed puzzle.config.js")
+	// The error points at the line and column, and names the JavaScript habits a
+	// moved config is likely to keep.
+	for _, tc := range []struct{ name, body, want string }{
+		{"unclosed", "{ \"styles\": { \"use\": [ };\n", `puzzle.json:1:24: invalid character '}'`},
+		{"comment", "{\n\t// note\n}\n", "puzzle.json:2:2: invalid character '/' looking for beginning of object key string (JSON has no comments)"},
+		{"single quotes", "{\n\t\"output\": 'static'\n}\n", `puzzle.json:2:12: invalid character '\''`},
+		{"trailing comma", "{\n\t\"output\": \"static\",\n}\n", "puzzle.json:3:1: invalid character '}' looking for beginning of object key string (JSON allows no trailing comma)"},
+		{"empty", "", "puzzle.json:1:1: unexpected end of JSON input"},
+		{"array", "[]", "puzzle.json must hold a JSON object; got array"},
+		{"wrong type", `{ "styles": "tailwindcss" }`, "puzzle.json: styles has the wrong type (string)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := LoadConfig(writeConfig(t, tc.body))
+			if err == nil || !strings.HasPrefix(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want prefix %q", err, tc.want)
+			}
+		})
 	}
-	if !strings.Contains(err.Error(), ConfigFileName) {
-		t.Errorf("error should name the config file, got: %v", err)
+}
+
+// A puzzle.config.js left from before 0.12 must not be silently ignored: the
+// app would lose Tailwind, its output mode and everything else it declares.
+func TestLoadConfigOldFile(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, oldConfigFileName), []byte("export default {};\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(root); err == nil || !strings.Contains(err.Error(), "move its settings to puzzle.json") {
+		t.Fatalf("error = %v, want the move message", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ConfigFileName), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(root); err != nil {
+		t.Fatalf("puzzle.json is present, got %v", err)
+	}
+}
+
+func TestLoadConfigByteOrderMark(t *testing.T) {
+	cfg, err := LoadConfig(writeConfig(t, "\ufeff{ \"output\": \"static\" }"))
+	if err != nil || cfg.Output != "static" {
+		t.Fatalf("output = %q, error %v", cfg.Output, err)
 	}
 }
 
 func TestLoadConfigObjectEntryNotInV1(t *testing.T) {
-	requireNode(t)
 	// The object form (the deferred Sass pipeline shape) is parsed and rejected.
-	root := writeConfig(t, "export default { styles: { use: [{ name: 'sass', input: './main.scss' }] } };\n")
+	root := writeConfig(t, `{ "styles": { "use": [{ "name": "sass", "input": "./main.scss" }] } }`)
 	_, err := LoadConfig(root)
 	if err == nil {
 		t.Fatal("expected a not-in-v1 error for an object styles.use entry")
@@ -114,9 +121,8 @@ func TestLoadConfigObjectEntryNotInV1(t *testing.T) {
 }
 
 func TestLoadConfigNonTailwindStringNotInV1(t *testing.T) {
-	requireNode(t)
 	// A recognized-but-deferred string entry names itself in the error.
-	root := writeConfig(t, "export default { styles: { use: ['postcss'] } };\n")
+	root := writeConfig(t, `{ "styles": { "use": ["postcss"] } }`)
 	_, err := LoadConfig(root)
 	if err == nil {
 		t.Fatal("expected a not-in-v1 error for a non-tailwind string entry")
@@ -127,7 +133,6 @@ func TestLoadConfigNonTailwindStringNotInV1(t *testing.T) {
 }
 
 func TestLoadConfigDropConsole(t *testing.T) {
-	requireNode(t)
 	// Explicit boolean values parse and are readable via DropConsole().
 	tests := []struct {
 		name string
@@ -136,12 +141,12 @@ func TestLoadConfigDropConsole(t *testing.T) {
 	}{
 		{
 			name: "false opts out",
-			body: "export default { build: { dropConsole: false } };\n",
+			body: `{ "build": { "dropConsole": false } }`,
 			want: false,
 		},
 		{
 			name: "true opts in",
-			body: "export default { build: { dropConsole: true } };\n",
+			body: `{ "build": { "dropConsole": true } }`,
 			want: true,
 		},
 	}
@@ -160,10 +165,9 @@ func TestLoadConfigDropConsole(t *testing.T) {
 }
 
 func TestLoadConfigDropConsoleDefaultsTrue(t *testing.T) {
-	requireNode(t)
 	// build.dropConsole absent (build block omitted entirely) defaults to true —
 	// the v1 behavior of stripping console.* from production bundles.
-	root := writeConfig(t, "export default { styles: { use: ['tailwindcss'] } };\n")
+	root := writeConfig(t, `{ "styles": { "use": ["tailwindcss"] } }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -184,55 +188,9 @@ func TestLoadConfigNoFileDropConsoleDefaultsTrue(t *testing.T) {
 	}
 }
 
-func TestLoadConfigPathWithHash(t *testing.T) {
-	requireNode(t)
-	// A '#' in the project path used to truncate the file: URL (ERR_MODULE_NOT_FOUND);
-	// node's pathToFileURL now percent-encodes it, so the config still loads.
-	root := writeConfigIn(t, "proj#1", "export default { styles: { use: ['tailwindcss'] } };\n")
-	cfg, err := LoadConfig(root)
-	if err != nil {
-		t.Fatalf("unexpected error loading config under a '#' path: %v", err)
-	}
-	if !cfg.TailwindEnabled() {
-		t.Fatalf("expected Tailwind enabled, got Styles.Use=%v", cfg.Styles.Use)
-	}
-}
-
-func TestLoadConfigPathWithPercent(t *testing.T) {
-	requireNode(t)
-	// A '%' in the project path used to throw URIError in fileURLToPath; pathToFileURL
-	// percent-encodes it, so the config still loads.
-	root := writeConfigIn(t, "proj%20x", "export default { styles: { use: ['tailwindcss'] } };\n")
-	cfg, err := LoadConfig(root)
-	if err != nil {
-		t.Fatalf("unexpected error loading config under a '%%' path: %v", err)
-	}
-	if !cfg.TailwindEnabled() {
-		t.Fatalf("expected Tailwind enabled, got Styles.Use=%v", cfg.Styles.Use)
-	}
-}
-
-func TestLoadConfigIgnoresStrayStdout(t *testing.T) {
-	requireNode(t)
-	// A config (or a module it imports) that logs to stdout must not corrupt the
-	// JSON payload: the sentinel transport reads only the config JSON.
-	body := "console.log('noise from the config');\n" +
-		"console.log(JSON.stringify({ looks: 'like config but is not' }));\n" +
-		"export default { styles: { use: ['tailwindcss'] } };\n"
-	root := writeConfig(t, body)
-	cfg, err := LoadConfig(root)
-	if err != nil {
-		t.Fatalf("unexpected error with stray stdout logging: %v", err)
-	}
-	if !cfg.TailwindEnabled() {
-		t.Fatalf("expected Tailwind enabled despite stray logging, got Styles.Use=%v", cfg.Styles.Use)
-	}
-}
-
 func TestLoadConfigDropConsoleNonBooleanRejected(t *testing.T) {
-	requireNode(t)
 	// A non-boolean build.dropConsole is rejected with a message naming the key.
-	root := writeConfig(t, "export default { build: { dropConsole: 'no' } };\n")
+	root := writeConfig(t, `{ "build": { "dropConsole": "no" } }`)
 	_, err := LoadConfig(root)
 	if err == nil {
 		t.Fatal("expected an error for a non-boolean build.dropConsole")
@@ -246,8 +204,7 @@ func TestLoadConfigDropConsoleNonBooleanRejected(t *testing.T) {
 }
 
 func TestLoadConfigSourceMap(t *testing.T) {
-	requireNode(t)
-	root := writeConfig(t, "export default { build: { sourceMap: true } };\n")
+	root := writeConfig(t, `{ "build": { "sourceMap": true } }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -258,8 +215,7 @@ func TestLoadConfigSourceMap(t *testing.T) {
 }
 
 func TestLoadConfigSourceMapNonBooleanRejected(t *testing.T) {
-	requireNode(t)
-	root := writeConfig(t, "export default { build: { sourceMap: 'yes' } };\n")
+	root := writeConfig(t, `{ "build": { "sourceMap": "yes" } }`)
 	_, err := LoadConfig(root)
 	if err == nil {
 		t.Fatal("expected an error for a non-boolean build.sourceMap")
@@ -270,10 +226,9 @@ func TestLoadConfigSourceMapNonBooleanRejected(t *testing.T) {
 }
 
 func TestLoadConfigSplitting(t *testing.T) {
-	requireNode(t)
 
 	t.Run("absent means false", func(t *testing.T) {
-		cfg, err := LoadConfig(writeConfig(t, "export default {};\n"))
+		cfg, err := LoadConfig(writeConfig(t, `{}`))
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -286,7 +241,7 @@ func TestLoadConfigSplitting(t *testing.T) {
 	})
 
 	t.Run("null means unset", func(t *testing.T) {
-		cfg, err := LoadConfig(writeConfig(t, "export default { build: { splitting: null } };\n"))
+		cfg, err := LoadConfig(writeConfig(t, `{ "build": { "splitting": null } }`))
 		if err != nil {
 			t.Fatalf("a null value should be treated as unset, got error: %v", err)
 		}
@@ -299,7 +254,7 @@ func TestLoadConfigSplitting(t *testing.T) {
 	})
 
 	t.Run("explicit true", func(t *testing.T) {
-		cfg, err := LoadConfig(writeConfig(t, "export default { build: { splitting: true } };\n"))
+		cfg, err := LoadConfig(writeConfig(t, `{ "build": { "splitting": true } }`))
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -309,7 +264,7 @@ func TestLoadConfigSplitting(t *testing.T) {
 	})
 
 	t.Run("explicit false", func(t *testing.T) {
-		cfg, err := LoadConfig(writeConfig(t, "export default { build: { splitting: false } };\n"))
+		cfg, err := LoadConfig(writeConfig(t, `{ "build": { "splitting": false } }`))
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -322,7 +277,7 @@ func TestLoadConfigSplitting(t *testing.T) {
 	})
 
 	t.Run("non-boolean rejected", func(t *testing.T) {
-		_, err := LoadConfig(writeConfig(t, "export default { build: { splitting: 'yes' } };\n"))
+		_, err := LoadConfig(writeConfig(t, `{ "build": { "splitting": "yes" } }`))
 		if err == nil {
 			t.Fatal("expected an error for a non-boolean build.splitting")
 		}
@@ -343,20 +298,19 @@ func TestLoadConfigHashNames(t *testing.T) {
 		}
 	})
 
-	requireNode(t)
 	for _, tt := range []struct {
 		name string
 		body string
 		want bool
 		set  bool
 	}{
-		{name: "absent means true", body: "export default {};\n", want: true},
-		{name: "absent with splitting true", body: "export default { build: { splitting: true } };\n", want: true},
-		{name: "absent ignores splitting false", body: "export default { build: { splitting: false } };\n", want: true},
-		{name: "null means unset", body: "export default { build: { hashNames: null } };\n", want: true},
-		{name: "explicit false without splitting", body: "export default { build: { hashNames: false } };\n", set: true},
-		{name: "explicit true without splitting", body: "export default { build: { hashNames: true } };\n", want: true, set: true},
-		{name: "explicit false overrides splitting", body: "export default { build: { splitting: true, hashNames: false } };\n", set: true},
+		{name: "absent means true", body: `{}`, want: true},
+		{name: "absent with splitting true", body: `{ "build": { "splitting": true } }`, want: true},
+		{name: "absent ignores splitting false", body: `{ "build": { "splitting": false } }`, want: true},
+		{name: "null means unset", body: `{ "build": { "hashNames": null } }`, want: true},
+		{name: "explicit false without splitting", body: `{ "build": { "hashNames": false } }`, set: true},
+		{name: "explicit true without splitting", body: `{ "build": { "hashNames": true } }`, want: true, set: true},
+		{name: "explicit false overrides splitting", body: `{ "build": { "splitting": true, "hashNames": false } }`, set: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg, err := LoadConfig(writeConfig(t, tt.body))
@@ -376,9 +330,9 @@ func TestLoadConfigHashNames(t *testing.T) {
 	}
 
 	t.Run("non-boolean rejected", func(t *testing.T) {
-		for _, value := range []string{"'yes'", "1", "[]", "{}"} {
+		for _, value := range []string{`"yes"`, "1", "[]", "{}"} {
 			t.Run(value, func(t *testing.T) {
-				_, err := LoadConfig(writeConfig(t, "export default { build: { hashNames: "+value+" } };\n"))
+				_, err := LoadConfig(writeConfig(t, `{ "build": { "hashNames": `+value+` } }`))
 				if err == nil {
 					t.Fatal("expected an error for a non-boolean build.hashNames")
 				}
@@ -391,10 +345,9 @@ func TestLoadConfigHashNames(t *testing.T) {
 }
 
 func TestLoadConfigDevProxy(t *testing.T) {
-	requireNode(t)
 	// The string form is the target alone. The object form is Vite's; a key other
 	// than target and changeOrigin is ignored, like any unknown config key.
-	root := writeConfig(t, "export default { dev: { proxy: { '/api': 'http://localhost:3091', '/auth': { target: 'https://auth.test', changeOrigin: true }, '/ws': { target: 'http://localhost:3092', ws: true } } } };\n")
+	root := writeConfig(t, `{ "dev": { "proxy": { "/api": "http://localhost:3091", "/auth": { "target": "https://auth.test", "changeOrigin": true }, "/ws": { "target": "http://localhost:3092", "ws": true } } } }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -410,8 +363,7 @@ func TestLoadConfigDevProxy(t *testing.T) {
 }
 
 func TestLoadConfigDevProxyChangeOriginMustBeBoolean(t *testing.T) {
-	requireNode(t)
-	root := writeConfig(t, "export default { dev: { proxy: { '/api': { target: 'http://localhost:3091', changeOrigin: 'yes' } } } };\n")
+	root := writeConfig(t, `{ "dev": { "proxy": { "/api": { "target": "http://localhost:3091", "changeOrigin": "yes" } } } }`)
 	_, err := LoadConfig(root)
 	if err == nil || !strings.Contains(err.Error(), `dev.proxy changeOrigin for "/api" must be a boolean; got "yes"`) {
 		t.Fatalf("want the changeOrigin type error, got %v", err)
@@ -419,7 +371,6 @@ func TestLoadConfigDevProxyChangeOriginMustBeBoolean(t *testing.T) {
 }
 
 func TestLoadConfigNullBehavesAsUnset(t *testing.T) {
-	requireNode(t)
 	// A JSON null is "the key was not set", not "the key was set to the zero
 	// value": json.Unmarshal of null into a scalar is a no-op that returns no
 	// error, so a null used to leave dropConsole pointing at false (shipping every
@@ -430,27 +381,27 @@ func TestLoadConfigNullBehavesAsUnset(t *testing.T) {
 	}{
 		{
 			name: "dropConsole null",
-			body: "export default { build: { dropConsole: null } };\n",
+			body: `{ "build": { "dropConsole": null } }`,
 		},
 		{
 			name: "sourceMap null",
-			body: "export default { build: { sourceMap: null } };\n",
+			body: `{ "build": { "sourceMap": null } }`,
 		},
 		{
 			name: "output null",
-			body: "export default { output: null };\n",
+			body: `{ "output": null }`,
 		},
 		{
 			name: "all three null",
-			body: "export default { build: { dropConsole: null, sourceMap: null }, output: null };\n",
+			body: `{ "build": { "dropConsole": null, "sourceMap": null }, "output": null }`,
 		},
 		{
-			name: "proxy target undefined",
-			body: "export default { dev: { proxy: { '/api': undefined } } };\n",
+			name: "proxy target from an unset variable",
+			body: `{ "dev": { "proxy": { "/api": "${PUZZLE_TEST_UNSET}", "/auth": { "target": "${PUZZLE_TEST_UNSET}/auth" } } } }`,
 		},
 		{
 			name: "proxy target unset in either form",
-			body: "export default { dev: { proxy: { '/api': { target: undefined, changeOrigin: true }, '/auth': null } } };\n",
+			body: `{ "dev": { "proxy": { "/api": { "changeOrigin": true }, "/auth": null } } }`,
 		},
 	}
 	for _, tt := range tests {
@@ -479,10 +430,9 @@ func TestLoadConfigNullBehavesAsUnset(t *testing.T) {
 }
 
 func TestLoadConfigExplicitBooleansStillWinOverNull(t *testing.T) {
-	requireNode(t)
 	// The null handling must not swallow explicit values: false stays false and
 	// true stays true, alongside a null sibling.
-	root := writeConfig(t, "export default { build: { dropConsole: false, sourceMap: true }, output: null };\n")
+	root := writeConfig(t, `{ "build": { "dropConsole": false, "sourceMap": true }, "output": null }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -499,8 +449,7 @@ func TestLoadConfigExplicitBooleansStillWinOverNull(t *testing.T) {
 }
 
 func TestLoadConfigDevProxyPrefixMustStartWithSlash(t *testing.T) {
-	requireNode(t)
-	root := writeConfig(t, "export default { dev: { proxy: { api: 'http://localhost:3091' } } };\n")
+	root := writeConfig(t, `{ "dev": { "proxy": { "api": "http://localhost:3091" } } }`)
 	_, err := LoadConfig(root)
 	if err == nil {
 		t.Fatal("expected an error for a dev.proxy prefix without a leading slash")
@@ -511,12 +460,11 @@ func TestLoadConfigDevProxyPrefixMustStartWithSlash(t *testing.T) {
 }
 
 func TestLoadConfigDevProxyTargetMustBeAbsoluteHTTPURL(t *testing.T) {
-	requireNode(t)
 	// The object form's target follows the string form's rule, a non-string
 	// target fails it too, and the message shows the whole entry.
-	for _, entry := range []string{`'localhost:3091'`, `3091`, `{ target: 'localhost:3091' }`, `{ target: 3091 }`} {
+	for _, entry := range []string{`"localhost:3091"`, `3091`, `{ "target": "localhost:3091" }`, `{ "target": 3091 }`} {
 		t.Run(entry, func(t *testing.T) {
-			_, err := LoadConfig(writeConfig(t, "export default { dev: { proxy: { '/api': "+entry+" } } };\n"))
+			_, err := LoadConfig(writeConfig(t, `{ "dev": { "proxy": { "/api": `+entry+` } } }`))
 			if err == nil || !strings.Contains(err.Error(), `dev.proxy target for "/api" must be an absolute http or https URL; got `) {
 				t.Fatalf("want the target error, got %v", err)
 			}
@@ -525,13 +473,12 @@ func TestLoadConfigDevProxyTargetMustBeAbsoluteHTTPURL(t *testing.T) {
 }
 
 func TestLoadConfigDevProxyRootPrefixRejected(t *testing.T) {
-	requireNode(t)
 	// A root proxy hands the whole origin to the backend — app shell, bundles, and
 	// the live-reload stream included — and used to reach http.ServeMux as the
 	// empty pattern "", panicking `puzzle dev`. It is rejected here instead.
 	for _, prefix := range []string{"/", "//"} {
 		t.Run(prefix, func(t *testing.T) {
-			root := writeConfig(t, "export default { dev: { proxy: { '"+prefix+"': 'http://localhost:3091' } } };\n")
+			root := writeConfig(t, `{ "dev": { "proxy": { "`+prefix+`": "http://localhost:3091" } } }`)
 			_, err := LoadConfig(root)
 			if err == nil {
 				t.Fatal("expected an error for a root dev.proxy prefix")
@@ -547,10 +494,9 @@ func TestLoadConfigDevProxyRootPrefixRejected(t *testing.T) {
 }
 
 func TestLoadConfigDevProxyDuplicateAfterNormalizationRejected(t *testing.T) {
-	requireNode(t)
 	// '/api' and '/api/' name the same subtree; dev registers one normalized
 	// pattern per prefix, and the second registration would panic the ServeMux.
-	root := writeConfig(t, "export default { dev: { proxy: { '/api': 'http://localhost:3091', '/api/': 'http://localhost:3092' } } };\n")
+	root := writeConfig(t, `{ "dev": { "proxy": { "/api": "http://localhost:3091", "/api/": "http://localhost:3092" } } }`)
 	_, err := LoadConfig(root)
 	if err == nil {
 		t.Fatal("expected an error for two dev.proxy prefixes that normalize to the same route")
@@ -564,10 +510,9 @@ func TestLoadConfigDevProxyDuplicateAfterNormalizationRejected(t *testing.T) {
 }
 
 func TestLoadConfigDevProxyTrailingSlashAndSiblingsAccepted(t *testing.T) {
-	requireNode(t)
 	// A single trailing-slash prefix is fine, and distinct prefixes that merely
 	// share a parent are not duplicates.
-	root := writeConfig(t, "export default { dev: { proxy: { '/api/': 'http://localhost:3091', '/api-v2': 'http://localhost:3092', '/auth': 'https://auth.test' } } };\n")
+	root := writeConfig(t, `{ "dev": { "proxy": { "/api/": "http://localhost:3091", "/api-v2": "http://localhost:3092", "/auth": "https://auth.test" } } }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -581,9 +526,8 @@ func TestLoadConfigDevProxyTrailingSlashAndSiblingsAccepted(t *testing.T) {
 }
 
 func TestLoadConfigOutputStatic(t *testing.T) {
-	requireNode(t)
 	// output: 'static' is preserved for the build-mode resolver.
-	root := writeConfig(t, "export default { output: 'static' };\n")
+	root := writeConfig(t, `{ "output": "static" }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -594,9 +538,8 @@ func TestLoadConfigOutputStatic(t *testing.T) {
 }
 
 func TestLoadConfigOutputHybrid(t *testing.T) {
-	requireNode(t)
 	// output: 'hybrid' is preserved for the build-mode resolver.
-	root := writeConfig(t, "export default { output: 'hybrid' };\n")
+	root := writeConfig(t, `{ "output": "hybrid" }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -607,10 +550,9 @@ func TestLoadConfigOutputHybrid(t *testing.T) {
 }
 
 func TestLoadConfigOutputInvalidNamesBothModes(t *testing.T) {
-	requireNode(t)
 	// The rejection message for an unsupported value must name BOTH allowed modes
 	// so the door to the renamed 'hybrid' is discoverable.
-	root := writeConfig(t, "export default { output: 'server' };\n")
+	root := writeConfig(t, `{ "output": "server" }`)
 	_, err := LoadConfig(root)
 	if err == nil {
 		t.Fatal("expected an error for an unsupported output value")
@@ -621,9 +563,8 @@ func TestLoadConfigOutputInvalidNamesBothModes(t *testing.T) {
 }
 
 func TestLoadConfigOutputAbsentDefaultsSPA(t *testing.T) {
-	requireNode(t)
 	// No output key: the empty value selects the default SPA build.
-	root := writeConfig(t, "export default {};\n")
+	root := writeConfig(t, `{}`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -634,10 +575,9 @@ func TestLoadConfigOutputAbsentDefaultsSPA(t *testing.T) {
 }
 
 func TestLoadConfigOutputInvalidValueRejected(t *testing.T) {
-	requireNode(t)
 	// Any value other than 'static' is rejected with a message naming the
 	// allowed value.
-	root := writeConfig(t, "export default { output: 'server' };\n")
+	root := writeConfig(t, `{ "output": "server" }`)
 	_, err := LoadConfig(root)
 	if err == nil {
 		t.Fatal("expected an error for an unsupported output value")
@@ -651,9 +591,8 @@ func TestLoadConfigOutputInvalidValueRejected(t *testing.T) {
 }
 
 func TestLoadConfigOutputNonStringRejected(t *testing.T) {
-	requireNode(t)
 	// A non-string output (e.g. true) is rejected, naming the key.
-	root := writeConfig(t, "export default { output: true };\n")
+	root := writeConfig(t, `{ "output": true }`)
 	_, err := LoadConfig(root)
 	if err == nil {
 		t.Fatal("expected an error for a non-string output")
@@ -664,9 +603,7 @@ func TestLoadConfigOutputNonStringRejected(t *testing.T) {
 }
 
 func TestLoadConfigEnv(t *testing.T) {
-	requireNode(t)
-	t.Setenv("PUZZLE_TEST_API_URL", "https://api.example")
-	root := writeConfig(t, `export default { env: { API_URL: process.env.PUZZLE_TEST_API_URL, BETA: false, LIMIT: 3.5, $key: '', café: true, ['__proto__']: 'literal' } };`)
+	root := writeConfig(t, `{ "env": { "API_URL": "https://api.example", "BETA": false, "LIMIT": 3.5, "$key": "", "café": true, "__proto__": "literal" } }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatal(err)
@@ -678,11 +615,82 @@ func TestLoadConfigEnv(t *testing.T) {
 	}
 }
 
+// TestLoadConfigPlaceholders covers ${NAME} and ${NAME:-default} in the three
+// places that take them: env, dev.proxy targets and site.
+func TestLoadConfigPlaceholders(t *testing.T) {
+	t.Setenv("PUZZLE_TEST_URL", "https://api.example")
+	t.Setenv("PUZZLE_TEST_EMPTY", "")
+	t.Setenv("PUZZLE_TEST_QUOTE", `a "b" ${PUZZLE_TEST_URL}`)
+	cfg, err := LoadConfig(writeConfig(t, `{
+		"site": "${PUZZLE_TEST_UNSET:-https://example.com}",
+		"env": {
+			"SET": "${PUZZLE_TEST_URL}",
+			"SET_WITH_DEFAULT": "${PUZZLE_TEST_URL:-http://localhost:3000}",
+			"DEFAULT": "${PUZZLE_TEST_UNSET:-http://localhost:3000}",
+			"EMPTY": "${PUZZLE_TEST_EMPTY}",
+			"EMPTY_WITH_DEFAULT": "${PUZZLE_TEST_EMPTY:-fallback}",
+			"EMPTY_DEFAULT": "${PUZZLE_TEST_UNSET:-}",
+			"INSIDE": "${PUZZLE_TEST_URL}/v1/${PUZZLE_TEST_UNSET:-users}",
+			"NOT_EXPANDED_TWICE": "${PUZZLE_TEST_QUOTE}",
+			"ESCAPED": "$${PUZZLE_TEST_URL}",
+			"PRICE": "$5 $HOME $$"
+		},
+		"dev": { "proxy": {
+			"/api": "${PUZZLE_TEST_URL}",
+			"/auth": { "target": "${PUZZLE_TEST_UNSET:-http://localhost:4000}" }
+		} }
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Site != "https://example.com" {
+		t.Errorf("site = %q", cfg.Site)
+	}
+	want := map[string]string{
+		"SET":                "https://api.example",
+		"SET_WITH_DEFAULT":   "https://api.example",
+		"DEFAULT":            "http://localhost:3000",
+		"EMPTY":              "",
+		"EMPTY_WITH_DEFAULT": "fallback",
+		"EMPTY_DEFAULT":      "",
+		"INSIDE":             "https://api.example/v1/users",
+		"NOT_EXPANDED_TWICE": `a "b" ${PUZZLE_TEST_URL}`,
+		"ESCAPED":            "${PUZZLE_TEST_URL}",
+		"PRICE":              "$5 $HOME $$",
+	}
+	for key, value := range want {
+		var got string
+		if err := json.Unmarshal(cfg.Env[key], &got); err != nil || got != value {
+			t.Errorf("env.%s = %s, want %q", key, cfg.Env[key], value)
+		}
+	}
+	proxy := map[string]Proxy{"/api": {Target: "https://api.example"}, "/auth": {Target: "http://localhost:4000"}}
+	if !maps.Equal(cfg.Dev.Proxy, proxy) {
+		t.Errorf("dev.proxy = %+v, want %+v", cfg.Dev.Proxy, proxy)
+	}
+}
+
+func TestLoadConfigPlaceholderErrors(t *testing.T) {
+	for _, tc := range []struct{ name, body, want string }{
+		{"unset env", `{ "env": { "API_URL": "${PUZZLE_TEST_UNSET}" } }`, `puzzle.json: env.API_URL reads PUZZLE_TEST_UNSET, but that environment variable is not set; set it, or give a default with "${PUZZLE_TEST_UNSET:-default}"`},
+		{"unset site", `{ "site": "${PUZZLE_TEST_UNSET}" }`, "puzzle.json: site reads PUZZLE_TEST_UNSET, but that environment variable is not set"},
+		{"unclosed", `{ "env": { "API_URL": "${API_URL" } }`, "puzzle.json: env.API_URL has a malformed placeholder"},
+		{"bad name", `{ "env": { "API_URL": "${api-url}" } }`, "puzzle.json: env.API_URL has a malformed placeholder"},
+		{"?? is not the spelling", `{ "dev": { "proxy": { "/api": "${API_URL ?? 'x'}" } } }`, `puzzle.json: dev.proxy target for "/api" has a malformed placeholder`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := LoadConfig(writeConfig(t, tc.body))
+			if err == nil || !strings.HasPrefix(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want prefix %q", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestLoadConfigEnvUnset(t *testing.T) {
-	requireNode(t)
-	for _, env := range []string{"null", "undefined", "{}"} {
+	for _, env := range []string{"null", "{}"} {
 		t.Run(env, func(t *testing.T) {
-			cfg, err := LoadConfig(writeConfig(t, "export default {env: "+env+"};"))
+			cfg, err := LoadConfig(writeConfig(t, `{ "env": `+env+` }`))
 			if err != nil || len(cfg.Env) != 0 {
 				t.Fatalf("env = %v, error %v; want no env values", cfg.Env, err)
 			}
@@ -691,29 +699,20 @@ func TestLoadConfigEnvUnset(t *testing.T) {
 }
 
 func TestLoadConfigEnvInvalid(t *testing.T) {
-	requireNode(t)
-	t.Setenv("PUZZLE_TEST_MISSING_ENV", "")
-	if err := os.Unsetenv("PUZZLE_TEST_MISSING_ENV"); err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct{ name, env, want string }{
-		{"bad-key", `{'API-URL': 'x'}`, `env key "API-URL" must be a JavaScript identifier`},
-		{"empty-key", `{'': 'x'}`, `env key "" must be a JavaScript identifier`},
-		{"digit-key", `{'1KEY': 'x'}`, `env key "1KEY" must be a JavaScript identifier`},
+		{"bad-key", `{ "API-URL": "x" }`, `env key "API-URL" must be a JavaScript identifier`},
+		{"empty-key", `{ "": "x" }`, `env key "" must be a JavaScript identifier`},
+		{"digit-key", `{ "1KEY": "x" }`, `env key "1KEY" must be a JavaScript identifier`},
 		{"array", `[]`, "env must be a flat object of strings, numbers or booleans; got []"},
-		{"string", `'x'`, `env must be a flat object of strings, numbers or booleans; got "x"`},
+		{"string", `"x"`, `env must be a flat object of strings, numbers or booleans; got "x"`},
 		{"number", `3`, "env must be a flat object of strings, numbers or booleans; got 3"},
 		{"boolean", `false`, "env must be a flat object of strings, numbers or booleans; got false"},
-		{"nested", `{KEY: { nested: true }}`, `env.KEY must be a string, number or boolean; got {"nested":true}`},
-		{"array-value", `{KEY: []}`, "env.KEY must be a string, number or boolean; got []"},
-		{"null-value", `{KEY: null}`, "env.KEY must be a string, number or boolean; got null"},
-		{"undefined-value", `{KEY: undefined}`, "env.KEY must be a string, number or boolean; got null"},
-		{"unset-env", `{API_URL: process.env.PUZZLE_TEST_MISSING_ENV}`, "env.API_URL must be a string, number or boolean; got null"},
-		{"nan", `{KEY: NaN}`, "env.KEY must be a string, number or boolean; got null"},
-		{"infinity", `{KEY: Infinity}`, "env.KEY must be a string, number or boolean; got null"},
+		{"nested", `{ "KEY": { "nested": true } }`, `env.KEY must be a string, number or boolean; got {"nested":true}`},
+		{"array-value", `{ "KEY": [] }`, "env.KEY must be a string, number or boolean; got []"},
+		{"null-value", `{ "KEY": null }`, "env.KEY must be a string, number or boolean; got null"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := LoadConfig(writeConfig(t, "export default {env: "+tc.env+"};"))
+			_, err := LoadConfig(writeConfig(t, `{ "env": `+tc.env+` }`))
 			if want := ConfigFileName + ": " + tc.want; err == nil || err.Error() != want {
 				t.Fatalf("error = %v, want %q", err, want)
 			}

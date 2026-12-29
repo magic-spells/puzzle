@@ -63,15 +63,15 @@ Two walks feed one `Usage`:
   just `app/`). Prunes `node_modules` and dot-directories at any depth,
   `dist`/`build`/`vendor` only directly under the root, and any folder named
   `app` outside root/app (another project's source, such as tutorial
-  workspaces kept beside a site, which often have no `puzzle.config.js` of
+  workspaces kept beside a site, which often have no `puzzle.json` of
   their own: their `t` calls raised the i18n warning and their functions
-  reached this app's bundle; 0.11.1). A `puzzle.config.js` marker was
+  reached this app's bundle; 0.11.1). A `puzzle.json` marker was
   rejected because tutorial overlays carry only an `app/` folder. One
   predicate, `skipScanDir`, decides all of it.
 - **Package walk** (`plugin/scanpkg.go`): the `.pzl` files of installed packages
   whose `package.json` lists `@magic-spells/puzzle` in `peerDependencies` or
   `dependencies`. Puzzle itself and apps (the scan root, or a directory outside
-  every `node_modules` holding a `puzzle.config.js`) never count. It searches
+  every `node_modules` holding a `puzzle.json`) never count. It searches
   the `node_modules` under the root and each ancestor, every package's nested
   `node_modules`, and the one beside a linked package's real directory; visits
   by real path; reads one manifest per package root and nothing else of an
@@ -132,7 +132,7 @@ word). A plugin with no `Usage` (focused callers) runs no check.
 ## Alternatives rejected
 
 - **A virtual features manifest (D31's shape)** — each feature is one boolean.
-- **`puzzle.config.js` feature flags** — users must know them; a miss is silent
+- **`puzzle.json` feature flags** — users must know them; a miss is silent
   bloat or breakage.
 - **Scanning all of `node_modules`** — thousands of packages, plus test
   fixtures and runtime JS that would trip the lazy regex.

@@ -5,7 +5,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -121,7 +120,7 @@ func exampleRoot(t *testing.T) string {
 func TestBuildExample(t *testing.T) {
 	root := exampleRoot(t)
 
-	// The example declares the Tailwind pipeline (puzzle.config.js), which is
+	// The example declares the Tailwind pipeline (puzzle.json), which is
 	// unavailable in most CI/offline environments. Inject a fake runner so the
 	// test exercises composition, not the real toolchain, and can assert the
 	// Tailwind layer lands ahead of the collected <style> blocks.
@@ -130,7 +129,7 @@ func TestBuildExample(t *testing.T) {
 		t.Fatalf("Build failed: %v", err)
 	}
 	if !fake.called {
-		t.Error("expected the Tailwind runner to be invoked (puzzle.config.js declares it)")
+		t.Error("expected the Tailwind runner to be invoked (puzzle.json declares it)")
 	}
 
 	dist := filepath.Join(root, "dist")
@@ -1062,12 +1061,9 @@ func TestBuildDefaultOmitsSourceMap(t *testing.T) {
 }
 
 func TestBuildSourceMapTrueEmitsLinkedMap(t *testing.T) {
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node not on PATH")
-	}
 	root := writeConsoleFixture(t)
-	if err := os.WriteFile(filepath.Join(root, "puzzle.config.js"),
-		[]byte("export default { build: { sourceMap: true } };\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "puzzle.json"),
+		[]byte(`{ "build": { "sourceMap": true } }`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := Build(root, Options{Development: false}); err != nil {
@@ -1088,8 +1084,8 @@ func TestBuildStaticSourceMapSetting(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := writeSSGFixture(t, baseSSGFixture())
 			if tt.sourceMap {
-				if err := os.WriteFile(filepath.Join(root, "puzzle.config.js"),
-					[]byte("export default { build: { sourceMap: true } };\n"), 0o644); err != nil {
+				if err := os.WriteFile(filepath.Join(root, "puzzle.json"),
+					[]byte(`{ "build": { "sourceMap": true } }`), 0o644); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -1102,7 +1098,7 @@ func TestBuildStaticSourceMapSetting(t *testing.T) {
 }
 
 // TestBuildDefaultStripsConsole confirms the unchanged default: a production
-// build with no puzzle.config.js drops console.* (api.DropConsole), so the
+// build with no puzzle.json drops console.* (api.DropConsole), so the
 // distinctive marker vanishes from the bundle.
 func TestBuildDefaultStripsConsole(t *testing.T) {
 	root := writeConsoleFixture(t)
@@ -1119,15 +1115,11 @@ func TestBuildDefaultStripsConsole(t *testing.T) {
 }
 
 // TestBuildDropConsoleFalseKeepsConsole proves build.dropConsole: false opts a
-// production build out of the console strip: the marker survives. Needs node to
-// evaluate puzzle.config.js.
+// production build out of the console strip: the marker survives.
 func TestBuildDropConsoleFalseKeepsConsole(t *testing.T) {
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node not on PATH")
-	}
 	root := writeConsoleFixture(t)
-	if err := os.WriteFile(filepath.Join(root, "puzzle.config.js"),
-		[]byte("export default { build: { dropConsole: false } };\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "puzzle.json"),
+		[]byte(`{ "build": { "dropConsole": false } }`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := Build(root, Options{Development: false}); err != nil {
@@ -1227,7 +1219,7 @@ func TestBuildProductionRunsTailwindMinified(t *testing.T) {
 	}
 }
 
-// TestBuildNoConfigSkipsRunner confirms an app with no puzzle.config.js never
+// TestBuildNoConfigSkipsRunner confirms an app with no puzzle.json never
 // touches the runner (or node).
 func TestBuildNoConfigSkipsRunner(t *testing.T) {
 	// A minimal temp app inside the repo so the runtime alias still resolves:
@@ -1251,7 +1243,7 @@ func TestBuildNoConfigSkipsRunner(t *testing.T) {
 		t.Fatalf("Build failed: %v", err)
 	}
 	if fake.called {
-		t.Error("runner must not be invoked when there is no puzzle.config.js")
+		t.Error("runner must not be invoked when there is no puzzle.json")
 	}
 	css, err := os.ReadFile(filepath.Join(root, "dist", "styles.css"))
 	if err != nil {
@@ -1572,7 +1564,7 @@ const lazyMarker = "LAZY_MARKER_XYZ"
 // parked on globalThis so neither tree-shaking nor minification can drop it. No
 // runtime import (the '@magic-spells/puzzle' alias need not resolve) and no
 // styles.use, mirroring writeConsoleFixture. cfg, when non-empty, is written as
-// puzzle.config.js.
+// puzzle.json.
 func writeSplitFixture(t *testing.T, cfg string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -1587,7 +1579,7 @@ export default 1;
 		"app/public/index.html": `<html><head><link rel="stylesheet" href="/styles.css"></head><body><script type="module" src="/app.js"></script></body></html>`,
 	}
 	if cfg != "" {
-		files["puzzle.config.js"] = cfg
+		files["puzzle.json"] = cfg
 	}
 	for rel, body := range files {
 		path := filepath.Join(root, filepath.FromSlash(rel))
@@ -1628,7 +1620,7 @@ func globChunks(t *testing.T, dir string) []string {
 // imported module out of app.js and into a hashed chunk under dist/chunks/.
 func TestSplittingEmitsLazyChunk(t *testing.T) {
 	requireNodeBin(t)
-	root := writeSplitFixture(t, "export default { build: { splitting: true } };\n")
+	root := writeSplitFixture(t, `{ "build": { "splitting": true } }`)
 	if err := Build(root, Options{Development: false}); err != nil {
 		t.Fatalf("Build failed: %v", err)
 	}
@@ -1660,9 +1652,9 @@ func TestSplittingOffByDefault(t *testing.T) {
 		cfg  string
 	}{
 		{name: "no config file"},
-		{name: "empty config", cfg: "export default {};\n"},
-		{name: "explicit false", cfg: "export default { build: { splitting: false } };\n"},
-		{name: "null means unset", cfg: "export default { build: { splitting: null } };\n"},
+		{name: "empty config", cfg: `{}`},
+		{name: "explicit false", cfg: `{ "build": { "splitting": false } }`},
+		{name: "null means unset", cfg: `{ "build": { "splitting": null } }`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.cfg != "" {
@@ -1695,11 +1687,11 @@ func TestLazyRouteBuildSplittingModes(t *testing.T) {
 		{
 			name:      "splitting on emits the route view as a chunk",
 			splitting: true,
-			config:    "export default { build: { splitting: true } };\n",
+			config:    `{ "build": { "splitting": true } }`,
 		},
 		{
 			name:   "splitting off inlines the route view",
-			config: "export default { build: { splitting: false } };\n",
+			config: `{ "build": { "splitting": false } }`,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1742,7 +1734,7 @@ func TestLazyRouteBuildSplittingModes(t *testing.T) {
 func TestStaticModeLeavesNoOrphanChunks(t *testing.T) {
 	requireStaticRuntime(t)
 	files := baseSSGFixture()
-	files["puzzle.config.js"] = "export default { build: { splitting: true }, output: 'static' };\n"
+	files["puzzle.json"] = `{ "build": { "splitting": true }, "output": "static" }`
 	files["app/lib/lazy.js"] = "export const marker = \"" + lazyMarker + "\";\n"
 	files["app/app.js"] = `import { PuzzleApp } from '@magic-spells/puzzle';
 import routes from './routes.js';
@@ -1771,7 +1763,7 @@ export default app;
 // same guard the reserved root-level output names get.
 func TestPublicChunksDirRejectedWhenSplitting(t *testing.T) {
 	requireNodeBin(t)
-	root := writeSplitFixture(t, "export default { build: { splitting: true } };\n")
+	root := writeSplitFixture(t, `{ "build": { "splitting": true } }`)
 	collision := filepath.Join(root, "app", "public", chunksDirName, "x.js")
 	if err := os.MkdirAll(filepath.Dir(collision), 0o755); err != nil {
 		t.Fatal(err)
@@ -2147,9 +2139,9 @@ func TestBuildMissingEntry(t *testing.T) {
 }
 
 // TestBuildOptionsConfigSkipsLoad proves Options.Config is used INSTEAD of
-// loading puzzle.config.js — not merged with it. The fixture's config file is
-// deliberately unloadable (it throws), which fails any build that reads it, so a
-// green build here is proof node was never spawned. The passed config's Tailwind
+// loading puzzle.json — not merged with it. The fixture's config file is
+// deliberately unloadable (not JSON), which fails any build that reads it, so a
+// green build here is proof it was never read. The passed config's Tailwind
 // declaration is honored, so the value really is the one in effect.
 func TestBuildOptionsConfigSkipsLoad(t *testing.T) {
 	root := t.TempDir()
@@ -2163,14 +2155,14 @@ func TestBuildOptionsConfigSkipsLoad(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(appDir, "public", "index.html"), []byte("<html><body></body></html>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "puzzle.config.js"),
-		[]byte("throw new Error('this config must never be loaded');\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "puzzle.json"),
+		[]byte("not JSON: this config must never be loaded"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	// Sanity: without Options.Config the same build fails on that config file.
 	if err := Build(root, Options{Development: true, Runner: &fakeRunner{}}); err == nil {
-		t.Fatal("expected a build with no Options.Config to fail on the throwing puzzle.config.js")
+		t.Fatal("expected a build with no Options.Config to fail on the unloadable puzzle.json")
 	}
 
 	var cfg config.Config
@@ -2341,16 +2333,16 @@ func TestProductionHashedNamesAndPreloads(t *testing.T) {
 		dev, hashed, preload bool
 	}{
 		{name: "default production", hashed: true},
-		{name: "opt out", cfg: `build: { hashNames: false }`},
-		{name: "split production", cfg: `build: { splitting: true }`, hashed: true, preload: true},
-		{name: "split opt out", cfg: `build: { splitting: true, hashNames: false }`, preload: true},
-		{name: "hash without splitting", cfg: `build: { hashNames: true }`, hashed: true},
-		{name: "development", cfg: `build: { splitting: true, hashNames: true }`, dev: true},
+		{name: "opt out", cfg: `"build": { "hashNames": false }`},
+		{name: "split production", cfg: `"build": { "splitting": true }`, hashed: true, preload: true},
+		{name: "split opt out", cfg: `"build": { "splitting": true, "hashNames": false }`, preload: true},
+		{name: "hash without splitting", cfg: `"build": { "hashNames": true }`, hashed: true},
+		{name: "development", cfg: `"build": { "splitting": true, "hashNames": true }`, dev: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := ""
 			if tt.cfg != "" {
-				cfg = "export default { " + tt.cfg + " };"
+				cfg = "{ " + tt.cfg + " }"
 			}
 			root := writeSplitFixture(t, cfg)
 			for name, source := range map[string]string{
@@ -2434,7 +2426,7 @@ func TestHashedShellFailuresPreserveDist(t *testing.T) {
 		{name: "no shell", missing: true, want: "build.hashNames: false"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			root := writeSplitFixture(t, `export default { build: { hashNames: true } };`)
+			root := writeSplitFixture(t, `{ "build": { "hashNames": true } }`)
 			if err := Build(root, Options{}); err != nil {
 				t.Fatal(err)
 			}
@@ -2479,7 +2471,7 @@ func TestDefaultHashFallsBackToFixedNames(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// A Tailwind layer makes the stylesheet non-empty: an app with no CSS
 			// never gets the styles.css warning (TestDefaultHashEmptyStylesheetIsQuiet).
-			root := writeSplitFixture(t, `export default { styles: { use: ['tailwindcss'] } };`)
+			root := writeSplitFixture(t, `{ "styles": { "use": ["tailwindcss"] } }`)
 			shell := filepath.Join(root, "app", "public", "index.html")
 			if tt.missing {
 				if err := os.Remove(shell); err != nil {
@@ -2584,8 +2576,8 @@ func TestPublicPagesFollowHashedNames(t *testing.T) {
 		name, cfg string
 		hashed    bool
 	}{
-		{name: "default keeps fixed names", cfg: `export default { styles: { use: ['tailwindcss'] } };`},
-		{name: "explicit true rewrites pages", cfg: `export default { styles: { use: ['tailwindcss'] }, build: { hashNames: true } };`, hashed: true},
+		{name: "default keeps fixed names", cfg: `{ "styles": { "use": ["tailwindcss"] } }`},
+		{name: "explicit true rewrites pages", cfg: `{ "styles": { "use": ["tailwindcss"] }, "build": { "hashNames": true } }`, hashed: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			root := writeSplitFixture(t, tt.cfg)
@@ -2645,8 +2637,8 @@ func TestNestedPublicPageKeepsItsOwnAssets(t *testing.T) {
 	requireNodeBin(t)
 	page := `<link rel="stylesheet" href="styles.css"><script src="app.js"></script>`
 	for _, cfg := range []string{
-		`export default { styles: { use: ['tailwindcss'] } };`,
-		`export default { styles: { use: ['tailwindcss'] }, build: { hashNames: true } };`,
+		`{ "styles": { "use": ["tailwindcss"] } }`,
+		`{ "styles": { "use": ["tailwindcss"] }, "build": { "hashNames": true } }`,
 	} {
 		t.Run(cfg, func(t *testing.T) {
 			root := writeSplitFixture(t, cfg)
@@ -2691,9 +2683,9 @@ func TestStaleShellAssetOnlyFailsExplicitHash(t *testing.T) {
 		wantErr          bool
 	}{
 		{name: "default", cfg: "", entry: `src="/app-[A-Z2-7]{8}\.js"`},
-		{name: "explicit true", cfg: `export default { build: { hashNames: true } };`, wantErr: true},
+		{name: "explicit true", cfg: `{ "build": { "hashNames": true } }`, wantErr: true},
 		// D181: false opts out of hashing, so splitting's shell rewrite stays lenient.
-		{name: "explicit false with splitting", cfg: `export default { build: { splitting: true, hashNames: false } };`, entry: `src="/app\.js"`},
+		{name: "explicit false with splitting", cfg: `{ "build": { "splitting": true, "hashNames": false } }`, entry: `src="/app\.js"`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			root := writeSplitFixture(t, tt.cfg)
@@ -2723,7 +2715,7 @@ func TestStaleShellAssetOnlyFailsExplicitHash(t *testing.T) {
 // that fails, and the last good dist/ survives.
 func TestShellWithoutHeadFailsWhenPreloadsNeeded(t *testing.T) {
 	requireNodeBin(t)
-	root := writeSplitFixture(t, `export default { build: { splitting: true } };`)
+	root := writeSplitFixture(t, `{ "build": { "splitting": true } }`)
 	for name, source := range map[string]string{
 		"app/app.js": `import { shared } from './lib/shared.js';
 globalThis.__shared = shared('entry');
@@ -2756,7 +2748,7 @@ globalThis.__loadLazy = () => import('./lib/lazy.js');`,
 
 func TestUnlinkedStylesheetIsHashed(t *testing.T) {
 	requireNodeBin(t)
-	root := writeSplitFixture(t, `export default { build: { hashNames: true } };`)
+	root := writeSplitFixture(t, `{ "build": { "hashNames": true } }`)
 	shell := `<head></head><script type="module" src="/app.js"></script>`
 	if err := os.WriteFile(filepath.Join(root, "app", "public", "index.html"), []byte(shell), 0o644); err != nil {
 		t.Fatal(err)
@@ -2775,7 +2767,7 @@ func TestUnlinkedStylesheetIsHashed(t *testing.T) {
 
 func TestHashedEntrySourceMap(t *testing.T) {
 	requireNodeBin(t)
-	root := writeSplitFixture(t, `export default { build: { hashNames: true, sourceMap: true } };`)
+	root := writeSplitFixture(t, `{ "build": { "hashNames": true, "sourceMap": true } }`)
 	if err := Build(root, Options{}); err != nil {
 		t.Fatal(err)
 	}
@@ -2791,7 +2783,7 @@ func TestHashedEntrySourceMap(t *testing.T) {
 
 func TestHashedNamesAreDeterministic(t *testing.T) {
 	requireNodeBin(t)
-	root := writeSplitFixture(t, `export default { build: { splitting: true } };`)
+	root := writeSplitFixture(t, `{ "build": { "splitting": true } }`)
 	if err := Build(root, Options{}); err != nil {
 		t.Fatal(err)
 	}
@@ -2807,7 +2799,7 @@ func TestHashedNamesAreDeterministic(t *testing.T) {
 
 func TestSplitShellWithoutRecognizedEntrySkipsPreloads(t *testing.T) {
 	requireNodeBin(t)
-	root := writeSplitFixture(t, `export default { build: { splitting: true, hashNames: false } };`)
+	root := writeSplitFixture(t, `{ "build": { "splitting": true, "hashNames": false } }`)
 	for name, source := range map[string]string{
 		"app/app.js":        `import { shared } from './lib/shared.js'; globalThis.value = shared('entry'); globalThis.load = () => import('./lib/lazy.js');`,
 		"app/lib/lazy.js":   `import { shared } from './shared.js'; export const value = shared('lazy');`,

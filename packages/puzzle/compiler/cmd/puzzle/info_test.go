@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,13 +10,6 @@ import (
 	"github.com/magic-spells/puzzle/compiler/internal/config"
 	"github.com/magic-spells/puzzle/compiler/internal/version"
 )
-
-func infoRequireNode(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node not on PATH")
-	}
-}
 
 func TestInfoOutputNoConfig(t *testing.T) {
 	dir := t.TempDir()
@@ -43,10 +35,9 @@ func TestInfoOutputNoConfig(t *testing.T) {
 }
 
 func TestInfoOutputTailwindConfig(t *testing.T) {
-	infoRequireNode(t)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, config.ConfigFileName),
-		[]byte("export default { styles: { use: ['tailwindcss'] } };\n"), 0o644); err != nil {
+		[]byte(`{ "styles": { "use": ["tailwindcss"] } }`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer

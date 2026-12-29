@@ -880,7 +880,7 @@ describe('the standard set (D174, D176 §4)', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const missing = new FormatterRegistry().getAll().__missing;
 		expect(missing('t')('cart.title')).toBe('cart.title');
-		expect(error.mock.calls[0][0]).toMatch(/^\[puzzle\] t\(\) needs translations — add i18n:/);
+		expect(error.mock.calls[0][0]).toMatch(/^\[puzzle\] t\(\) needs translations — add "i18n":/);
 	});
 });
 

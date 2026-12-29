@@ -162,7 +162,7 @@ retries. Full atomicity belongs to the staged pipelines.
 
 ## Config and resolution
 
-- `puzzle.config.js` loads once through a bounded Node process; Go never parses JS.
+- `puzzle.json` is strict JSON, read once in Go ([[DECISION-D26-TAILWIND-PIPELINE]]).
   Optional scalars (`build.dropConsole`, `build.sourceMap`, `build.splitting`,
   `build.hashNames`, `output`) go through `unset()`, which treats **JSON `null` as unset**
   — `json.Unmarshal` of `null` into a scalar is a silent no-op, so `dropConsole: null`

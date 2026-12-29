@@ -1702,7 +1702,7 @@ function pageDressing({ config, i18n, site, warnings, pages }) {
 	if (routed && !site) {
 		warnings.push(
 			"[puzzle] i18n.routing: 'prefix' without `site` — the hreflang alternates are root-relative, " +
-				"which search engines ignore; set site: 'https://example.com' in puzzle.config.js"
+				'which search engines ignore; set "site": "https://example.com" in puzzle.json'
 		);
 	}
 

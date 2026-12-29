@@ -1,0 +1,10 @@
+{
+	"styles": {
+		"use": ["tailwindcss"]
+	},
+	"i18n": {
+		"locales": ["en", "es", "pl"],
+		"defaultLocale": "en",
+		"routing": "prefix"
+	}
+}

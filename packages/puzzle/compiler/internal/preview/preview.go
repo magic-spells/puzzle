@@ -5,7 +5,7 @@
 // the artifact rather than the source.
 //
 // What "the way a host behaves" means is decided by the resolved output mode from
-// puzzle.config.js (D81), and that resolution lives in internal/serve so `puzzle
+// puzzle.json (D81), and that resolution lives in internal/serve so `puzzle
 // dev` answers static URLs identically:
 //
 //   - SPA: history-API fallback — anything that is not a file is index.html.
@@ -244,7 +244,7 @@ func shapeWarning(dist, mode string) string {
 	switch mode {
 	case serve.ModeStatic:
 		if appName != "" {
-			return fmt.Sprintf("dist/%s exists, but puzzle.config.js says output: 'static' (a static build emits no app.js) — "+
+			return fmt.Sprintf("dist/%s exists, but puzzle.json says output: 'static' (a static build emits no app.js) — "+
 				"serving as static; rebuild with `puzzle build` to preview the real output", appName)
 		}
 	default:
@@ -254,7 +254,7 @@ func shapeWarning(dist, mode string) string {
 				label = "output: 'hybrid'"
 			}
 			return fmt.Sprintf(
-				"dist/ has no app.js or app-<hash>.js, but puzzle.config.js selects %s (which ships an app entry) — "+
+				"dist/ has no app.js or app-<hash>.js, but puzzle.json selects %s (which ships an app entry) — "+
 					"serving anyway; rebuild with `puzzle build` to preview the real output", label)
 		}
 	}

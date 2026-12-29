@@ -50,6 +50,6 @@ more.
 ## Alternatives rejected
 
 - **Silent relocation** — leaves people staring at a stale tab.
-- **`strictPort` in `puzzle.config.js`** — a per-invocation concern; the flag
+- **`strictPort` in `puzzle.json`** — a per-invocation concern; the flag
   sits beside `--port`.
 - **Unbounded scan** — a wedged machine becomes a silent stall.

@@ -55,12 +55,12 @@ my-app/
 │   ├── styles/           # Tailwind entry + global CSS
 │   └── public/           # index.html + static files (copied to dist/)
 ├── tests/                # Vitest tests (*.test.js | *.test.ts)
-├── puzzle.config.js      # styles, i18n, dev proxy, output, build options
+├── puzzle.json           # styles, i18n, dev proxy, output, build options
 ├── vitest.config.js      # puzzle() plugin + jsdom, for npm test
 └── package.json
 ```
 
-`@/` resolves to `app/` in every module import, from any depth (`import PostCard from '@/components/PostCard.pzl'`); `puzzle init` writes the matching `paths` entry for editors. `{#svg '…'}` paths resolve against `app/assets/`. Styling is per-file `<style>` (optionally `scoped`) or Tailwind: `puzzle add tailwind` wires `styles: { use: ['tailwindcss'] }`. Every `<style>` block lands in the one global stylesheet, minified in production. CSS only one page needs goes in a file its view (or layout, or a component it uses) imports from `<script>`: `import './agency.css';`. With `output: 'static'` each page links its own sheet holding just the CSS its views import, in `puzzle build` and `puzzle dev` alike, so that CSS loads only on that page. A CSS file imported from `app.js` reaches no static page (the build warns); import it from a layout instead. [[DOC-APP-STRUCTURE]] has the layout rules.
+`@/` resolves to `app/` in every module import, from any depth (`import PostCard from '@/components/PostCard.pzl'`); `puzzle init` writes the matching `paths` entry for editors. `{#svg '…'}` paths resolve against `app/assets/`. Styling is per-file `<style>` (optionally `scoped`) or Tailwind: `puzzle add tailwind` wires `"styles": { "use": ["tailwindcss"] }`. Every `<style>` block lands in the one global stylesheet, minified in production. CSS only one page needs goes in a file its view (or layout, or a component it uses) imports from `<script>`: `import './agency.css';`. With `"output": "static"` each page links its own sheet holding just the CSS its views import, in `puzzle build` and `puzzle dev` alike, so that CSS loads only on that page. A CSS file imported from `app.js` reaches no static page (the build warns); import it from a layout instead. [[DOC-APP-STRUCTURE]] has the layout rules.
 
 ## App entry
 
@@ -316,16 +316,17 @@ Pass `models` to `mountView` for a view that reads the store, or boot the whole 
 
 ## Backends in dev
 
-```javascript
-// puzzle.config.js
-export default {
-	dev: {
-		proxy: {
-			'/api': 'http://localhost:3091',
-			'/cms': { target: 'https://cms.example.com', changeOrigin: true },
-		},
-	},
-};
+In `puzzle.json`:
+
+```json
+{
+	"dev": {
+		"proxy": {
+			"/api": "http://localhost:3091",
+			"/cms": { "target": "https://cms.example.com", "changeOrigin": true }
+		}
+	}
+}
 ```
 
 `puzzle dev` forwards `/api` and `/api/*` with the path unchanged, so the app can use `apiURL: ''` and stay same-origin. The backend gets the browser's `Host` header (`localhost:<dev port>`), which is what a local backend expects. A hosted backend behind a platform router, CDN or virtual host picks the site by `Host` and answers that with an error page (404, 403 or 421) or the wrong site; give it the object form with `changeOrigin: true` and it gets its own host instead, for requests and WebSocket upgrades alike. As in Vite, `changeOrigin` never touches `Origin`, so a backend that compares `Origin` with `Host` (Django's CSRF check, Rails' origin check, Go WebSocket servers) then rejects POSTs and WebSocket connects unless it is set to accept the dev origin: Django through `CSRF_TRUSTED_ORIGINS`, the Go WebSocket libraries through their origin options. Rails has no allowlist, so there only turning its origin check off helps. In Vite the string form also sets `changeOrigin`; here it does not, so a Vite string entry for a hosted API needs the object form. Only `target` and `changeOrigin` are read: Vite's `rewrite` and other options are ignored, and a path in the target URL is dropped. A prefix must start with `/` and cannot be the root. Restart after changing it; production builds ignore it.

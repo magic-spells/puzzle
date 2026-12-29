@@ -65,7 +65,7 @@ var (
 
 // Options describe one scaffold request.
 type Options struct {
-	// Root is the project root (holds package.json / puzzle.config.js).
+	// Root is the project root (holds package.json / puzzle.json).
 	Root string
 	// Kind is the file type to generate.
 	Kind Kind
@@ -457,21 +457,21 @@ func relOrAbs(root, p string) string {
 }
 
 // FindProjectRoot walks up from start (inclusive) until it finds a directory
-// holding package.json or puzzle.config.js, stopping at the filesystem root.
+// holding package.json or puzzle.json, stopping at the filesystem root.
 func FindProjectRoot(start string) (string, error) {
 	dir, err := filepath.Abs(start)
 	if err != nil {
 		return "", err
 	}
 	for {
-		for _, marker := range []string{"package.json", "puzzle.config.js"} {
+		for _, marker := range []string{"package.json", "puzzle.json"} {
 			if _, err := os.Stat(filepath.Join(dir, marker)); err == nil {
 				return dir, nil
 			}
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("not a Puzzle project (no package.json/puzzle.config.js found)")
+			return "", fmt.Errorf("not a Puzzle project (no package.json/puzzle.json found)")
 		}
 		dir = parent
 	}

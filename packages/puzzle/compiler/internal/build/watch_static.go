@@ -169,7 +169,7 @@ type StaticWatchBuilder struct {
 
 // StaticWatchOptions configure the static dev builder.
 type StaticWatchOptions struct {
-	// Config is the already-loaded puzzle.config.js. `puzzle dev` loads it once
+	// Config is the already-loaded puzzle.json. `puzzle dev` loads it once
 	// at startup and refuses to reload it mid-session, so the builder holds it
 	// for its lifetime — same contract as build.Options.Config.
 	Config config.Config

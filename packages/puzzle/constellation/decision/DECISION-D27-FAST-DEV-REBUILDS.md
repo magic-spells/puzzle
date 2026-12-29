@@ -40,7 +40,7 @@ Production `puzzle build` keeps [[DECISION-D26-TAILWIND-PIPELINE]]'s one-shot pa
 
 - No incremental context → warn and run a full `build.Build` per change.
 - Warm child fails to start or dies → log it and compose with one-shot Tailwind runs for the rest of the session.
-- Unreadable `puzzle.config.js` → one warning, zero-value defaults (no Tailwind, no `env`, no `dev.proxy`), advise a restart. The config is read once at startup; a live edit prints "restart to apply".
+- Unreadable `puzzle.json` → one warning, zero-value defaults (no Tailwind, no `env`, no `dev.proxy`), advise a restart. The config is read once at startup; a live edit prints "restart to apply".
 
 ## Gotchas
 - The v4 `--watch` CLI exits on stdin EOF, so the watcher holds a stdin pipe open for the child's lifetime.

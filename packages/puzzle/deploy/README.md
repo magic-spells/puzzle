@@ -23,7 +23,7 @@ puzzle add deploy netlify         # write the config for your build's output mod
 puzzle add deploy nginx --static  # pick the static template whatever the config says
 ```
 
-The template follows the `output` key in `puzzle.config.js`: none or `'hybrid'`
+The template follows the `output` key in `puzzle.json`: none or `'hybrid'`
 gets the SPA template, `'static'` the static one. `--static` and `--hybrid`
 choose instead, like the same flags on `puzzle build`. The command refuses to
 overwrite a file you already have unless you pass `--force` (`-f`), and running
@@ -142,10 +142,10 @@ overrides for that folder (`AllowOverride All`, or at least `FileInfo`).
 
 ## Things every host shares
 
-- **Environment values** (`env` in `puzzle.config.js`, read as
+- **Environment values** (`env` in `puzzle.json`, read as
   `import.meta.env.KEY`) are written into the JavaScript at build time. When
-  the host runs the build, set the variables your config reads from
-  `process.env` in the host's build settings. They are public: never put a
+  the host runs the build, set the variables your `"${NAME}"` placeholders
+  read in the host's build settings. They are public: never put a
   secret in `env`.
 - **A sub-path deploy** (`routerBase: '/app'`) needs the host's rules moved
   under that path: the fallback becomes `/app/index.html`, and the static 404
