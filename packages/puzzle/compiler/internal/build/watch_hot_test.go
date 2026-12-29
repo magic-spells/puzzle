@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // hotApp is a small SPA with one public stylesheet, built once.
@@ -191,5 +192,39 @@ func TestHotUpdateKeepsTheChunksAPageStillNames(t *testing.T) {
 	}
 	if after := chunks(); len(after) != 1 {
 		t.Fatalf("chunks = %v after a reload, want one", after)
+	}
+}
+
+// Saving empties the file and then writes it. A build that starts in between
+// must use the finished save: the empty file would reload the page.
+func TestHotUpdateReadsPastAnUnfinishedSave(t *testing.T) {
+	b, write := hotApp(t, WatchOptions{})
+	finish := func(text string) (home string, done chan struct{}) {
+		home = write("app/views/Home.pzl", "")
+		done = make(chan struct{})
+		go func() {
+			defer close(done)
+			time.Sleep(10 * time.Millisecond)
+			_ = os.WriteFile(home, []byte(hotHome("<h1>"+text+"</h1>", "", "")), 0o644)
+		}()
+		return home, done
+	}
+
+	home, done := finish("two")
+	modules, ok := b.HotUpdate([]string{home})
+	<-done
+	if !ok || len(modules) != 1 || !strings.Contains(modules[0].Code, "two") {
+		t.Fatalf("HotUpdate = %+v, %v", modules, ok)
+	}
+
+	// The next save is underway when the bundle behind that update runs.
+	home, done = finish("three")
+	res, err := b.Rebuild([]string{home})
+	<-done
+	if err != nil || res.NeedsReload {
+		t.Fatalf("Rebuild = %+v, %v", res, err)
+	}
+	if modules, ok = b.HotUpdate([]string{home}); !ok || len(modules) != 1 || !strings.Contains(modules[0].Code, "three") {
+		t.Fatalf("second HotUpdate = %+v, %v", modules, ok)
 	}
 }

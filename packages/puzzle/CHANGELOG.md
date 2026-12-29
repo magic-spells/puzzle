@@ -261,6 +261,8 @@ one is *not* a compile error; it silently builds a different product.
 
 - **A tab no longer misses a dev reload** that lands while it is loading or while
   the tab holding the live connection closes.
+- **`puzzle dev` no longer reads a `.pzl` file halfway through a save.** During
+  quick saves it could find the file empty, show a build error and reload.
 
 ## 0.11.1 — 2026-12-29
 

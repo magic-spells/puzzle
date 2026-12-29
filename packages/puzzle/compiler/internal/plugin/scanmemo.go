@@ -30,7 +30,6 @@ package plugin
 
 import (
 	"io/fs"
-	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -253,7 +252,7 @@ func mergeFileUsage(usage *Usage, fu fileUsage) {
 // never fail the scan (see ScanUsage for why over-inclusion is the safe
 // direction and a scan failure is not).
 func scanFileUsage(root, path string, allow map[string]bool) fileUsage {
-	src, err := os.ReadFile(path)
+	src, err := readSource(path)
 	if err != nil {
 		return fileUsage{}
 	}
