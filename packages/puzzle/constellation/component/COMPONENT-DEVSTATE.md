@@ -7,6 +7,8 @@ connections:
   - COMPONENT-STORE
   - COMPONENT-DEV-SERVER
   - DECISION-D57-HMR-STATE-RELOAD
+  - DECISION-D209-HOT-UPDATES
+  - FILE-HOT
   - DECISION-D100-DEVTOOLS-BRIDGE
   - FILE-DEVSTATE
   - FILE-DEVTOOLS
@@ -19,8 +21,8 @@ verified_sha: b1a93350122402e98eabda60cdda947c48136c14
 # Development reload state
 
 `client-runtime/devstate.js` implements the state-preserving full reload
-([[DECISION-D57-HMR-STATE-RELOAD]]). It is not module hot replacement: every
-successful dev rebuild reloads the new bundle (no stale closures or partial
+([[DECISION-D57-HMR-STATE-RELOAD]]) that every edit gets unless it only touches
+templates or styles: the page reloads the new bundle (no stale closures or partial
 graphs), and a one-shot sessionStorage blob carries state across.
 
 **Snapshot.** Right before `location.reload()`, the injected dev client calls
@@ -40,6 +42,13 @@ local view state is applied with `setState()` and each view then refreshes, so
 `data()`-derived keys see the restored state. Blobs are deleted before parsing,
 expire after 10 s (`MAX_AGE_MS`), and every step fails soft to a cold start. App
 persistence (localStorage) stays records-only.
+
+**Across a template swap** ([[DECISION-D209-HOT-UPDATES]], [[FILE-HOT]]).
+`keepViewStates()` holds the same keyed local states in memory and gives them to the
+views the swap mounted in place of others. A view joins the registry a microtask after
+it renders, so that happens in the next task. A view whose `data()` is still pending then
+keeps its fresh state. `noteViewFailure()` records that a view gave way to the error view;
+after that the page reloads instead of swapping.
 
 **Live-view registry**, shared with the DevTools bridge
 ([[DECISION-D100-DEVTOOLS-BRIDGE]]). The bridge imports `safeState`/`liveViewList`

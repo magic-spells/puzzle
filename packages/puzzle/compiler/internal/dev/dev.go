@@ -1,11 +1,11 @@
 // Package dev implements `puzzle dev`: an initial development build, a
-// recursive fsnotify watch of the app's source tree, a debounced rebuild loop,
-// a static file server for dist/ with history-API fallback, and SSE-based live
-// reload. It replaces the Phase 1 prototype watcher (compiler/internal/watcher,
+// recursive fsnotify watch of the app's source tree, a rebuild loop, a static
+// file server for dist/ with history-API fallback, and SSE-based live updates
+// (updates.go, D209). It replaces the Phase 1 prototype watcher (compiler/internal/watcher,
 // deleted), fixing each of its failures:
 //
 //   - notifyReload() was an empty placeholder and the SSE endpoint only pinged;
-//     here every successful rebuild broadcasts a real `reload` event.
+//     here every change a page must take is broadcast.
 //   - nothing injected an EventSource client; here index.html gets the client
 //     injected at serve time (dist/index.html on disk stays clean for prod).
 //   - new subdirectories were never watched; here Create events on directories
@@ -18,8 +18,7 @@
 // api.Context (build.WatchBuilder) and a single long-lived `tailwindcss --watch`
 // child (styles.TailwindWatcher) instead of a cold full build + one-shot Tailwind
 // per change. dist/styles.css is recomposed whenever either the watcher rewrites
-// its private output or an esbuild rebuild changes the collected <style>; the
-// two reloads a single edit produces are coalesced. Production `puzzle build`
+// its private output or a save changes the collected <style>. Production `puzzle build`
 // keeps D26's one-shot path.
 package dev
 
@@ -39,7 +38,9 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -57,133 +58,22 @@ import (
 	"github.com/magic-spells/puzzle/packages/puzzle-lang/textutil"
 )
 
-// debounceInterval coalesces editor save-bursts (rename+write, multi-file
-// formatters) into a single rebuild. 150ms sits in the plan's 100–200ms window.
+// debounceInterval coalesces a burst over several files (a formatter, a branch
+// switch) into a single rebuild.
 const debounceInterval = 150 * time.Millisecond
+
+// saveInterval is the wait after an ordinary save, which touches one or two
+// paths within a few milliseconds. It only has to outlast those events: a save
+// that is caught half-written waits the full debounceInterval (see runWatcher).
+const saveInterval = 15 * time.Millisecond
+
+// saveBurst is the most paths that still count as an ordinary save.
+const saveBurst = 2
 
 // buildErrorStyle is shared by the client-drawn overlay and the first-build
 // fallback shell so SSE connection timing never changes what the error looks
 // like (D92).
 const buildErrorStyle = "position:fixed;inset:0;z-index:2147483647;background:#111;color:#fff;padding:24px;box-sizing:border-box;overflow:auto;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap"
-
-// reloadScript is injected into served HTML shells (never onto disk). It
-// subscribes to the SSE endpoint, reports build failures in-page (D92), and
-// full-page reloads on a `reload` event.
-//
-// One stream per origin. A browser allows six HTTP/1.1 connections per host,
-// and a stream per tab held one each for the tab's whole life, so about six
-// open dev tabs left every further request pending forever (a reload's own
-// document request included). Tabs elect a leader with the Web Locks API: only
-// the leader opens the EventSource, and it relays every hub event to the other
-// tabs over a BroadcastChannel. The browser scopes lock and channel names to
-// the page's origin, and the origin carries the port, so two dev servers never
-// share a leader. When the leader goes, the lock passes to the next waiting
-// tab, which opens the stream and gets the retained build error replayed. A tab
-// that joins while a build is broken asks the leader for that error ("hello"),
-// because the server's replay reaches only a new stream. Each tab still draws
-// its own overlay and runs its own snapshot-then-reload. A page that reloads or
-// leaves (pagehide) closes its stream and releases its lock first, so the
-// connection is free for the next document request; a page restored from the
-// back/forward cache (pageshow persisted) joins again. Without navigator.locks
-// (an insecure origin such as a LAN IP) or BroadcastChannel, the tab opens its
-// own stream as before.
-//
-// Before reloading it asks the running app to snapshot its state to
-// sessionStorage (constellation/doc/DOC-SPEC.md §27, D57): the dev-published
-// window.__PUZZLE_APP__.__devSnapshot() writes a one-shot blob the freshly
-// booted app restores at the end of mount(), so an edit mid-flow keeps store
-// contents, view state, and route. The snapshot is best-effort — the reload
-// ALWAYS happens even if it throws (a production bundle has no __devSnapshot).
-const reloadScript = `<script>
-(function () {
-  var NAME = "` + reloadLockName + `";
-  var EVENTS = ["` + reloadEvent + `", "` + buildErrorEvent + `", "` + clearEvent + `"];
-  var overlay = document.getElementById("__puzzle-build-error");
-  var es = null, channel = null, release = null, abort = null, lastError = null;
-  function clearError() {
-    if (!overlay) return;
-    overlay.remove();
-    overlay = null;
-  }
-  function showError(data) {
-    try {
-      var message = JSON.parse(data);
-      clearError();
-      overlay = document.createElement("div");
-      overlay.id = "__puzzle-build-error";
-      overlay.style.cssText = "` + buildErrorStyle + `";
-      var heading = document.createElement("strong");
-      heading.textContent = "Puzzle build error";
-      overlay.appendChild(heading);
-      overlay.appendChild(document.createTextNode("\n\n" + message));
-      document.body.appendChild(overlay);
-    } catch (e) {}
-  }
-  function reload() {
-    try {
-      var a = window.__PUZZLE_APP__;
-      if (a && a.__devSnapshot) a.__devSnapshot();
-    } catch (e) {}
-    leave();
-    location.reload();
-  }
-  function handle(type, data) {
-    if (type === "` + buildErrorEvent + `") showError(data);
-    else if (type === "` + clearEvent + `") clearError();
-    else if (type === "` + reloadEvent + `") reload();
-  }
-  function open() {
-    es = new EventSource("` + reloadPath + `");
-    EVENTS.forEach(function (type) {
-      es.addEventListener(type, function (event) {
-        if (type === "` + buildErrorEvent + `") lastError = event.data;
-        else if (type === "` + clearEvent + `") lastError = null;
-        if (channel) channel.postMessage({ type: type, data: event.data });
-        handle(type, event.data);
-      });
-    });
-  }
-  function join() {
-    if (!navigator.locks || typeof BroadcastChannel !== "function") return open();
-    var mine = (channel = new BroadcastChannel(NAME));
-    mine.onmessage = function (event) {
-      var m = event.data;
-      if (!m || typeof m.type !== "string") return;
-      if (m.type === "hello") {
-        if (es && lastError !== null) mine.postMessage({ type: "` + buildErrorEvent + `", data: lastError });
-      } else if (EVENTS.indexOf(m.type) >= 0) {
-        handle(m.type, m.data);
-      }
-    };
-    var controller = typeof AbortController === "function" ? new AbortController() : null;
-    abort = controller;
-    navigator.locks.request(NAME, controller ? { signal: controller.signal } : {}, function () {
-      if (channel !== mine) return;
-      open();
-      return new Promise(function (resolve) { release = resolve; });
-    }).catch(function () {
-      // Aborted by leave(), or locks refused here: stream directly unless gone.
-      if (channel === mine && !es) open();
-    });
-    mine.postMessage({ type: "hello" });
-  }
-  function leave() {
-    if (es) { es.close(); es = null; }
-    if (channel) { channel.close(); channel = null; }
-    if (release) { release(); release = null; }
-    if (abort) { abort.abort(); abort = null; }
-    lastError = null;
-  }
-  document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") clearError();
-  });
-  addEventListener("pagehide", leave);
-  addEventListener("pageshow", function (event) {
-    if (event.persisted && !es && !channel) join();
-  });
-  join();
-})();
-</script>`
 
 // reloadLockName names both the Web Lock that elects the one tab holding the
 // SSE stream and the BroadcastChannel that relays its events. The browser
@@ -195,6 +85,7 @@ const reloadPath = "/__puzzle/reload"
 
 const (
 	reloadEvent     = "reload"
+	hotEvent        = "hot"
 	buildErrorEvent = "builderror"
 	clearEvent      = "clear"
 )
@@ -342,12 +233,6 @@ func Serve(root string, opts Options) error {
 
 	srv := newServer(dist, serveMode, ctx, cfg.Dev.Proxy)
 
-	// Reload broadcasts are coalesced (D27): one .pzl edit triggers BOTH an
-	// esbuild rebuild AND a Tailwind rescan — two recompositions of styles.css.
-	// Debouncing the broadcast within reloadCoalesceDelay collapses those into a
-	// single browser reload.
-	coalescer := newReloadCoalescer(reloadCoalesceDelay, srv.hub.broadcast)
-
 	// Styles / Tailwind (D27, amending D26). In dev we no longer re-spawn the
 	// Tailwind CLI per rebuild. Instead:
 	//   - an incremental esbuild api.Context (build.WatchBuilder) rebuilds the JS
@@ -429,7 +314,7 @@ func Serve(root string, opts Options) error {
 	// rather than a direct call.
 	//
 	// It is assigned below, before any goroutine that can call it is started; the
-	// pollFile and death-watch goroutines read it with no synchronization of their
+	// watchOutput and death-watch goroutines read it with no synchronization of their
 	// own and rely on that ordering.
 	var stylesChanged func()
 
@@ -444,15 +329,15 @@ func Serve(root string, opts Options) error {
 	// child would double-compose.)
 	endTailwindStart := startupProfile.Phase("tailwind watcher start")
 	if warmTailwind {
-		tmp, err := os.CreateTemp("", "puzzle-tailwind-dev-*.css")
+		// A directory of its own, so its events are only about this file.
+		tmp, err := os.MkdirTemp("", "puzzle-tailwind-dev-*")
 		if err != nil {
 			logWarning(stderr, "could not create Tailwind output file: %v (styles: one-shot per rebuild)", err)
 			stylesStatus = tailwindStatus(resolveTailwindName(absRoot), false)
 			pl.enableOneShot(absRoot)
 		} else {
-			twOutput = tmp.Name()
-			tmp.Close()
-			defer os.Remove(twOutput) // private file: cleaned up on shutdown, never served
+			twOutput = filepath.Join(tmp, "styles.css")
+			defer os.RemoveAll(tmp) // private: cleaned up on shutdown, never served
 			tailwindErr = newTailwindStderr(stderr)
 
 			w, werr := styles.StartWatch(ctx, styles.WatchOptions{
@@ -465,7 +350,6 @@ func Serve(root string, opts Options) error {
 				tailwindErr.Close()
 				tailwindErr = nil
 				logWarning(stderr, "%v (styles: one-shot Tailwind per rebuild)", werr)
-				os.Remove(twOutput)
 				twOutput = ""
 				stylesStatus = tailwindStatus(resolveTailwindName(absRoot), false)
 				pl.enableOneShot(absRoot)
@@ -479,6 +363,28 @@ func Serve(root string, opts Options) error {
 		}
 	}
 	endTailwindStart()
+
+	// sendHot sends the open pages whatever part of a batch they can take
+	// without a reload, before the bundle is rebuilt.
+	sendHot := func(changed []string) (bool, error) {
+		modules, ok := builder.HotUpdate(changed)
+		if !ok {
+			return false, nil
+		}
+		composed, err := pl.recompose()
+		if err != nil {
+			return false, err
+		}
+		var stylesheets []string
+		if composed {
+			stylesheets = []string{stylesheetPath}
+		}
+		if len(modules) == 0 && len(stylesheets) == 0 {
+			return false, nil
+		}
+		srv.updates.hot(modules, stylesheets)
+		return true, nil
+	}
 
 	// rebuild runs a development build and, on success, tells every connected
 	// browser to reload. It swallows the error (after printing) so neither the
@@ -500,6 +406,9 @@ func Serve(root string, opts Options) error {
 		endPublicValidation := prof.Phase("public validation")
 		err := build.ValidatePublic(absRoot, splitting, cfg.I18n)
 		endPublicValidation()
+		// What the open pages have to do once this rebuild lands. Only the
+		// incremental SPA builder knows; every other path reloads.
+		reload, stylesheets := true, []string(nil)
 		switch {
 		case err != nil:
 			// Reported below, like any build failure.
@@ -515,12 +424,33 @@ func Serve(root string, opts Options) error {
 			// which produces the same output more slowly and runs Tailwind itself.
 			err = build.Build(absRoot, build.Options{Development: true, Output: "static", Config: buildCfg, Profiler: prof})
 		case builder != nil:
-			_, err = builder.RebuildProfile(changed, prof)
+			// Templates and styles first, from the edited files alone (D209): the
+			// bundle that follows takes longer the larger the app is, and the open
+			// page does not need it.
+			hot := false
+			if err == nil && len(changed) > 0 {
+				endHot := prof.Phase("hot update")
+				hot, err = sendHot(changed)
+				endHot()
+				if hot {
+					logRebuild(stdout, "updated", absRoot, changed, time.Since(start))
+					logSuccess = false
+				}
+			}
+			var result build.RebuildResult
+			if err == nil {
+				result, err = builder.RebuildProfile(changed, prof)
+			}
 			if err == nil {
 				pl.commitBuild()
 				endStyles := prof.Phase("styles compose")
-				err = pl.recompose()
+				var composed bool
+				composed, err = pl.recompose()
 				endStyles()
+				reload, stylesheets = result.NeedsReload, result.Stylesheets
+				if composed {
+					stylesheets = append(stylesheets, stylesheetPath)
+				}
 			}
 		default:
 			err = build.Build(absRoot, build.Options{Development: true, Fixtures: opts.Fixtures, Config: buildCfg, Profiler: prof})
@@ -536,13 +466,21 @@ func Serve(root string, opts Options) error {
 			return err
 		}
 		if logSuccess {
-			logRebuild(stdout, absRoot, changed, time.Since(start))
+			logRebuild(stdout, "rebuilt", absRoot, changed, time.Since(start))
 		}
-		// Clear the last failure immediately; only the subsequent reload remains
-		// debounced with Tailwind's companion update (D27, D92).
-		srv.rememberBuildError("")
-		srv.hub.broadcast(hubMessage{event: clearEvent})
-		coalescer.request()
+		if srv.currentBuildError() != "" {
+			srv.rememberBuildError("")
+			srv.hub.broadcast(hubMessage{event: clearEvent})
+		}
+		switch {
+		case reload:
+			srv.updates.reload()
+		case len(stylesheets) > 0:
+			srv.updates.landedNow()
+			srv.updates.stylesheets(stylesheets)
+		default:
+			srv.updates.landedNow()
+		}
 		if opts.onRebuild != nil {
 			opts.onRebuild(nil)
 		}
@@ -558,9 +496,8 @@ func Serve(root string, opts Options) error {
 		// only answer "render everything", and the warm Tailwind child rewrites its
 		// output after every single save.
 		//
-		// Coalesced on the source watcher's 150ms window all the same: the CLI
-		// rewrites its output several times while a burst of class-name edits
-		// settles.
+		// Coalesced all the same: the CLI rewrites its output several times while a
+		// burst of class-name edits settles.
 		var mu sync.Mutex
 		var timer *time.Timer
 		recompose := func() {
@@ -570,25 +507,28 @@ func Serve(root string, opts Options) error {
 				return
 			}
 			if changed {
-				coalescer.request()
+				srv.updates.stylesheets([]string{stylesheetPath})
 			}
 		}
 		stylesChanged = func() {
 			mu.Lock()
 			defer mu.Unlock()
 			if timer == nil {
-				timer = time.AfterFunc(debounceInterval, recompose)
+				timer = time.AfterFunc(saveInterval, recompose)
 				return
 			}
-			timer.Reset(debounceInterval)
+			timer.Reset(saveInterval)
 		}
 	} else {
 		stylesChanged = func() {
-			if err := pl.recompose(); err != nil {
+			composed, err := pl.recompose()
+			if err != nil {
 				logWarning(stderr, "recompose styles: %v", err)
 				return
 			}
-			coalescer.request()
+			if composed {
+				srv.updates.stylesheets([]string{stylesheetPath})
+			}
 		}
 	}
 
@@ -626,13 +566,13 @@ func Serve(root string, opts Options) error {
 	// start: they read it with no synchronization of their own, and starting them
 	// here — rather than in the block that created the child, where the hook was
 	// still nil — is what orders the assignment above before those reads.
-	// pollFile seeds from the file as it stands, which may still be the empty
-	// file: the first real write then triggers a recompose. In SPA mode that
+	// watchOutput seeds from the file as it stands, which may not exist yet: the
+	// first real write then triggers a recompose. In SPA mode that
 	// styles the served CSS; in static mode the recompose waits for the
 	// initial build to finish and then finds those bytes already on disk.
 	if tw != nil {
 		// (a) Update styles whenever the child rewrites its output file.
-		go pollFile(ctx, twOutput, tailwindPollInterval, stylesChanged)
+		go watchOutput(ctx, twOutput, stylesChanged)
 
 		// If the child dies unexpectedly, fall back to one-shot so CSS keeps
 		// updating rather than silently freezing.
@@ -810,6 +750,7 @@ type server struct {
 	// so every page it serves carries the client.
 	mode     string
 	hub      *hub
+	updates  *updateLog
 	proxies  map[string]config.Proxy
 	proxyLog io.Writer
 	// Unlike the fan-out hub, this is retained state for clients that connect
@@ -827,7 +768,8 @@ type server struct {
 }
 
 func newServer(dist, mode string, ctx context.Context, proxies map[string]config.Proxy) *server {
-	return &server{dist: dist, mode: mode, hub: newHub(), proxies: proxies, proxyLog: os.Stderr, ctx: ctx}
+	h := newHub()
+	return &server{dist: dist, mode: mode, hub: h, updates: newUpdateLog(h.broadcast), proxies: proxies, proxyLog: os.Stderr, ctx: ctx}
 }
 
 func (s *server) rememberBuildError(message string) {
@@ -845,6 +787,7 @@ func (s *server) currentBuildError() string {
 func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc(reloadPath, s.serveSSE)
+	mux.HandleFunc(updatesPath, s.serveUpdates)
 
 	// Proxy patterns must be registered before the static catch-all so matching
 	// backend requests never reach the SPA history fallback. ServeMux treats an
@@ -994,12 +937,13 @@ this is what a static host would answer too.</p>
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", devCacheControl)
 	w.WriteHeader(http.StatusNotFound)
-	_, _ = w.Write(injectReload([]byte(page)))
+	_, _ = w.Write(injectReload([]byte(page), s.updates.served()))
 }
 
 // serveIndex reads dist/index.html, injects the live-reload client, and writes
 // the result. The on-disk file is never modified (keeps dist/ production-clean).
 func (s *server) serveIndex(w http.ResponseWriter, r *http.Request) {
+	rev := s.updates.served() // before the read: too old only repeats an update
 	data, err := os.ReadFile(filepath.Join(s.dist, "index.html"))
 	if err != nil {
 		if message := s.currentBuildError(); message != "" {
@@ -1014,7 +958,7 @@ func (s *server) serveIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", devCacheControl)
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(injectReload(data))
+	_, _ = w.Write(injectReload(data, rev))
 }
 
 // serveBuildErrorShell replaces an otherwise-unhelpful missing-index 404 only
@@ -1037,7 +981,7 @@ func (s *server) serveBuildErrorShell(w http.ResponseWriter, message string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", devCacheControl)
 	w.WriteHeader(http.StatusServiceUnavailable)
-	_, _ = w.Write(injectReload([]byte(page)))
+	_, _ = w.Write(injectReload([]byte(page), errorPageRev))
 }
 
 // serveHTMLFile writes an on-disk .html file with the given status. In SPA mode
@@ -1047,6 +991,7 @@ func (s *server) serveBuildErrorShell(w http.ResponseWriter, message string) {
 // page is served this way and none of them would otherwise reach the SSE channel
 // that drives reload and the D92 error overlay.
 func (s *server) serveHTMLFile(w http.ResponseWriter, path string, status int) {
+	rev := s.updates.served()
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if s.mode == serve.ModeStatic {
@@ -1057,7 +1002,7 @@ func (s *server) serveHTMLFile(w http.ResponseWriter, path string, status int) {
 		return
 	}
 	if s.mode == serve.ModeStatic {
-		data = injectReload(data)
+		data = injectReload(data, rev)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", devCacheControl)
@@ -1218,6 +1163,7 @@ func runWatcher(ctx context.Context, dirs []string, configPath string, debounce 
 		<-timer.C
 	}
 	changed := make(map[string]struct{})
+	extended := false // this burst already waited the full interval
 
 	for {
 		select {
@@ -1250,7 +1196,11 @@ func runWatcher(ctx context.Context, dirs []string, configPath string, debounce 
 					default:
 					}
 				}
-				timer.Reset(debounce)
+				wait := debounce
+				if len(changed) <= saveBurst && !extended {
+					wait = min(wait, saveInterval)
+				}
+				timer.Reset(wait)
 			}
 		case err, ok := <-w.Errors:
 			if !ok {
@@ -1263,10 +1213,23 @@ func runWatcher(ctx context.Context, dirs []string, configPath string, debounce 
 				paths = append(paths, p)
 			}
 			sort.Strings(paths)
+			// A file that is missing or empty this soon is most likely between the
+			// two halves of a save (truncate then write, or rename then create).
+			if !extended && slices.ContainsFunc(paths, missingOrEmpty) {
+				extended = true
+				timer.Reset(debounce)
+				continue
+			}
+			extended = false
 			changed = make(map[string]struct{})
 			onChange(paths)
 		}
 	}
+}
+
+func missingOrEmpty(path string) bool {
+	info, err := os.Stat(path)
+	return err != nil || info.Size() == 0
 }
 
 func eventIsDir(name string) bool {
@@ -1288,13 +1251,15 @@ func addTree(w *fsnotify.Watcher, dir string) error {
 }
 
 // injectReload inserts the live-reload client before the last </body> (or
-// appends it when there is no body tag).
-func injectReload(html []byte) []byte {
+// appends it when there is no body tag). rev is the revision of the bundle the
+// page will load.
+func injectReload(html []byte, rev int64) []byte {
 	s := string(html)
+	script := strings.Replace(reloadScript, revMarker, strconv.FormatInt(rev, 10), 1)
 	if i := strings.LastIndex(strings.ToLower(s), "</body>"); i >= 0 {
-		return []byte(s[:i] + reloadScript + "\n" + s[i:])
+		return []byte(s[:i] + script + "\n" + s[i:])
 	}
-	return append(html, []byte("\n"+reloadScript+"\n")...)
+	return append(html, []byte("\n"+script+"\n")...)
 }
 
 // withinAnyDir reports whether target lies inside any of dirs.
@@ -1378,14 +1343,16 @@ func isJunkChange(path string) bool {
 	return false
 }
 
-// reloadCoalesceDelay collapses the double reload (esbuild rebuild + Tailwind
-// rescan) that a single .pzl edit produces into one broadcast (D27).
-const reloadCoalesceDelay = 100 * time.Millisecond
+// outputSettle is the quiet time after an event on Tailwind's output before it
+// is read: the CLI truncates the file and then writes it.
+const outputSettle = 5 * time.Millisecond
 
-// tailwindPollInterval is how often the dev loop checks the warm watcher's
-// private output file for a rewrite. A single-file mtime poll is the simplest
-// reliable trigger — fsnotify on one file is fragile across atomic replaces.
-const tailwindPollInterval = 150 * time.Millisecond
+// outputPollInterval backs the output events up, for a filesystem that delivers
+// none.
+const outputPollInterval = time.Second
+
+// stylesheetPath is the URL path of the composed stylesheet.
+const stylesheetPath = "/styles.css"
 
 // tailwindFirstOutputWait bounds how long the initial static build waits for the warm
 // child's first compile. It is generous because it is only ever paid in full by
@@ -1393,7 +1360,7 @@ const tailwindPollInterval = 150 * time.Millisecond
 // milliseconds and the wait ends the moment it does.
 const tailwindFirstOutputWait = 5 * time.Second
 
-// tailwindFirstOutputPoll is finer-grained than tailwindPollInterval: this wait
+// tailwindFirstOutputPoll is fine-grained: this wait
 // is on the startup path, so the cost of noticing late is a delayed banner.
 const tailwindFirstOutputPoll = 25 * time.Millisecond
 
@@ -1497,16 +1464,16 @@ func (p *pipeline) tailwindCSS() (string, error) {
 }
 
 // recompose writes dist/styles.css = Tailwind layer + collected <style>, unless
-// that is byte-for-byte what it already wrote.
-func (p *pipeline) recompose() error {
+// that is byte-for-byte what it already wrote, and reports whether it did.
+func (p *pipeline) recompose() (bool, error) {
 	p.writeMu.Lock()
 	defer p.writeMu.Unlock()
 	if !p.ready {
-		return nil
+		return false, nil
 	}
 	tw, err := p.tailwindCSS()
 	if err != nil {
-		return fmt.Errorf("tailwind styles: %w", err)
+		return false, fmt.Errorf("tailwind styles: %w", err)
 	}
 	var collected string
 	if p.collectedCSS != nil {
@@ -1520,68 +1487,64 @@ func (p *pipeline) recompose() error {
 	// can remove it, and then skipping the write would 404 every reload until the
 	// session is restarted. Confirm it is still there before honoring the memo.
 	if p.haveWritten && p.lastWritten == sum && fsutil.FileExists(target) {
-		return nil
+		return false, nil
 	}
 	// Atomic write: the dev server may be serving dist/styles.css concurrently, so
 	// an in-place truncate-then-write could hand a client a truncated file.
 	if err := fsutil.WriteFileAtomic(target, []byte(final), 0o644); err != nil {
-		return err
+		return false, err
 	}
 	p.lastWritten, p.haveWritten = sum, true
-	return nil
+	return true, nil
 }
 
-// reloadCoalescer debounces reload broadcasts: request() (re)arms a timer that
-// fires once the burst settles, so the two recompositions behind a single edit
-// yield one reload.
-type reloadCoalescer struct {
-	delay time.Duration
-	fire  func(hubMessage)
-
-	mu    sync.Mutex
-	timer *time.Timer
-}
-
-func newReloadCoalescer(delay time.Duration, fire func(hubMessage)) *reloadCoalescer {
-	return &reloadCoalescer{delay: delay, fire: fire}
-}
-
-func (r *reloadCoalescer) request() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.timer == nil {
-		r.timer = time.AfterFunc(r.delay, func() {
-			r.fire(hubMessage{event: reloadEvent, payload: "1"})
-		})
-		return
-	}
-	r.timer.Reset(r.delay)
-}
-
-// pollFile calls onChange whenever path's mtime or size changes, until ctx is
-// done. It seeds from the file's state at start so the pre-existing (empty) temp
-// file is not itself treated as a change — only the watcher's real writes fire.
-func pollFile(ctx context.Context, path string, interval time.Duration, onChange func()) {
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-
+// watchOutput calls onChange whenever the file at path has new content, until ctx
+// is done. It watches the file's directory rather than the file, so replacing
+// the file atomically does not end the watch, and it waits for the writes to
+// settle. An empty file is a write in progress and is never reported. It seeds
+// from the file's state at start, so only the child's own writes fire.
+func watchOutput(ctx context.Context, path string, onChange func()) {
 	var lastMod time.Time
 	var lastSize int64
-	if info, err := os.Stat(path); err == nil {
+	stat := func() (changed bool) {
+		info, err := os.Stat(path)
+		if err != nil || info.Size() == 0 {
+			return false
+		}
+		changed = !info.ModTime().Equal(lastMod) || info.Size() != lastSize
 		lastMod, lastSize = info.ModTime(), info.Size()
+		return changed
 	}
 
+	// Nil channels when the watch cannot be set up: the poll still delivers.
+	var events chan fsnotify.Event
+	var watchErrors chan error
+	if w, err := fsnotify.NewWatcher(); err == nil {
+		defer w.Close()
+		if w.Add(filepath.Dir(path)) == nil {
+			events, watchErrors = w.Events, w.Errors
+		}
+	}
+	stat()
+
+	ticker := time.NewTicker(outputPollInterval)
+	defer ticker.Stop()
+	settle := time.NewTimer(time.Hour)
+	defer settle.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
-			info, err := os.Stat(path)
-			if err != nil {
-				continue
+		case <-events:
+			settle.Reset(outputSettle)
+		case <-watchErrors:
+			settle.Reset(outputSettle)
+		case <-settle.C:
+			if stat() {
+				onChange()
 			}
-			if mt, sz := info.ModTime(), info.Size(); !mt.Equal(lastMod) || sz != lastSize {
-				lastMod, lastSize = mt, sz
+		case <-ticker.C:
+			if stat() {
 				onChange()
 			}
 		}
@@ -1634,8 +1597,8 @@ func printInfoLine(p *ui.Printer, label, value string) {
 	fmt.Fprintf(os.Stdout, "  %s  %s%s%s\n", p.Green("➜"), p.Bold(label), strings.Repeat(" ", spacing), value)
 }
 
-func logRebuild(p *ui.Printer, root string, changed []string, elapsed time.Duration) {
-	msg := p.Green("rebuilt in " + formatCompactMillis(elapsed))
+func logRebuild(p *ui.Printer, verb, root string, changed []string, elapsed time.Duration) {
+	msg := p.Green(verb + " in " + formatCompactMillis(elapsed))
 	if summary := changedSummary(root, changed); summary != "" {
 		msg += "  " + p.Dim(summary)
 	}

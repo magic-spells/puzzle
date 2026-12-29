@@ -222,6 +222,9 @@ func TestBuildDevDefineDCE(t *testing.T) {
 	if strings.Contains(string(prodJS), "__puzzleHMR") {
 		t.Errorf("production bundle must DCE the HMR machinery — found __puzzleHMR present")
 	}
+	if strings.Contains(string(prodJS), "__PUZZLE_HOT__") || strings.Contains(prodMetafile, "client-runtime/hot.js") {
+		t.Errorf("production bundle must not contain the hot update runtime (D209)")
+	}
 	// The window publish must fold away too — this specifically guards the
 	// INLINE-probe idiom in app.js/PuzzleView.js: a shared `const DEV` does not
 	// constant-propagate into class-method scopes and leaves dead `Z && …`

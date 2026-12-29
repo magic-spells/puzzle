@@ -6,6 +6,7 @@ framework: vitest
 connections:
   - COMPONENT-DEVSTATE
   - FILE-DEVSTATE
+  - FILE-HOT
   - FILE-DEVTOOLS
   - FILE-DEVPERF
   - FILE-TESTS-DEVPERF
@@ -30,7 +31,8 @@ production-erasure half is the Go build test `TestBuildDevDefineDCE`.
 
 - **HMR state transfer** (`hmr-dev-reload`, [[DOC-SPEC-BUILD]] §27): snapshot and
   restore across a full reload, the two-phase restore, and the `safeState` filter that
-  decides what may survive.
+  decides what may survive. Template and style swaps ([[DECISION-D209-HOT-UPDATES]]) are
+  tested in a browser (`hot-update`, [[TEST-BROWSER-SMOKE]]) and in Go.
 - **Dev performance instrumentation** (`devperf`, §56): render and store
   instrumentation, the loop detector, and `measureRenders`, a shipped helper whose report
   shape is public surface.

@@ -451,7 +451,7 @@ func TestReloadClientSnapshotsBeforeReload(t *testing.T) {
 
 	for _, marker := range []string{
 		`if (type === "builderror") showError(data);`,
-		`else if (type === "clear") clearError();`,
+		`else if (type === "clear") { clearError(); catchUp(); }`,
 		"JSON.parse(data)",
 		`document.getElementById("__puzzle-build-error")`,
 		"Puzzle build error",
@@ -482,7 +482,7 @@ func TestReloadClientSharesOneStreamPerOrigin(t *testing.T) {
 		`navigator.locks.request(NAME,`,
 		`new BroadcastChannel(NAME)`,
 		// Every event type the hub sends must be relayed, or followers miss it.
-		`var EVENTS = ["` + reloadEvent + `", "` + buildErrorEvent + `", "` + clearEvent + `"];`,
+		`var EVENTS = ["` + reloadEvent + `", "` + hotEvent + `", "` + buildErrorEvent + `", "` + clearEvent + `"];`,
 		`if (channel) channel.postMessage({ type: type, data: event.data });`,
 		// A tab joining a broken build asks the leader for the retained error.
 		`mine.postMessage({ type: "hello" });`,
@@ -600,34 +600,6 @@ func TestHubLastWriteWinsWhenClientBufferIsFull(t *testing.T) {
 	case extra := <-ch:
 		t.Fatalf("stale message remained buffered after replacement: %+v", extra)
 	default:
-	}
-}
-
-func TestBuildErrorBypassesReloadCoalescer(t *testing.T) {
-	h := newHub()
-	ch := h.add()
-	defer h.remove(ch)
-
-	const delay = 50 * time.Millisecond
-	coalescer := newReloadCoalescer(delay, h.broadcast)
-	coalescer.request()
-	coalescer.request()
-
-	wantError := hubMessage{event: buildErrorEvent, payload: "compile failed"}
-	h.broadcast(wantError)
-	if got := waitHubMessage(t, ch, "immediate build error"); got != wantError {
-		t.Fatalf("first message = %+v, want immediate build error %+v", got, wantError)
-	}
-
-	wantReload := hubMessage{event: reloadEvent, payload: "1"}
-	if got := waitHubMessage(t, ch, "coalesced reload"); got != wantReload {
-		t.Fatalf("message after debounce = %+v, want reload %+v", got, wantReload)
-	}
-
-	select {
-	case extra := <-ch:
-		t.Fatalf("reload requests were not coalesced; extra message = %+v", extra)
-	case <-time.After(2 * delay):
 	}
 }
 

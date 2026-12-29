@@ -152,6 +152,7 @@ func (c *compiler) componentSelectionScope(scope scopeMap, used map[string]bool)
 	sort.Strings(names)
 	for _, name := range names {
 		if _, local := selection[name]; !local {
+			c.hotRef(name)
 			selection[name] = c.componentSelectorRef(name)
 		}
 	}

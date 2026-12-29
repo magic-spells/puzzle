@@ -139,6 +139,10 @@ type Options struct {
 	// it with its shared-asset module loader; left nil, every use site reads and
 	// scans its file exactly as before.
 	SVGCache *SVGCache
+
+	// Hot registers the compiled class with the dev hot-swap runtime and fills
+	// Result.Hot (D209). Only the SPA dev builder sets it; it needs ModulePath.
+	Hot bool
 }
 
 // Result is the output of Compile: the generated module JS and the absolute (or
@@ -157,6 +161,9 @@ type Result struct {
 	// ClassName is the class the render tail is attached to; puzzle check
 	// names the view type with it.
 	ClassName string
+	// Hot is the template-only patch for this file under Options.Hot, nil when
+	// the file cannot take one.
+	Hot *HotModule
 
 	// sites are the lowered {#for} sites in source order, each with the list of
 	// what its row shows or why it is not described (rowinputs.go). Its tests
@@ -408,6 +415,9 @@ func compile(sec *parser.Sections, opts Options, inlined *[]string, res *Result)
 	// so the same collision rule applies and only the names THIS file emits are
 	// reserved.
 	emitted = append(emitted, c.listMetaNames()...)
+	if opts.Hot {
+		emitted = append(emitted, hotRegister)
+	}
 	if err := checkReservedScriptBindings(sec.Scripts, scriptToks, emitted, opts.Filename, sec.ScriptsPos); err != nil {
 		return "", err
 	}
@@ -425,74 +435,85 @@ func compile(sec *parser.Sections, opts Options, inlined *[]string, res *Result)
 	//     after the ViewNode import, in first-seen order; empty in inline mode.
 	b.WriteString(c.emitSVGImports())
 	b.WriteString("\n")
+	// The module text around the render functions is built apart from the script
+	// and imports, because a hot patch (hot.go) carries exactly these two parts.
+	var consts, tail strings.Builder
 	for _, getter := range c.componentSelectorGetters {
-		b.WriteString("const " + getter.alias + " = () => " + getter.name + ";\n")
+		consts.WriteString("const " + getter.alias + " = () => " + getter.name + ";\n")
 	}
 	if len(c.componentSelectorGetters) > 0 {
-		b.WriteString("\n")
+		consts.WriteString("\n")
 	}
 	// 2c. per-site list-block meta consts (D170), one per lowered item-form
 	//     {#for} in source order, set off by a blank line on each side. The
 	//     facts in them are compile-time static, so they are hoisted out of
 	//     render() and shared by every instance of the class.
 	if metas := c.emitListMetaConsts(); metas != "" {
-		b.WriteString(metas)
-		b.WriteString("\n")
+		consts.WriteString(metas)
+		consts.WriteString("\n")
 	}
 	// 3. render tail, attached by prototype assignment (D10).
-	b.WriteString(className)
-	b.WriteString(".prototype.render = function () {\n")
-	b.WriteString("  const __d = this.getData();\n")
+	tail.WriteString(className)
+	tail.WriteString(".prototype.render = function () {\n")
+	tail.WriteString("  const __d = this.getData();\n")
 	// The function registry is read only by a library call, so the binding is
 	// emitted only when one was compiled
 	// (usesFormatters, set by absorbFlags). rootExpr and skelExpr are both fully
 	// built above, so the flag is final here.
 	if c.usesFormatters {
-		b.WriteString("  const __f = this.ctx.formatters;\n")
+		tail.WriteString("  const __f = this.ctx.formatters;\n")
 	}
-	b.WriteString("\n")
-	b.WriteString("  return ")
-	b.WriteString(rootExpr)
-	b.WriteString(";\n};\n")
+	tail.WriteString("\n")
+	tail.WriteString("  return ")
+	tail.WriteString(rootExpr)
+	tail.WriteString(";\n};\n")
 	// 3b. module stamp (v1.45, D81): the app-relative source path, stamped as a
 	//     static class field immediately after the render tail. The static-pages
 	//     build reads Class.__pzlModule off each route's view/layout classes to
 	//     emit per-page entry imports, and dev diagnostics name the file with it.
 	//     No ModulePath (a production SPA build, pzlc, goldens), no stamp.
 	if opts.ModulePath != "" {
-		b.WriteString(className + ".__pzlModule = " + jsString(opts.ModulePath) + ";\n")
+		tail.WriteString(className + ".__pzlModule = " + jsString(opts.ModulePath) + ";\n")
 	}
 	// 3c. share() key (D197): the camelcase name nested views find this view's
 	//     shared values under. A minified build renames the class, so the name
 	//     the runtime would derive from it is lost; stamped only when the script
 	//     declares share().
 	if declaresShare(scriptToks) {
-		b.WriteString(className + ".__share = " + jsString(shareKey(className)) + ";\n")
+		tail.WriteString(className + ".__share = " + jsString(shareKey(className)) + ";\n")
 	}
 	// 4. skeleton tail (v1.8, D39), same prototype-assignment idiom as render().
 	if skel != nil {
-		b.WriteString("\n")
-		b.WriteString(className)
-		b.WriteString(".prototype.renderSkeleton = function () {\n")
-		b.WriteString("  const __d = this.getData();\n")
+		tail.WriteString("\n")
+		tail.WriteString(className)
+		tail.WriteString(".prototype.renderSkeleton = function () {\n")
+		tail.WriteString("  const __d = this.getData();\n")
 		if c.usesFormatters {
-			b.WriteString("  const __f = this.ctx.formatters;\n")
+			tail.WriteString("  const __f = this.ctx.formatters;\n")
 		}
-		b.WriteString("\n")
-		b.WriteString("  return ")
-		b.WriteString(skelExpr)
-		b.WriteString(";\n};\n")
+		tail.WriteString("\n")
+		tail.WriteString("  return ")
+		tail.WriteString(skelExpr)
+		tail.WriteString(";\n};\n")
 		// 5. anti-flash hold knob (v1.20, D52): one extra prototype assignment
 		//    beside renderSkeleton, emitted ONLY when min-duration was given and
 		//    non-zero. Absent/0 → no emission, so v1.8 skeletons stay byte-identical.
 		//    The runtime reads this.skeletonMinDuration ?? 0.
 		if sec.SkeletonMinDuration > 0 {
-			b.WriteString("\n")
-			b.WriteString(className)
-			b.WriteString(".prototype.skeletonMinDuration = ")
-			b.WriteString(strconv.Itoa(sec.SkeletonMinDuration))
-			b.WriteString(";\n")
+			tail.WriteString("\n")
+			tail.WriteString(className)
+			tail.WriteString(".prototype.skeletonMinDuration = ")
+			tail.WriteString(strconv.Itoa(sec.SkeletonMinDuration))
+			tail.WriteString(";\n")
 		}
+	}
+	b.WriteString(consts.String())
+	b.WriteString(tail.String())
+	if opts.Hot && opts.ModulePath != "" {
+		var registration string
+		hash := hotHash(sec, scripts, className, opts.Mode, skel != nil)
+		res.Hot, registration = c.hotModule(opts.ModulePath, hash, className, imports, consts.String(), tail.String())
+		b.WriteString(registration)
 	}
 	res.ClassName = className
 	res.sites, res.snippets = c.listSites, c.snippets
@@ -501,6 +522,9 @@ func compile(sec *parser.Sections, opts Options, inlined *[]string, res *Result)
 
 type compiler struct {
 	file string
+	// hotRefs and hotDeclined back the hot patch (hot.go).
+	hotRefs     map[string]bool
+	hotDeclined bool
 	// assetReadsUnavailable is non-empty in source-only environments such as
 	// the browser playground. resolveOneSVG checks it before touching filepath
 	// or SVGCache, so an asset reference can never reach os.ReadFile there.
@@ -780,6 +804,10 @@ func (c *compiler) emitSkeletonRoot(skel *parser.Element, viewAttrs []parser.Att
 // decision (the root sits after "return ", so startCol > ind there).
 func (c *compiler) emitElement(tagStr string, attrs []parser.Attr, children []parser.Node, ind, startCol int, isComponent bool, scope scopeMap) (string, error) {
 	tag := ""
+	if isComponent {
+		head, _, _ := strings.Cut(tagStr, ".")
+		c.hotRef(head)
+	}
 	if !isComponent && len(tagStr) >= 2 && tagStr[0] == '\'' && tagStr[len(tagStr)-1] == '\'' {
 		tag = tagStr[1 : len(tagStr)-1]
 	}

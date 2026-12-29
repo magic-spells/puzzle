@@ -92,6 +92,25 @@ type WatchBuilder struct {
 	// nil before the first rebuild — nothing is ever pruned on the first pass.
 	prevOutputs map[string]bool
 
+	// outputHashes maps each bundle output (source maps aside) of the last
+	// successful pass to its content hash, so a rebuild that changed no script
+	// does not reload the page (D209).
+	outputHashes map[string]string
+	// heldOutputs are chunks a rebuild replaced without a page reload: an open
+	// page still names them, so they are pruned once one reloads (splitting only).
+	heldOutputs map[string]bool
+	// hotSent is set by HotUpdate for the Rebuild that follows it. pendingReload
+	// records that the page has to reload once a rebuild lands: an earlier one
+	// changed the bundle, or was sent ahead of it, and then failed. afterHot is
+	// true from a hot landing to the next reload.
+	hotSent bool
+	// hotModulesSent: that update carried templates, not styles alone.
+	hotModulesSent bool
+	// inputBytes is the size of every bundle input at the last pass.
+	inputBytes    map[string]int
+	pendingReload bool
+	afterHot      bool
+
 	// scanner memoizes the project usage walk per file so an unchanged .pzl is
 	// not re-parsed on every rebuild.
 	scanner *plugin.UsageScanner
@@ -137,6 +156,12 @@ type RebuildResult struct {
 	UsageScanned bool
 	PublicSynced bool
 	BundleBuilt  bool
+	// NeedsReload reports that something other than a stylesheet the page can
+	// swap changed: a script, a chunk, an imported asset or a public file.
+	NeedsReload bool
+	// Stylesheets are the changed stylesheets under dist/ this builder wrote, as
+	// URL paths. dist/styles.css is the dev loop's own.
+	Stylesheets []string
 }
 
 // WatchOptions configure the incremental dev builder.
@@ -239,6 +264,9 @@ func NewWatchBuilder(root string, opts WatchOptions) (*WatchBuilder, error) {
 // never drift from the original one.
 func watchBundleOptions(absRoot, entry, outdir string, pl *plugin.Plugin, splitting, useFixtures bool, fixtures fixturesWrapper, env map[string]json.RawMessage) api.BuildOptions {
 	buildOpts := newBundleOptions(absRoot, entry, outdir, pl, bundleFlags{Env: env, Dev: true, Takeover: true, Splitting: splitting})
+	// Hot swaps need the runtime half, which an older checkout named by
+	// PUZZLE_RUNTIME does not have (D209).
+	pl.SetHot(fsutil.FileExists(filepath.Join(pl.RuntimeDir(), "hot.js")))
 	// Metafile carries the module graph's Inputs, used after each rebuild to prune
 	// CSS from files no longer imported (see Rebuild → plugin.PruneCSS). It is
 	// produced regardless of Write.
@@ -280,6 +308,9 @@ func (b *WatchBuilder) rebuild(changed []string, prof *PhaseProfile) (RebuildRes
 	// the rebuild after the fix must still see those paths.
 	changed = append(b.refused, changed...)
 	b.refused = changed
+	hot, sentModules := b.hotSent, b.hotModulesSent
+	b.hotSent, b.hotModulesSent = false, false
+	b.pendingReload = b.pendingReload || hot
 	if err := entryUnchanged(b.root, b.appEntry); err != nil {
 		return out, err
 	}
@@ -341,11 +372,26 @@ func (b *WatchBuilder) rebuild(changed []string, prof *PhaseProfile) (RebuildRes
 		// return the last fully successful snapshot.
 		return out, formatBuildErrors("puzzle build failed", result.Errors)
 	}
+	needsReload := false
+	if !publicOnly {
+		needsReload, out.Stylesheets = b.compareOutputs(result.OutputFiles)
+		// A file saved while the bundle behind a hot update was running is already
+		// in that bundle, so its own rebuild changes no output; the page still runs
+		// the older one.
+		if b.afterHot && !hot && pathsTouchInputs(changed, b.bundleInputs) {
+			needsReload = true
+		}
+		// And a module outside the watched folders can change under a hot update.
+		if b.otherInputsChanged(result.Metafile, changed) && sentModules {
+			needsReload, sentModules = true, false
+		}
+		b.pendingReload = b.pendingReload || needsReload
+	}
 	if !publicOnly && b.splitting {
 		// Write:false is on, so nothing has reached dist yet. Materialize this
 		// pass's outputs, then delete whatever the previous pass wrote that this
 		// one did not — the re-hashed chunk of an edited lazy module.
-		if err := b.writeSplitOutputs(result); err != nil {
+		if err := b.writeSplitOutputs(result, hot || !b.pendingReload); err != nil {
 			return out, err
 		}
 	}
@@ -393,6 +439,12 @@ func (b *WatchBuilder) rebuild(changed []string, prof *PhaseProfile) (RebuildRes
 		b.cssLinked = false
 		b.publicSource = PublicDir(b.root)
 		out.PublicSynced = true
+		sheets, only := changedStylesheets(changed, b.publicSource)
+		if only {
+			out.Stylesheets = append(out.Stylesheets, sheets...)
+		} else {
+			b.pendingReload = true
+		}
 		endPublic()
 	}
 
@@ -411,6 +463,16 @@ func (b *WatchBuilder) rebuild(changed []string, prof *PhaseProfile) (RebuildRes
 	}
 	b.refused = nil
 	b.landed = true
+	switch {
+	case hot && (sentModules || !needsReload):
+		// The page already has this edit.
+		b.afterHot = b.afterHot || sentModules
+	case b.pendingReload:
+		out.NeedsReload = true
+		b.afterHot = false
+		b.pl.CommitPage()
+	}
+	b.pendingReload = false
 	return out, nil
 }
 
@@ -490,7 +552,10 @@ func (b *WatchBuilder) printI18nWarnings() {
 // The prune only ever considers paths THIS builder wrote (prevOutputs), so
 // dist/app.js — rewritten every pass — and the public mirror are both safe by
 // construction; the only files that can disappear are stale chunks.
-func (b *WatchBuilder) writeSplitOutputs(result api.BuildResult) error {
+//
+// hold keeps those stale chunks on disk instead, for a rebuild that does not
+// reload the page: a page that is open still imports them by name.
+func (b *WatchBuilder) writeSplitOutputs(result api.BuildResult, hold bool) error {
 	written := make(map[string]bool, len(result.OutputFiles))
 	for _, out := range result.OutputFiles {
 		rel, err := filepath.Rel(b.outdir, out.Path)
@@ -508,8 +573,19 @@ func (b *WatchBuilder) writeSplitOutputs(result api.BuildResult) error {
 		}
 		written[filepath.ToSlash(rel)] = true
 	}
+	for rel := range b.heldOutputs {
+		b.prevOutputs[rel] = true
+	}
+	b.heldOutputs = nil
 	for rel := range b.prevOutputs {
 		if written[rel] {
+			continue
+		}
+		if hold {
+			if b.heldOutputs == nil {
+				b.heldOutputs = map[string]bool{}
+			}
+			b.heldOutputs[rel] = true
 			continue
 		}
 		_ = os.Remove(filepath.Join(b.outdir, filepath.FromSlash(rel)))

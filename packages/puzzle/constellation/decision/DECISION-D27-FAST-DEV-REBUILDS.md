@@ -5,6 +5,7 @@ name: >-
 status: verified
 verified_at: '2026-11-24T18:13:21.008Z'
 connections:
+  - DECISION-D209-HOT-UPDATES
   - COMPONENT-DEV-SERVER
   - COMPONENT-ESBUILD-PLUGIN
   - FLOW-BUILD
@@ -28,10 +29,12 @@ Production `puzzle build` keeps [[DECISION-D26-TAILWIND-PIPELINE]]'s one-shot pa
 
 ## Decision
 - **Direct CLI resolution (build and dev).** Before `npx`, `internal/styles` resolves the Tailwind CLI from `node_modules`, walking up from the app root: v4's `@tailwindcss/cli` `"bin"` script run as `node <script>`, then v3's `node_modules/.bin/tailwindcss`. The `npx` forms stay as portable fallbacks.
-- **A warm `tailwindcss --watch` child in dev**, started once with `-i <input> -o <private temp file>` (never under `dist/`, removed on shutdown). `dist/styles.css` is recomposed when either side changes: an mtime poll of the child's output file, or an esbuild rebuild that changes the collected `<style>`. One `.pzl` edit fires both, so reload broadcasts are coalesced into one reload.
+- **A warm `tailwindcss --watch` child in dev**, started once with `-i <input> -o <private temp file>` (never under `dist/`, removed on shutdown). `dist/styles.css` is recomposed when either side changes: a file event on the child's private output directory (a watch on the file itself is lost when Tailwind replaces it; a 1 s poll backs the events up), or a save that changes the collected `<style>`. Each is its own stylesheet swap in the page ([[DECISION-D209-HOT-UPDATES]]).
   - The child runs in its own process group (`Setpgid`, `proc_unix.go`) and is killed as a group so `node` dies with dev; non-unix kills the process directly.
 - **An esbuild incremental context in dev.** `build.NewWatchBuilder` (`Rebuild`/`CSS`/`Dispose`) wraps `api.Context`. The plugin's `<style>` collector is shared across rebuilds and stays reset-correct: `onLoad` sets **or deletes** a file's entry by `<style>` presence, and `CSS()` prunes entries for deleted files.
 - "rebuilt in Xms" covers what the serving mode rebuilds: the incremental esbuild rebuild plus compose on the SPA path; the whole staged rebuild on the static path ([[DECISION-D154-STATIC-DEV-WARM-REBUILDS]]).
+
+- **Short waits.** A save of one or two files is handled after 15 ms. A bigger burst, or a file caught missing or empty, waits 150 ms.
 
 ## Fallbacks (dev never loses CSS updates)
 

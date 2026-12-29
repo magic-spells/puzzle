@@ -124,6 +124,58 @@ export function liveViewList() {
 	return DEV ? [...liveViews] : [];
 }
 
+// Whether any view on this page has failed (D145). A failed view leaves the
+// registry, so a hot swap (hot.js) cannot repair it and asks for a reload.
+let viewFailed = false;
+
+/** Record that a view was replaced by the error view (no-op in production). */
+export function noteViewFailure() {
+	if (DEV) viewFailed = true;
+}
+
+/** Whether a view has failed since the page loaded. */
+export function hasViewFailure() {
+	return DEV && viewFailed;
+}
+
+// Local states held across a template swap until the views it mounted are live.
+/** @type {{ key: string, view: PuzzleView, data: object }[] | null} */
+let heldStates = null;
+
+/**
+ * Hold every live view's local state across a template swap (hot.js). A view
+ * that the swap mounts in place of another one under the same key gets the
+ * state its predecessor had, as it would after a reload.
+ *
+ * A view joins the registry a microtask after it renders, so the states go back
+ * in the next task. A swap that lands before then keeps the states already held.
+ */
+export function keepViewStates() {
+	if (DEV) {
+		if (heldStates) return;
+		heldStates = keyedViews().map(({ key, view }) => ({
+			key,
+			view,
+			data: safeState(view.getState()),
+		}));
+		setTimeout(() => {
+			const held = heldStates ?? [];
+			heldStates = null;
+			const now = new Map(keyedViews().map(({ key, view }) => [key, view]));
+			for (const { key, view, data } of held) {
+				const next = now.get(key);
+				if (!next || next === view || liveViews.has(view)) continue;
+				try {
+					next.setState(data);
+					next.refresh();
+				} catch {
+					// a mis-shaped state just leaves the new view as it mounted
+				}
+			}
+		});
+	}
+}
+
 /**
  * Key the currently-live views as `${class name}:${per-class mount index}` —
  * the index counts earlier live instances of the same class in registration

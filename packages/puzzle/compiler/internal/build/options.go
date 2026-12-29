@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
+	"github.com/magic-spells/puzzle/compiler/internal/codegen"
 	"github.com/magic-spells/puzzle/compiler/internal/fsutil"
 	"github.com/magic-spells/puzzle/compiler/internal/plugin"
 )
@@ -318,6 +319,8 @@ func aliasRuntime(buildOpts *api.BuildOptions, pl *plugin.Plugin, runtime string
 	dir := filepath.Dir(runtime)
 	buildOpts.Alias["@magic-spells/puzzle"] = runtime
 	buildOpts.Alias["@magic-spells/puzzle/adapter"] = filepath.Join(dir, "datastore", "adapter.js")
+	// The dev hot-swap runtime (D209): only a dev SPA bundle's .pzl modules import it.
+	buildOpts.Alias[codegen.HotRuntimeSpecifier] = filepath.Join(dir, "hot.js")
 	buildOpts.Alias["@magic-spells/puzzle/morph"] = filepath.Join(dir, "morph.js")
 	// The opt-in forms controller (D192): only an app that imports it ships it.
 	buildOpts.Alias["@magic-spells/puzzle/forms"] = filepath.Join(dir, "forms.js")

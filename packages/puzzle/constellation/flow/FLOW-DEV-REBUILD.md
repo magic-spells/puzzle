@@ -14,6 +14,7 @@ connections:
   - FILE-DEVSTATE
   - DECISION-D13-CLI-DEV-BUILD
   - DECISION-D27-FAST-DEV-REBUILDS
+  - DECISION-D209-HOT-UPDATES
   - DECISION-D57-HMR-STATE-RELOAD
   - DECISION-D90-DEV-PORT-SCAN
   - DECISION-D92-DEV-ERROR-OVERLAY
@@ -35,7 +36,7 @@ verified_sha: 0b6e58cdc34055741ad520c827f3d9c2b58d4e77
 # Dev rebuild loop
 
 The loop `puzzle dev` wraps around the shared pipeline ([[FLOW-BUILD]]): what it warms,
-how a save becomes a reloaded browser, and what it refuses to do on failure. Goal: a warm
+how a save reaches the browser, and what it refuses to do on failure. Goal: a warm
 rebuild costs milliseconds, and a failed one never degrades what is served. Mechanisms
 and gotchas live on [[COMPONENT-DEV-SERVER]].
 
@@ -56,7 +57,8 @@ and gotchas live on [[COMPONENT-DEV-SERVER]].
    non-recursively (config only). Installed packages are not watched: the usage scan reads
    declaring packages' `.pzl` files, but a package install needs a restart, and the
    per-file usage check's error says so ([[DECISION-D89-FEATURE-USAGE-TREESHAKE]]).
-6. **Batch** events for 150 ms (every op counts, `Chmod` included); drop junk; split out
+6. **Batch** events: 15 ms for one or two paths, 150 ms for more or for a file caught
+   missing or empty (every op counts, `Chmod` included); drop junk; split out
    config paths — a config change only prints "restart" (`output`, `build.splitting`,
    `dev.proxy` and the style pipeline are frozen for the session).
 7. **Echo suppression**: drop paths whose bytes match the last accepted batch, only inside
@@ -66,6 +68,9 @@ and gotchas live on [[COMPONENT-DEV-SERVER]].
    rescan), touch the bundle graph (esbuild), or is it public-only (mirror and stop)?
    Static: which routes can it reach ([[DECISION-D155-ROUTE-LEVEL-INVALIDATION]])?
    Anything unplaceable is a full rebuild; it narrows only on evidence.
+   In the SPA loop `HotUpdate` runs first: a batch of only `.pzl` files whose scripts did
+   not change is compiled alone and sent to the page before the bundle is built
+   ([[DECISION-D209-HOT-UPDATES]]).
 9. **Rebuild on warm state.** esbuild owns graph invalidation; a context is replaced only
    when a value frozen into it changes — a feature define, or the static page pass's
    entry set.
@@ -73,9 +78,10 @@ and gotchas live on [[COMPONENT-DEV-SERVER]].
     (unrendered pages hardlinked from the served tree) and swaps atomically. A styles-only
     change in static renders ZERO routes and swaps just the stylesheet — a Tailwind trigger
     has no changed paths, so the classifier could only say "everything".
-11. **Notify over SSE**: success clears any retained error and sends `reload` through a
-    100 ms coalescer; failure sends `builderror` immediately with no reload
-    ([[DECISION-D92-DEV-ERROR-OVERLAY]]). The client snapshots state, then fully reloads
+11. **Notify over SSE**: success clears any retained error, then sends a revisioned update:
+    a stylesheet swap when only stylesheets changed, nothing when the page already has the
+    edit, else a reload. Failure sends `builderror` with no reload
+    ([[DECISION-D92-DEV-ERROR-OVERLAY]]). To reload, the client snapshots state first
     ([[DECISION-D57-HMR-STATE-RELOAD]], [[COMPONENT-DEVSTATE]]; static pages reload plain).
 
 12. **Finish the pages** (static): the first build renders only `/` and the 404 page, so

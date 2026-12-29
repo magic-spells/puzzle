@@ -16,6 +16,7 @@ connections:
   - FILE-STYLES
   - FILE-STYLES-WATCH
   - DECISION-D190-CONFIG-ENV
+  - DECISION-D209-HOT-UPDATES
 verified_at: '2026-11-30T22:20:04.042Z'
 verified_sha: a94c72c494bc858a1b746e75361135faa84d0701
 ---
@@ -44,7 +45,8 @@ rewriting script bytes (`TestPluginScriptErrorPositions`).
   instances ([[DECISION-D152-BUILD-SCOPED-COMPILE-CACHE]]). A memo hit still does its
   per-pass work (register the `<style>` in THIS pass's collector, never on a failed
   compile; fresh message/watch slices). Codegen warnings print once per build. The SPA dev
-  path attaches no cache (esbuild's incremental cache is the memo); the static dev builder
+  path attaches no cache (esbuild's incremental cache is the memo, and a hot update's
+  compile is handed to the bundle behind it, [[DECISION-D209-HOT-UPDATES]]); the static dev builder
   holds one per session ([[DECISION-D154-STATIC-DEV-WARM-REBUILDS]]).
 - A production SPA build compiles without the `Class.__pzlModule` stamp
   (`SetStripStamps`); only dev diagnostics and the static/hybrid prerender read it. Every
