@@ -322,9 +322,9 @@ enforced, not merely advised.
   frame wait before a render stays (D63). The full list is the CHANGELOG's
   `## 0.11.0` section. Production sizes: hello-world **24.0 KB gzip**, todos
   **27.7 KB gzip**.
-- **`0.11.1` (on `release/0.11.1`, stamped and not yet published when this was
-  written; check `npm view @magic-spells/puzzle version` and `git tag`):** a
-  patch, with no template or API change. `puzzle dev` on a static site starts
+- **`0.11.1` (published 2026-12-29 and `verify:published`-clean; tagged
+  `v0.11.1` and `packages/puzzle-lang/v0.11.1`; `release/0.11.1` is its release
+  branch):** a patch, with no template or API change. `puzzle dev` on a static site starts
   sooner: the usage scan runs in parallel, the browser and prerender bundles
   build together, and D208 renders only the home and 404 pages before the ready
   line, any other page on request and the rest in the background. Fixes: the
