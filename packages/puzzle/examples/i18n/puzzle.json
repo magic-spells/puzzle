@@ -1,9 +1,11 @@
 {
+	"$schema": "../../puzzle.schema.json",
 	"styles": {
 		"use": ["tailwindcss"]
 	},
 	"i18n": {
 		"locales": ["en", "es", "pl"],
+		// English pages have no prefix (/about); the others do (/es/about, /pl/about).
 		"defaultLocale": "en",
 		"routing": "prefix"
 	}

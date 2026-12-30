@@ -3,5 +3,6 @@
 	"styles": {
 		"use": ["tailwindcss"]
 	},
+	// Writes every route as its own HTML page, with no router and no app bundle.
 	"output": "static"
 }

@@ -1,9 +1,12 @@
 {
+	"$schema": "../../puzzle/puzzle.schema.json",
 	"styles": {
 		"use": ["tailwindcss"]
 	},
 	"build": {
+		// The panel is the debugging tool, so it keeps its own console calls.
 		"dropConsole": false,
+		// extension/panel.html loads panel/app.js and panel/styles.css by name.
 		"hashNames": false
 	}
 }

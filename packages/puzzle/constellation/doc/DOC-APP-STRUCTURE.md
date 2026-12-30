@@ -27,6 +27,6 @@ The shape of a Puzzle app; `examples/todos/` is the reference. The contract is [
 - `app/locales/<tag>.json` holds translations when `i18n` is configured.
 - `app/fixtures.js` (or `.ts`) is wired in only by `--fixtures`.
 - `app/public/` is copied to `dist/`; its `index.html` loads `/app.js` as a module and links `/styles.css` (the production build rewrites both to hashed names).
-- `puzzle.json` is optional strict JSON, read in Go. The only style pipeline is `styles.use: ['tailwindcss']`; [[FLOW-BUILD]] writes one stylesheet with Tailwind first and collected `<style>` blocks after.
+- `puzzle.json` is optional JSON (comments allowed), read in Go. The only style pipeline is `styles.use: ['tailwindcss']`; [[FLOW-BUILD]] writes one stylesheet with Tailwind first and collected `<style>` blocks after.
 
 `puzzle build [dir]` and `puzzle dev [dir]` compile into `[dir]/dist`. `puzzle dev` serves `dist/` per output mode and injects the reload client only at serve time.
