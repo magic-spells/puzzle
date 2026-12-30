@@ -45,7 +45,7 @@ export of a generated group module, and its `import()` becomes
 ## Alternatives
 
 - A minimum chunk size of 20 KB: 31 files on Sites.
-- Splitting off: one file, but 40–50% slower on simulated 4G.
+- Splitting off: one file, but about 50% slower on simulated 4G.
 - Folding small imports into startup code: grew Sites' startup code from 114 to 147 KB gzip.
 
 ## Consequences
