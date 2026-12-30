@@ -318,7 +318,13 @@ func TestNativeTSCIsFoundWhereEachPackageManagerPutsIt(t *testing.T) {
 		t.Errorf("another platform was used: %q", got)
 	}
 
-	nested := filepath.Join(t.TempDir(), "typescript")
+	// nativeTSC resolves links, and the temp dir can be one (macOS) or a short
+	// 8.3 name (Windows).
+	temp, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(temp, "typescript")
 	want = install(filepath.Join(nested, "node_modules"), "linux-x64", "tsc", "7.1.0")
 	if got := nativeTSC(nested, "7.1.0", "linux", "amd64"); got != want {
 		t.Errorf("nested: got %q, want %q", got, want)
