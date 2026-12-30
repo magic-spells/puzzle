@@ -52,6 +52,7 @@ export of a generated group module, and its `import()` becomes
 
 Sites goes from 125 files to 11, and from 59 requests to 5 on its Theme page. Over
 simulated HTTP/2 that was no faster: about the same on a fast connection, 30–50 ms slower
-on 4G, because a page brings its group along. The case for it is hosts that handle many
-requests badly. A merged page's code downloads with its group, so D163's rule that a
+on 4G, because a page brings its group along. On the live host (HTTP/3,
+fetching existing Sites files of equal total size, 20 rounds), 52 files took a median
+358 ms and 5 files 324 ms; 38 and 2 files took 318 and 311 ms. A merged page's code downloads with its group, so D163's rule that a
 refused route never downloads its code does not hold here.
