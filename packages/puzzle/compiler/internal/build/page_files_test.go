@@ -98,7 +98,8 @@ func TestPageFilesMergesSplitOutput(t *testing.T) {
 			app := emittedAsset(t, dist, filepath.Join(dist, "index.html"), "app.js")
 			script := filepath.Join(root, "check.mjs")
 			if err := os.WriteFile(script, []byte(`
-await import(process.argv[2]);
+import { pathToFileURL } from 'node:url';
+await import(pathToFileURL(process.argv[2]));
 const { first, pages, small, other, large } = globalThis.__app;
 const out = [];
 for (const [name, load] of Object.entries(pages)) {
