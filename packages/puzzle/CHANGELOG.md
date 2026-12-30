@@ -250,6 +250,11 @@ one is *not* a compile error; it silently builds a different product.
 
 - **A JSON schema for `puzzle.json`**, so editors complete its keys and mark
   mistakes. New apps link it with `"$schema"`.
+- **`build.pageFiles` merges lazy pages into a few files (D210).** With
+  `"splitting": true, "pageFiles": 3`, an app with 32 lazy pages went from 125
+  JavaScript files to 11, and from 59 requests to 5 on one page. It is about file
+  count, not speed: loading took about as long, and a page also downloads the pages
+  it is merged with. Production builds only.
 - **`puzzle dev` puts template and style edits into the open page without a
   reload (D209).** Scroll, focus, typed text and every view's state stay. It works
   for SPA and hybrid apps, and covers `.pzl` markup, `<style>` blocks, Tailwind

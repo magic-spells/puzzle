@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -163,6 +164,24 @@ func TestExportName(t *testing.T) {
 	} {
 		if got := exportName(tt[0], taken); got != tt[1] {
 			t.Errorf("exportName(%q) = %q, want %q", tt[0], got, tt[1])
+		}
+	}
+}
+
+func TestPageFilesHybrid(t *testing.T) {
+	requireSSGRuntime(t)
+	root := writeSSGFixture(t, lazyRouteFixture(`{ "build": { "splitting": true, "pageFiles": 1 }, "output": "hybrid" }`))
+	if err := Build(root, Options{}); err != nil {
+		t.Fatalf("hybrid Build failed: %v", err)
+	}
+	if got := strings.Join(pageFileNames(t, root), " "); !strings.Contains(got, "pages-1") {
+		t.Errorf("hybrid build has no page file, got %s", got)
+	}
+	dist := filepath.Join(root, "dist")
+	shell := readFile(t, filepath.Join(dist, "index.html"))
+	for _, ref := range regexp.MustCompile(`(?:src|href)="/?([^"]+\.js)"`).FindAllStringSubmatch(shell, -1) {
+		if _, err := os.Stat(filepath.Join(dist, ref[1])); err != nil {
+			t.Errorf("shell names a missing file %s", ref[1])
 		}
 	}
 }
