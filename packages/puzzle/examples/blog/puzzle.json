@@ -1,7 +1,9 @@
 {
+	"$schema": "../../puzzle.schema.json",
 	"styles": {
 		"use": ["tailwindcss"]
 	},
+	// Puts the lazy() /settings routes in dist/chunks/ instead of app.js.
 	"build": {
 		"splitting": true
 	}

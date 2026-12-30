@@ -35,6 +35,8 @@ Traps:
 - **`keys.go` holds the accepted keys**, checked after the values are, so a wrong
   value is reported first. A new key goes in `configKeys` and in
   `puzzle.schema.json`; `TestSchemaMatchesKeys` fails when they differ.
+- **`comments.go` blanks comments first**, one space per character with line breaks
+  kept. Every later step reads that text, so a position in it is the file's.
 - **Syntax is checked by `json.Unmarshal`, before `json.Compact`.** `syntaxError`
   turns the error's offset into a line and column, and `Compact` in older Go
   releases reports no offset. Compacting then keeps the raw values that errors

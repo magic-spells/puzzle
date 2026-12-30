@@ -1,6 +1,6 @@
 // Package config loads puzzle.json — the app's optional configuration file
-// (D12, D26). It is strict JSON, read and validated here with no Node process. No
-// config file present means zero-config defaults. Values that differ per
+// (D12, D26). It is JSON that may hold comments, read and validated here with no
+// Node process. No config file present means zero-config defaults. Values that differ per
 // environment are "${NAME}" placeholders, filled from the environment (D190).
 //
 // v1 surface (SPEC §3, §11): styles.use accepts the single string entry
@@ -227,7 +227,10 @@ func LoadConfig(appRoot string) (Config, error) {
 	// Unmarshal checks the syntax of the whole file first. Compact checks it too,
 	// but older Go releases leave the offset out of its error. Compacting then keeps
 	// the values that error messages quote on one line.
-	data = bytes.TrimPrefix(data, []byte("\ufeff"))
+	data, err = blankComments(bytes.TrimPrefix(data, []byte("\ufeff")))
+	if err != nil {
+		return Config{}, err
+	}
 	var whole json.RawMessage
 	if err := json.Unmarshal(data, &whole); err != nil {
 		return Config{}, syntaxError(data, err)
@@ -272,8 +275,6 @@ func syntaxError(data []byte, err error) error {
 	hint := ""
 	if at < len(data) {
 		switch data[at] {
-		case '/':
-			hint = " (JSON has no comments)"
 		case '\'':
 			hint = " (JSON strings use double quotes)"
 		case '}', ']':

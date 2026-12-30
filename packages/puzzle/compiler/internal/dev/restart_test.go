@@ -112,6 +112,14 @@ func TestConfigEditRestartsTheSession(t *testing.T) {
 		ended <- b.String()
 	}()
 
+	// A comment changes no setting, so the session stays.
+	writeFiles(t, root, map[string]string{"puzzle.json": "// \"env\": {}\n" + config("first")["puzzle.json"]})
+	select {
+	case <-ended:
+		t.Error("a comment restarted the session")
+	case <-time.After(5 * saveInterval):
+	}
+
 	writeFiles(t, root, config("second"))
 	waitForBody(t, base+"/app.js", `"second"`)
 	select {

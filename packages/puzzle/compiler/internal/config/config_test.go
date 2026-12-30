@@ -64,7 +64,6 @@ func TestLoadConfigMalformed(t *testing.T) {
 	// moved config is likely to keep.
 	for _, tc := range []struct{ name, body, want string }{
 		{"unclosed", "{ \"styles\": { \"use\": [ };\n", `puzzle.json:1:24: invalid character '}'`},
-		{"comment", "{\n\t// note\n}\n", "puzzle.json:2:2: invalid character '/' looking for beginning of object key string (JSON has no comments)"},
 		{"single quotes", "{\n\t\"output\": 'static'\n}\n", `puzzle.json:2:12: invalid character '\''`},
 		{"trailing comma", "{\n\t\"output\": \"static\",\n}\n", "puzzle.json:3:1: invalid character '}' looking for beginning of object key string (JSON allows no trailing comma)"},
 		{"empty", "", "puzzle.json:1:1: unexpected end of JSON input"},

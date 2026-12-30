@@ -746,11 +746,12 @@ Every command above is built and verified today. `puzzle build` compiles `.pzl` 
 
 ### Build configuration
 
-Settings live in `puzzle.json`, which is strict JSON. A key Puzzle does not know
-is an error that names its line and the key you probably meant. `puzzle init` and
+Settings live in `puzzle.json`. It is JSON, and it may hold `//` and `/* */`
+comments; a trailing comma is an error. A key Puzzle does not know is an error
+that names its line and the key you probably meant. `puzzle init` and
 `puzzle add tailwind` write a `$schema` line, so an editor that reads JSON schemas
-(VS Code does) completes the keys and marks mistakes as you type. To add it to an
-existing file:
+(VS Code does) completes the keys and marks mistakes as you type. VS Code also
+needs that line to accept comments in the file. To add it to an existing file:
 
 ```json
 {

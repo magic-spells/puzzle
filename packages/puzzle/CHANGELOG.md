@@ -25,7 +25,7 @@ requests.
 **The config file is `puzzle.json` (0.12.0, D26).** This is loud: a project
 with a `puzzle.config.js` and no `puzzle.json` stops with a message
 (`puzzle dev` warns and runs on defaults). Move the object to `puzzle.json` as
-strict JSON: double quotes, no comments, no trailing commas. Then delete the old
+JSON: double quotes, no trailing commas. Comments can stay. Then delete the old
 file. `process.env.API_URL ?? 'http://localhost:3000'` becomes
 `"${API_URL:-http://localhost:3000}"`.
 
@@ -231,8 +231,8 @@ one is *not* a compile error; it silently builds a different product.
 
 - **BREAKING: the config file is `puzzle.json`, not `puzzle.config.js` (D26).**
   The compiler reads it directly, so no command starts Node just to load
-  settings. The keys and their meaning are the same. A syntax error names its
-  line and column.
+  settings. The keys and their meaning are the same, and `//` and `/* */`
+  comments are allowed. A syntax error names its line and column.
 - **Environment values are placeholders (D190).** `"${NAME}"` and
   `"${NAME:-default}"` work in `env` values, `site` and `dev.proxy` targets. A
   variable that is not set and has no default is an error, except in a

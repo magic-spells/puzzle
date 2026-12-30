@@ -244,11 +244,6 @@ test/fixture-page/  the synthetic bridge
 tests/              vitest suites
 ```
 
-`panel/puzzle.json` turns off two production defaults. `dropConsole` is off
-because the panel is the debugging tool and keeps its own console calls.
-`hashNames` is off because `extension/panel.html` loads `panel/app.js` and
-`panel/styles.css` by name.
-
 ## License
 
 MIT
