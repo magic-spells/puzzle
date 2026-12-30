@@ -32,6 +32,9 @@ intent stays on [[COMPONENT-ESBUILD-PLUGIN]]; the user-facing keys are in
 
 Traps:
 
+- **`keys.go` holds the accepted keys**, checked after the values are, so a wrong
+  value is reported first. A new key goes in `configKeys` and in
+  `puzzle.schema.json`; `TestSchemaMatchesKeys` fails when they differ.
 - **Syntax is checked by `json.Unmarshal`, before `json.Compact`.** `syntaxError`
   turns the error's offset into a line and column, and `Compact` in older Go
   releases reports no offset. Compacting then keeps the raw values that errors
@@ -55,8 +58,8 @@ Traps:
   (`I18nEnabled()`). `locales` must be a non-empty array of tags passing
   `ValidLocaleTag` with no case-insensitive duplicate, and `defaultLocale` (the
   key is `defaultLocale`, not `default`) must be one of them. `ValidLocaleTag` is
-  exported for the locales package's file-name check. Unknown keys inside `i18n`
-  are silently ignored.
+  exported for the locales package's file-name check. Unknown
+  keys are errors here as everywhere in the file.
 - **`i18n.routing` / `i18n.detect`** ([[DECISION-D177-LOCALE-URL-PREFIXES]]):
   `routing` is absent or `'prefix'` (`RoutingPrefix`), read through the nil-safe
   `PrefixRouting()`. `detect` is a `*bool` (nil = default on) and only means

@@ -27,10 +27,10 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import process from 'node:process';
+import { resolveBinary } from '../../bin/platform.js';
 
-// the bin shim this package ships (bin/puzzle.js). it finds the platform binary
-// and forwards argv and exit code, so spawning it through node behaves exactly
-// like the `puzzle` command in the app's own npm scripts.
+// the bin shim this package ships (bin/puzzle.js), run only when the platform
+// binary is not installed: it prints what is wrong and how to fix it.
 const SHIM = fileURLToPath(
 	new URL('../../bin/puzzle.js', import.meta.url)
 );
@@ -68,6 +68,10 @@ const VERSION = JSON.parse(
  * @param {PuzzleVitestOptions} [options]
  */
 export function puzzle(options = {}) {
+	/** @type {string | undefined} */
+	let installed;
+	const installedBinary = () => (installed ??= resolveBinary().binPath);
+
 	/**
 	 * run `puzzle compile <file>` and resolve with what it prints. a compile
 	 * error rejects with the positioned `file:line:col: message` text, which
@@ -77,8 +81,10 @@ export function puzzle(options = {}) {
 	 * @returns {Promise<{ code: string, warnings: string }>}
 	 */
 	function compile(file) {
-		// an explicit executable runs directly; otherwise go through the shim
-		const bin = options.bin ?? process.env.PUZZLE_BIN;
+		// the binary itself, with no node process in between: a suite compiles
+		// every .pzl it imports, and node starts slower than the compiler runs
+		const bin =
+			options.bin ?? process.env.PUZZLE_BIN ?? installedBinary();
 		const command = bin ?? process.execPath;
 		const args = bin ? ['compile', file] : [SHIM, 'compile', file];
 		return new Promise((resolve, reject) => {

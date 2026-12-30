@@ -345,9 +345,8 @@ func TestLoadConfigHashNames(t *testing.T) {
 }
 
 func TestLoadConfigDevProxy(t *testing.T) {
-	// The string form is the target alone. The object form is Vite's; a key other
-	// than target and changeOrigin is ignored, like any unknown config key.
-	root := writeConfig(t, `{ "dev": { "proxy": { "/api": "http://localhost:3091", "/auth": { "target": "https://auth.test", "changeOrigin": true }, "/ws": { "target": "http://localhost:3092", "ws": true } } } }`)
+	// The string form is the target alone. The object form is Vite's.
+	root := writeConfig(t, `{ "dev": { "proxy": { "/api": "http://localhost:3091", "/auth": { "target": "https://auth.test", "changeOrigin": true }, "/ws": { "target": "http://localhost:3092" } } } }`)
 	cfg, err := LoadConfig(root)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

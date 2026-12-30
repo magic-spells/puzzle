@@ -48,7 +48,16 @@ the session (`build.Options.Config`), so rebuilds never re-read it. A config
 that FAILS to load is non-fatal: dev serves from the zero `Config`, and
 `configFallbackWarning` names the losses nothing else reports — the Tailwind pipeline,
 `env` values ([[DECISION-D190-CONFIG-ENV]]) and `dev.proxy`, whose loss makes the SPA
-fallback answer `/api/*` with `index.html`. Config edits advise a restart.
+fallback answer `/api/*` with `index.html`.
+
+**A config edit replaces the session** (`dev/host.go`). Nearly everything in
+`serveSession` is built from the config, so a changed `puzzle.json` ends it and starts
+another; `host` keeps what must outlive that: the listener, the signal handler and the
+stdin reader. Requests wait at the host in between. The old session's goroutines that
+write `dist/` finish first, and its event streams close with a short `retry:`, so the
+page reconnects at once, finds its revision is old and reloads with its state. A file that
+does not load, or changes no setting, leaves the session running. A save made while a
+session starts is caught by comparing the file once the watcher is up.
 
 ## Watching and change filtering
 

@@ -24,6 +24,8 @@ watch (new directories are re-added), rebuild loop over the warm
 local server with history fallback and `dev.proxy`, and SSE live updates
 ([[FILE-DEV-UPDATES]]). Change classification lives in `changes.go`.
 
+- `Serve` repeats `serveSession`, one session per reading of `puzzle.json`;
+  `host.go` holds the listener, signals and key reader that outlive a session.
 - The reload client is injected into `index.html` **at serve time**; `dist/` on
   disk stays production-clean.
 - `styles.css` is recomposed when either Tailwind or an esbuild rebuild changes

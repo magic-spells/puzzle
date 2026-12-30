@@ -23,6 +23,7 @@
 package dev
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -35,22 +36,20 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/magic-spells/puzzle/compiler/internal/build"
 	"github.com/magic-spells/puzzle/compiler/internal/config"
 	"github.com/magic-spells/puzzle/compiler/internal/fsutil"
-	"github.com/magic-spells/puzzle/compiler/internal/keys"
 	"github.com/magic-spells/puzzle/compiler/internal/serve"
 	"github.com/magic-spells/puzzle/compiler/internal/styles"
 	"github.com/magic-spells/puzzle/compiler/internal/ui"
@@ -133,7 +132,29 @@ type Options struct {
 // A failing build — at startup or on any change — is printed (with esbuild's
 // positioned diagnostics) but never terminates the process: whatever dist/
 // already holds keeps being served and the next change retries.
+//
+// A saved puzzle.json starts the loop over with the new settings. The listener
+// outlives that (host.go), so the address and the open pages stay.
 func Serve(root string, opts Options) error {
+	return newHost(opts).run(root)
+}
+
+// run repeats serveSession until one ends without asking for another.
+func (h *host) run(root string) error {
+	defer h.close()
+	opts := h.opts
+	for {
+		restart, err := serveSession(root, opts, h)
+		if err != nil || !restart {
+			return err
+		}
+		opts.Open, opts.OnReady = false, nil
+	}
+}
+
+// serveSession runs the dev loop with one reading of puzzle.json. It reports true
+// when the file changed and the loop should start again.
+func serveSession(root string, opts Options, h *host) (restart bool, err error) {
 	serveStart := time.Now()
 	stdout := ui.New(os.Stdout)
 	stderr := ui.New(os.Stderr)
@@ -148,7 +169,7 @@ func Serve(root string, opts Options) error {
 
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
-		return fmt.Errorf("resolving app root: %w", err)
+		return false, fmt.Errorf("resolving app root: %w", err)
 	}
 	// Spell the root the way the disk does before anything derives from it: on
 	// a case-insensitive volume a server started from ~/code/app (folder: Code)
@@ -156,7 +177,7 @@ func Serve(root string, opts Options) error {
 	// to an @imported stylesheet never rebuild.
 	absRoot = fsutil.CanonicalCase(absRoot)
 	if err := build.PreflightRuntime(absRoot); err != nil {
-		return err
+		return false, err
 	}
 	dist := filepath.Join(absRoot, "dist")
 	appDir := filepath.Join(absRoot, "app")
@@ -177,24 +198,31 @@ func Serve(root string, opts Options) error {
 	if pub := build.PublicDir(absRoot); pub != "" && !serve.WithinDir(appDir, pub) {
 		watchDirs = append(watchDirs, pub)
 	}
-	// puzzle.json is watched too, but NOT to rebuild: the config is loaded
-	// once at startup, so a mid-session edit only prints a "restart to apply"
-	// advisory (see partitionChanges + the onChange handler below).
+	// puzzle.json is watched too, but NOT to rebuild: everything below is built
+	// from it, so an edit ends this session (see configEdited).
 	configPath := filepath.Join(absRoot, "puzzle.json")
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, stop := context.WithCancelCause(context.Background())
+	cancel := func() { stop(nil) }
 	defer cancel()
 
 	endConfig := startupProfile.Phase("config load")
-	cfg, cfgErr := config.LoadConfig(absRoot)
+	var cfg config.Config
+	var cfgErr error
+	configText := h.nextText
+	if h.next != nil {
+		cfg = *h.next
+	} else {
+		configText, _ = os.ReadFile(configPath)
+		cfg, cfgErr = config.LoadConfig(absRoot)
+	}
 	endConfig()
 	if cfgErr != nil {
 		logWarning(stderr, "%s", configFallbackWarning(cfgErr))
 	}
 	// Hand the config we just loaded to every build.Build this session runs, so a
-	// rebuild does not re-read a file dev has already decided not
-	// to reload (a config edit prints "restart to apply" and nothing else). The
-	// builds therefore see exactly the config the rest of the dev loop is using —
+	// rebuild does not re-read it. The builds therefore see exactly the config
+	// the rest of the dev loop is using —
 	// previously the static rebuild silently picked up mid-session config edits
 	// that dev itself was ignoring. A config that FAILED to load is not passed
 	// along: dev degrades to the zero Config for its own decisions, but the build
@@ -218,10 +246,7 @@ func Serve(root string, opts Options) error {
 		// --fixtures is rejected alongside an output mode (D98); fail here rather
 		// than let every rebuild fail with the same message.
 		if opts.Fixtures {
-			return fmt.Errorf(
-				"puzzle dev --fixtures cannot be combined with output: 'static' in %s — prerender + fixtures interplay is not supported",
-				config.ConfigFileName,
-			)
+			return false, errStaticFixtures
 		}
 	}
 
@@ -323,6 +348,24 @@ func Serve(root string, opts Options) error {
 	// down, once stylesChanged exists and the child has compiled once.
 	var twOutput string
 	var tailwindErr io.WriteCloser
+
+	// The goroutines that write to dist/ have to be done before another session
+	// builds into it; a quitting one does not wait. Deferred here, the wait comes
+	// before the builders are disposed of.
+	var workers sync.WaitGroup
+	work := func(run func()) {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			run()
+		}()
+	}
+	defer func() {
+		cancel()
+		if restart {
+			workers.Wait()
+		}
+	}()
 
 	// Warm Tailwind watcher — only alongside an incremental builder. (In the
 	// full-fallback path build.Build already runs Tailwind one-shot, so a warm
@@ -572,11 +615,11 @@ func Serve(root string, opts Options) error {
 	// initial build to finish and then finds those bytes already on disk.
 	if tw != nil {
 		// (a) Update styles whenever the child rewrites its output file.
-		go watchOutput(ctx, twOutput, stylesChanged)
+		work(func() { watchOutput(ctx, twOutput, stylesChanged) })
 
 		// If the child dies unexpectedly, fall back to one-shot so CSS keeps
 		// updating rather than silently freezing.
-		go func() {
+		work(func() {
 			<-tw.Done()
 			tailwindErr.Close()
 			select {
@@ -587,7 +630,7 @@ func Serve(root string, opts Options) error {
 			logWarning(stderr, "tailwind --watch exited (%v); falling back to one-shot rebuilds", tw.Err())
 			pl.enableOneShot(absRoot)
 			stylesChanged()
-		}()
+		})
 	}
 
 	// reportPageError is a page that failed to render after its build landed: the
@@ -627,33 +670,16 @@ func Serve(root string, opts Options) error {
 
 	// Bind synchronously BEFORE the ready banner: a failed bind must surface as a
 	// clean error, with no false "ready" line printed and no browser opened on a
-	// dead port. A port already in use is not a failure — listenDev scans upward
-	// for a free one — but an exhausted scan still lands here.
+	// dead port. A port already in use is not a failure — serve.ListenHost scans upward
+	// for a free one — but an exhausted scan still lands here. A session after a
+	// config edit takes over the listener that is already open.
+	restarted := h.ln != nil
 	endServerBind := startupProfile.Phase("server bind")
-	ln, err := serve.ListenHost(opts.Host, opts.Port, opts.StrictPort)
+	err = h.serve(srv.handler(), stderr)
 	endServerBind()
 	if err != nil {
-		return fmt.Errorf("dev server: %w", err)
+		return false, fmt.Errorf("dev server: %w", err)
 	}
-	// Everything downstream (banner, browser-open) must report the port actually
-	// BOUND, not the one requested: they differ whenever the scan moved on, and
-	// `--port 0` never had a real number to begin with.
-	port := serve.BoundPort(ln, opts.Port)
-	if port != opts.Port && opts.Port != 0 {
-		logWarning(stderr, "port %d in use — serving on %d instead", opts.Port, port)
-	}
-
-	httpSrv := &http.Server{
-		Addr:    ln.Addr().String(),
-		Handler: srv.handler(),
-	}
-
-	serverErr := make(chan error, 1)
-	go func() {
-		if err := httpSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
-			serverErr <- err
-		}
-	}()
 
 	// Drops bursts that are a metadata-only echo of a rebuild that already ran —
 	// the trailing CHTIMES an editor save delivers after a slow rebuild finishes
@@ -661,10 +687,50 @@ func Serve(root string, opts Options) error {
 	// bytes and pass straight through.
 	filter := newChangeFilter()
 
+	// configEdited answers a save of puzzle.json: it reports whether the session
+	// has to start over. A file that cannot be used leaves the session running on
+	// the settings it has, and so does a save that changes none of them.
+	configEdited := func() bool {
+		text, _ := os.ReadFile(configPath)
+		next, err := config.LoadConfig(absRoot)
+		if err == nil && opts.Fixtures && next.Output == "static" {
+			err = errStaticFixtures
+		}
+		if err != nil {
+			logWarning(stderr, "%v — still running with the settings from before this edit", err)
+			return false
+		}
+		if cfgErr == nil && reflect.DeepEqual(next, cfg) {
+			return false
+		}
+		h.next, h.nextText = &next, text
+		return true
+	}
+
 	watchErr := make(chan error, 1)
-	go func() {
-		watchErr <- runWatcher(ctx, watchDirs, configPath, debounceInterval, func(changed []string) {
-			rebuildPaths, configChanged := partitionChanges(changed, configPath)
+	configChanged := make(chan struct{})
+	work(func() {
+		w, err := newTreeWatcher(watchDirs, configPath)
+		if err != nil {
+			watchErr <- err
+			return
+		}
+		defer w.Close()
+		// A save that landed while this session was starting had no watcher.
+		if text, _ := os.ReadFile(configPath); !bytes.Equal(text, configText) && configEdited() {
+			close(configChanged)
+			return
+		}
+		watchCtx, endWatch := context.WithCancel(ctx)
+		defer endWatch()
+		watchErr <- watchLoop(watchCtx, w, watchDirs, configPath, debounceInterval, func(changed []string) {
+			rebuildPaths, edited := partitionChanges(changed, configPath)
+			if edited && configEdited() {
+				// The next session builds everything, these paths included.
+				close(configChanged)
+				endWatch()
+				return
+			}
 			rebuildPaths = filter.pending(rebuildPaths)
 			if len(rebuildPaths) > 0 {
 				// settled both arms the echo window (measured from the moment this
@@ -676,32 +742,21 @@ func Serve(root string, opts Options) error {
 					renderRest()
 				}
 			}
-			if configChanged {
-				// The config is read once at startup; a live edit needs a restart.
-				logWarning(stderr, "puzzle.json changed — restart 'puzzle dev' to apply")
-			}
 		})
-	}()
+	})
 
-	// "press q to quit": put stdin into cbreak so a single 'q' keypress can end
-	// the loop, but only when stdin is a real TTY (skipped on pipes/CI/Windows).
-	// This must run BEFORE printReady so the banner only advertises the hint when
-	// the listener is actually active. The deferred restore runs after
-	// httpSrv.Shutdown (defers unwind at Serve's return).
-	var quitCh <-chan struct{}
-	if restore, ok := keys.StdinCbreak(); ok {
-		defer restore()
-		quitCh = keys.Listen(ctx, os.Stdin)
-	}
-
-	url, network := serve.Banner(opts.Host, port)
+	url, network := serve.Banner(opts.Host, h.port)
 	outputStatus := ""
 	if staticMode {
 		outputStatus = "static (prerendered pages, no router)"
 	}
 	startupProfile.Report(os.Stderr)
 	startupReported = true
-	printReady(stdout, url, network, watchLabel(absRoot, appDir), stylesStatus, outputStatus, time.Since(serveStart), quitCh != nil)
+	if restarted {
+		logRebuild(stdout, "restarted", absRoot, []string{configPath}, time.Since(serveStart))
+	} else {
+		printReady(stdout, url, network, watchLabel(absRoot, appDir), stylesStatus, outputStatus, time.Since(serveStart), h.quit != nil)
+	}
 	renderRest()
 	if opts.OnReady != nil {
 		opts.OnReady()
@@ -710,34 +765,38 @@ func Serve(root string, opts Options) error {
 		openBrowser(url)
 	}
 
-	sigCh := make(chan os.Signal, 1)
-	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
-
-	// A nil quitCh blocks forever in select, so `case <-quitCh:` is safe even
-	// when the key listener never started.
-	select {
-	case <-sigCh:
-		// Leading "\n" moves past the terminal's echoed "^C".
-		logShutdown(stdout, true)
-	case <-quitCh:
-		// ECHO is off in cbreak mode, so the typed 'q' printed nothing — no
-		// leading newline needed here.
-		logShutdown(stdout, false)
-	case err := <-serverErr:
-		return fmt.Errorf("dev server: %w", err)
-	case err := <-watchErr:
-		if err != nil {
-			return fmt.Errorf("watcher: %w", err)
+	for {
+		select {
+		case <-h.signals:
+			// Leading "\n" moves past the terminal's echoed "^C".
+			logShutdown(stdout, true)
+			return false, nil
+		case <-h.quit:
+			// ECHO is off in cbreak mode, so the typed 'q' printed nothing — no
+			// leading newline needed here.
+			logShutdown(stdout, false)
+			return false, nil
+		case <-configChanged:
+			// Requests wait from here until the next session can answer them.
+			h.hold()
+			stop(errRestarting)
+			return true, nil
+		case err := <-h.failed:
+			return false, fmt.Errorf("dev server: %w", err)
+		case err := <-watchErr:
+			if err != nil {
+				return false, fmt.Errorf("watcher: %w", err)
+			}
+			watchErr = nil // ended by a config edit
 		}
 	}
-
-	// Cancel first so SSE handlers return and the watcher goroutine exits, then
-	// let http.Server.Shutdown drain the (now idle) connections without hanging.
-	cancel()
-	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancelShutdown()
-	return httpSrv.Shutdown(shutdownCtx)
 }
+
+// errStaticFixtures rejects --fixtures alongside a prerendered output (D98).
+var errStaticFixtures = fmt.Errorf(
+	"puzzle dev --fixtures cannot be combined with output: 'static' in %s — prerender + fixtures interplay is not supported",
+	config.ConfigFileName,
+)
 
 // server holds the static-server + SSE state. It is constructed by newServer so
 // its handler can be driven directly by httptest without a real listener,
@@ -770,6 +829,11 @@ type server struct {
 func newServer(dist, mode string, ctx context.Context, proxies map[string]config.Proxy) *server {
 	h := newHub()
 	return &server{dist: dist, mode: mode, hub: h, updates: newUpdateLog(h.broadcast), proxies: proxies, proxyLog: os.Stderr, ctx: ctx}
+}
+
+// restarting reports that the session ended for a config edit, not to quit.
+func (s *server) restarting() bool {
+	return errors.Is(context.Cause(s.ctx), errRestarting)
 }
 
 func (s *server) rememberBuildError(message string) {
@@ -878,7 +942,18 @@ const devCacheControl = "no-store"
 func (s *server) serveStatic(w http.ResponseWriter, r *http.Request) {
 	res := serve.Resolve(s.dist, s.mode, r.URL.Path)
 	if res.Status == http.StatusNotFound && s.ensurePage != nil {
-		if err := s.ensurePage(r.Context(), r.URL.Path); err != nil {
+		// The session's end stops the render this waits for.
+		ctx, cancel := context.WithCancel(r.Context())
+		detach := context.AfterFunc(s.ctx, cancel)
+		err := s.ensurePage(ctx, r.URL.Path)
+		detach()
+		cancel()
+		if err != nil {
+			if s.restarting() {
+				// Ask again: the next session answers.
+				http.Redirect(w, r, r.URL.RequestURI(), http.StatusTemporaryRedirect)
+				return
+			}
 			s.servePageError(w, r, err)
 			return
 		}
@@ -1044,6 +1119,11 @@ func (s *server) serveSSE(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-s.ctx.Done():
+			if s.restarting() {
+				// The browser's own wait before it reconnects is seconds long.
+				fmt.Fprint(w, "retry: 50\n\n")
+				flusher.Flush()
+			}
 			return
 		case <-r.Context().Done():
 			return
@@ -1136,27 +1216,40 @@ func (h *hub) clientCount() int {
 // non-recursive config watch must not pull the whole project tree in.
 // configPath may be "" to disable the config watch entirely.
 func runWatcher(ctx context.Context, dirs []string, configPath string, debounce time.Duration, onChange func(changed []string)) error {
-	w, err := fsnotify.NewWatcher()
+	w, err := newTreeWatcher(dirs, configPath)
 	if err != nil {
 		return err
 	}
 	defer w.Close()
+	return watchLoop(ctx, w, dirs, configPath, debounce, onChange)
+}
 
+// newTreeWatcher starts watching what runWatcher describes. Changes made from
+// here on are delivered once watchLoop runs.
+func newTreeWatcher(dirs []string, configPath string) (*fsnotify.Watcher, error) {
+	w, err := fsnotify.NewWatcher()
+	if err != nil {
+		return nil, err
+	}
 	for _, d := range dirs {
 		if err := addTree(w, d); err != nil {
-			return err
+			w.Close()
+			return nil, err
 		}
 	}
 	if configPath != "" {
 		// Watch the config file's directory (the project root) NON-recursively so
 		// edits and atomic saves to puzzle.json surface; sibling subtrees
 		// (dist/, node_modules/) are not pulled in. Non-fatal on failure — the
-		// worst case is no "restart to apply" hint.
+		// worst case is that a config edit needs a manual restart.
 		if err := w.Add(filepath.Dir(configPath)); err != nil {
 			logWarning(ui.New(os.Stderr), "watch config dir: %v", err)
 		}
 	}
+	return w, nil
+}
 
+func watchLoop(ctx context.Context, w *fsnotify.Watcher, dirs []string, configPath string, debounce time.Duration, onChange func(changed []string)) error {
 	// A stopped timer we Reset on each event; it fires once the burst settles.
 	timer := time.NewTimer(time.Hour)
 	if !timer.Stop() {
@@ -1273,11 +1366,10 @@ func withinAnyDir(dirs []string, target string) bool {
 }
 
 // partitionChanges splits a debounced change burst into the paths that warrant a
-// rebuild and whether puzzle.json itself changed. A config change does NOT
-// rebuild — the config is loaded once at startup — so it is reported separately
-// (the dev loop prints a "restart to apply" advisory) and kept out of the
-// rebuild set. Known editor/OS junk files are dropped entirely; a burst
-// consisting only of junk schedules no rebuild at all.
+// rebuild and whether puzzle.json itself changed. A config change is not a
+// rebuild — a session is built from one reading of the config — so it is reported
+// separately (the dev loop starts a new session) and kept out of the rebuild
+// set. Known editor/OS junk files are dropped entirely; a burst consisting only of junk schedules no rebuild at all.
 func partitionChanges(changed []string, configPath string) (rebuildPaths []string, configChanged bool) {
 	for _, p := range changed {
 		if configPath != "" && p == configPath {
@@ -1628,7 +1720,7 @@ func logBuildFailure(p *ui.Printer, err error) {
 // zero-config app never sees this warning.
 func configFallbackWarning(err error) string {
 	return fmt.Sprintf(
-		"%v — continuing with defaults: no Tailwind pipeline, no env values and no dev.proxy (proxied paths will fall through to the SPA shell); fix the config and restart",
+		"%v — continuing with defaults: no Tailwind pipeline, no env values and no dev.proxy (proxied paths will fall through to the SPA shell); fix the config and save it",
 		err,
 	)
 }

@@ -42,6 +42,10 @@ beforeAll(() => {
 	mkdirSync(join(sandbox, 'bin'), { recursive: true });
 	shimPath = join(sandbox, 'bin', 'puzzle.js');
 	copyFileSync(join(repoRoot, 'bin', 'puzzle.js'), shimPath);
+	copyFileSync(
+		join(repoRoot, 'bin', 'platform.js'),
+		join(sandbox, 'bin', 'platform.js')
+	);
 	writeFileSync(
 		join(sandbox, 'package.json'),
 		JSON.stringify({ name: 'shim-sandbox', version: '0.0.0', private: true, type: 'module' })

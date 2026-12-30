@@ -164,8 +164,8 @@ default-locale pages get no redirect.
 
 ### Modes and validation
 
-- `routing` accepts only `'prefix'`; any other value is a build error. Unknown
-  keys inside `i18n` are silently ignored (existing convention).
+- `routing` accepts only `'prefix'`; any other value is a build error, and so
+  is an unknown key inside `i18n`.
 - Static, hybrid and SPA path routing are covered. Hash and memory routing have
   no path to prefix: hybrid already rejects them, static ignores `routerMode`,
   and the SPA throws in `mount()`.

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Asserts the npm tarball for @magic-spells/puzzle ships ONLY the runtime, its
 // public TypeScript declarations, and the CLI bin shim (package.json "files":
-// client-runtime, types, puzzle-env.d.ts, bin/puzzle.js). Also asserts the
-// per-platform optionalDependencies are declared and version-pinned to the root.
+// client-runtime, types, puzzle-env.d.ts, puzzle.schema.json, bin/puzzle.js,
+// bin/platform.js). Also asserts the per-platform optionalDependencies are
+// declared and version-pinned to the root.
 //
 // This check inspects a REAL tarball, not a report about one. It runs `npm pack`
 // into a temp dir (which fires the real prepack/postpack hooks), then reads
@@ -23,7 +24,9 @@
 //   - client-runtime/**     (the actual runtime — the point of the package)
 //   - types/**              (the public .d.ts surface, D54)
 //   - puzzle-env.d.ts       (the *.pzl ambient-module shim, D54)
+//   - puzzle.schema.json    (the puzzle.json schema editors read)
 //   - bin/puzzle.js         (the CLI shim that spawns the platform binary)
+//   - bin/platform.js       (finds that binary, for the shim and the Vitest plugin)
 //
 // Anything else (compiler/, constellation/, tests/, fixtures, config) is a packaging
 // leak: fail loudly with the offending paths so it never reaches npm. The check is
@@ -53,7 +56,9 @@ const REQUIRED = [
 	'client-runtime/index.js',
 	'types/index.d.ts',
 	'puzzle-env.d.ts',
+	'puzzle.schema.json',
 	'bin/puzzle.js',
+	'bin/platform.js',
 ];
 
 // The per-platform CLI binaries ship as optionalDependencies, each pinned EXACTLY
@@ -81,7 +86,8 @@ function isAllowed(p) {
 	if (p.startsWith('client-runtime/')) return true;
 	if (p.startsWith('types/')) return true;
 	if (p === 'puzzle-env.d.ts') return true;
-	if (p === 'bin/puzzle.js') return true;
+	if (p === 'puzzle.schema.json') return true;
+	if (p === 'bin/puzzle.js' || p === 'bin/platform.js') return true;
 	return false;
 }
 
@@ -264,7 +270,7 @@ if (offenders.length > 0) {
 		'the tarball contains unexpected files:',
 		offenders,
 		'Only package.json, README.md, LICENSE*, CHANGELOG.md, client-runtime/**, ' +
-			'types/**,\npuzzle-env.d.ts, and bin/puzzle.js may ship.'
+			'types/**,\npuzzle-env.d.ts, puzzle.schema.json, bin/puzzle.js, and bin/platform.js may ship.'
 	);
 }
 

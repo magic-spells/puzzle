@@ -73,8 +73,9 @@ this card holds the implementation rules behind it.
 - **`preview`** — `internal/preview` over the shared `internal/serve` resolver; no watcher.
 - **`check`** ([[DECISION-D165-PUZZLE-CHECK]]) — `internal/check`. The JS mirror is
   `.pzl.script.js`: the `.script` infix stops TypeScript resolving the wrapper's import
-  back to itself. tsc runs as `node <dir>/node_modules/typescript/bin/tsc` (`<dir>` = the
-  app or the nearest ancestor with it, `fsutil.FindUp`), never a `.bin` shim or
+  back to itself. tsc is the native program of the typescript package in
+  `<dir>/node_modules` (`<dir>` = the app or the nearest ancestor with it,
+  `fsutil.FindUp`), or `node bin/tsc` when that is not found, never a `.bin` shim or
   `cmd.exe`, so spaces in Windows paths work. The not-a-project test runs before the
   missing-tsc test.
 - **`check --fix`** ([[DECISION-D199-UPGRADE-PASS]], `internal/codemod`) — the upgrade pass

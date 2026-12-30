@@ -22,6 +22,7 @@ const npmInstallLine = "npm install -D tailwindcss @tailwindcss/cli"
 // tailwindConfig is both the puzzle.json written when there is none and the
 // snippet printed when one exists: the CLI never rewrites it (D32).
 const tailwindConfig = `{
+	"$schema": "./node_modules/@magic-spells/puzzle/puzzle.schema.json",
 	"styles": {
 		"use": ["tailwindcss"]
 	}

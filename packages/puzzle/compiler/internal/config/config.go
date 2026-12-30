@@ -206,7 +206,7 @@ type rawConfig struct {
 //   - No config file: returns the zero Config and no error.
 //   - No puzzle.json but a puzzle.config.js: an error saying to move it. Ignoring
 //     the old file would silently drop Tailwind, the output mode and the rest.
-//   - Malformed JSON: an error at the line and column.
+//   - Malformed JSON, or a key Puzzle does not read: an error at the line and column.
 //   - A deferred entry (object form, or a non-"tailwindcss" string): a
 //     "not in v1" error naming the entry.
 func LoadConfig(appRoot string) (Config, error) {
@@ -247,7 +247,15 @@ func LoadConfig(appRoot string) (Config, error) {
 		}
 		return Config{}, fmt.Errorf("%s: %w", ConfigFileName, err)
 	}
-	return validate(raw)
+	cfg, err := validate(raw)
+	if err != nil {
+		return Config{}, err
+	}
+	// Last, so a value error (which can name the right key itself) comes first.
+	if err := checkKeys(data); err != nil {
+		return Config{}, err
+	}
+	return cfg, nil
 }
 
 // syntaxError places a JSON syntax error at its line and column, and names the
@@ -260,8 +268,7 @@ func syntaxError(data []byte, err error) error {
 	// Offset counts the bytes read, the offending one included.
 	at := max(int(syntax.Offset)-1, 0)
 	before := data[:min(at, len(data))]
-	line := bytes.Count(before, []byte("\n")) + 1
-	col := len([]rune(string(before[bytes.LastIndexByte(before, '\n')+1:]))) + 1
+	line, col := position(data, at)
 	hint := ""
 	if at < len(data) {
 		switch data[at] {
@@ -276,6 +283,14 @@ func syntaxError(data []byte, err error) error {
 		}
 	}
 	return fmt.Errorf("%s:%d:%d: %w%s", ConfigFileName, line, col, err, hint)
+}
+
+// position is the 1-based line and column of the byte at offset at.
+func position(data []byte, at int) (line, col int) {
+	before := data[:min(at, len(data))]
+	line = bytes.Count(before, []byte("\n")) + 1
+	col = len([]rune(string(before[bytes.LastIndexByte(before, '\n')+1:]))) + 1
+	return line, col
 }
 
 // placeholder matches "${NAME}" and "${NAME:-default}", and "$${", the escape for
@@ -378,9 +393,7 @@ func validate(raw rawConfig) (Config, error) {
 
 	// build.dropConsole: an explicit boolean opts the production console-strip in
 	// (true) or out (false). Absent leaves the pointer nil (default: strip).
-	// Anything non-boolean is rejected with a message naming the key. Other keys
-	// inside `build` are ignored, matching the loader's permissive posture toward
-	// unknown top-level keys.
+	// Anything non-boolean is rejected with a message naming the key.
 	if !unset(raw.Build.DropConsole) {
 		var drop bool
 		if err := json.Unmarshal(raw.Build.DropConsole, &drop); err != nil {
@@ -431,8 +444,7 @@ func validate(raw rawConfig) (Config, error) {
 
 	// dev.proxy is consumed only by puzzle dev. Prefixes stay intact when
 	// forwarded, so each key must be an absolute request path prefix. Each value
-	// is a target URL string or Vite's { target, changeOrigin }, whose other keys
-	// are ignored. The target must name an http(s) backend origin; an unset one
+	// is a target URL string or Vite's { target, changeOrigin }. The target must name an http(s) backend origin; an unset one
 	// (null, or a placeholder whose variable is not set) leaves its prefix unproxied in either form,
 	// so it never fails `puzzle build`.
 	//
