@@ -35,6 +35,7 @@ var configKeys = &keySet{keys: map[string]*keySet{
 	"build": {keys: map[string]*keySet{
 		"dropConsole": nil,
 		"hashNames":   nil,
+		"pageFiles":   nil,
 		"sourceMap":   nil,
 		"splitting":   nil,
 	}},
