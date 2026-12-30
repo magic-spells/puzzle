@@ -145,7 +145,7 @@ func (p *Plugin) setup(build api.PluginBuild) {
 	})
 
 	build.OnLoad(api.OnLoadOptions{Filter: `\.pzl$`}, func(args api.OnLoadArgs) (api.OnLoadResult, error) {
-		src, err := os.ReadFile(args.Path)
+		src, err := readSource(args.Path)
 		if err != nil {
 			// A genuine I/O error is a hard failure, not a positioned
 			// compile error.

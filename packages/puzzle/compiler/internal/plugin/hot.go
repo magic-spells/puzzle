@@ -7,7 +7,6 @@ package plugin
 
 import (
 	"bytes"
-	"os"
 
 	"github.com/magic-spells/puzzle/compiler/internal/codegen"
 )
@@ -32,7 +31,7 @@ func (p *Plugin) SetHot(hot bool) {
 // only the styles changed. Nothing is recorded until CommitHot.
 func (p *Plugin) PrepareHot(path string) (module *codegen.HotModule, ok bool) {
 	path = p.graphPath(path)
-	src, err := os.ReadFile(path)
+	src, err := readSource(path)
 	if err != nil {
 		return nil, false
 	}

@@ -15,6 +15,7 @@ code_refs:
   - client-runtime/hot.js
   - compiler/internal/codegen/hot.go
   - compiler/internal/plugin/hot.go
+  - compiler/internal/plugin/source.go
   - compiler/internal/build/watch_hot.go
   - compiler/internal/dev/updates.go
   - compiler/internal/dev/client.js
@@ -63,6 +64,9 @@ applied to the open page. Every other edit still reloads with state restored
    `public/*.css` replace their `<link>` once the new sheet has loaded; the template
    never waits for Tailwind. A finished bundle asks for a reload only when an output
    other than a stylesheet or source map changed.
+7. **A file caught mid-save is read again.** Editors often save by emptying a file and
+   then writing it. An empty `.pzl` looks like a script edit, so `readSource` retries for up
+   to 50 ms before it believes one.
 
 Static dev swaps a stylesheet-only change. Its template edits still rebuild the pages
 and reload.
