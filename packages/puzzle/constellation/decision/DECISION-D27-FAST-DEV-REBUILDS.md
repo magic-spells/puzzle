@@ -36,11 +36,13 @@ Production `puzzle build` keeps [[DECISION-D26-TAILWIND-PIPELINE]]'s one-shot pa
 
 - **Short waits.** A save of one or two files is handled after 15 ms. A bigger burst, or a file caught missing or empty, waits 150 ms.
 
+- **A saved `puzzle.json` restarts the dev session in the same process.** Nearly everything dev holds is built from the config, so it is all replaced rather than patched key by key; only the listener, the signal handler and the terminal's key reader carry over (`dev/host.go`). Requests wait meanwhile and the open page reloads with its state. An edit that does not load leaves the session on its old settings, with a warning; one that changes no setting does nothing. A changed environment variable still needs a new process.
+
 ## Fallbacks (dev never loses CSS updates)
 
 - No incremental context → warn and run a full `build.Build` per change.
 - Warm child fails to start or dies → log it and compose with one-shot Tailwind runs for the rest of the session.
-- Unreadable `puzzle.json` → one warning, zero-value defaults (no Tailwind, no `env`, no `dev.proxy`), advise a restart. The config is read once at startup; a live edit prints "restart to apply".
+- Unreadable `puzzle.json` at startup → one warning and zero-value defaults (no Tailwind, no `env`, no `dev.proxy`) until the file is fixed and saved.
 
 ## Gotchas
 - The v4 `--watch` CLI exits on stdin EOF, so the watcher holds a stdin pipe open for the child's lifetime.

@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	chmodSync,
+	cpSync,
+	mkdirSync,
 	mkdtempSync,
 	rmSync,
 	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PLATFORM_PACKAGES } from '../bin/platform.js';
 import { puzzle } from '../client-runtime/vitest/index.js';
 
 // the @magic-spells/puzzle/vitest plugin (d194). the go side, `puzzle compile`,
@@ -83,6 +87,59 @@ describe('puzzle() vitest plugin', () => {
 			'// compile /app/views/Home.pzl\nexport default 1;\n'
 		);
 		expect(out.map).toBeNull();
+	});
+
+	// a copy of the installed package: the plugin, a stand-in shim and, when
+	// `binary` is set, this machine's platform package
+	async function installedPlugin(binary) {
+		const root = mkdtempSync(path.join(tmpdir(), 'puzzle-vitest-'));
+		dirs.push(root);
+		const repo = fileURLToPath(new URL('..', import.meta.url));
+		for (const name of [
+			'package.json',
+			'bin/platform.js',
+			'client-runtime/vitest/index.js',
+		])
+			cpSync(path.join(repo, name), path.join(root, name));
+		writeFileSync(
+			path.join(root, 'bin/puzzle.js'),
+			"process.stdout.write('the shim ran');"
+		);
+		if (binary) {
+			const { platform, arch } = process;
+			const pkg = PLATFORM_PACKAGES[`${platform}-${arch}`];
+			const bin = path.join(root, 'node_modules', pkg, 'bin');
+			mkdirSync(bin, { recursive: true });
+			const file = path.join(bin, 'puzzle');
+			writeFileSync(file, binary);
+			chmodSync(file, 0o755);
+		}
+		const url = pathToFileURL(
+			path.join(root, 'client-runtime/vitest/index.js')
+		).href;
+		return (await import(/* @vite-ignore */ url)).puzzle();
+	}
+
+	it('runs the installed binary itself, not the bin shim', async () => {
+		const plugin = await installedPlugin(
+			'#!/bin/sh\necho "// binary $1 $2"\n'
+		);
+		const out = await plugin.transform.call(
+			{},
+			'<raw/>',
+			'/app/views/Home.pzl'
+		);
+		expect(out.code).toBe('// binary compile /app/views/Home.pzl\n');
+	});
+
+	it('runs the shim, for its message, when no binary is installed', async () => {
+		const plugin = await installedPlugin();
+		const out = await plugin.transform.call(
+			{},
+			'<raw/>',
+			'/app/views/Home.pzl'
+		);
+		expect(out.code).toBe('the shim ran');
 	});
 
 	it('hands a ts module\'s inline source map to vite as its map', async () => {

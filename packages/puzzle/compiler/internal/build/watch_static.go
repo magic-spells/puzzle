@@ -1084,6 +1084,9 @@ func (b *StaticWatchBuilder) Dispose() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.deferred.pause()
+	// A styles-only recompose may still be on its timer, and dist/ is no longer
+	// this builder's to write.
+	b.haveCommittedCSS = false
 	b.disposeContexts()
 	if b.pagesCtx != nil {
 		b.pagesCtx.Dispose()

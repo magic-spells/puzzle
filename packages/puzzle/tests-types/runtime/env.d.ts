@@ -91,10 +91,16 @@ declare module 'node:url' {
 	function fileURLToPath(url: URL | string): string;
 }
 
+declare module 'node:module' {
+	function createRequire(url: string): { resolve(id: string): string };
+}
+
 declare module 'node:process' {
 	const process: {
 		env: Record<string, string | undefined>;
 		execPath: string;
+		platform: string;
+		arch: string;
 		cwd(): string;
 	};
 	export default process;

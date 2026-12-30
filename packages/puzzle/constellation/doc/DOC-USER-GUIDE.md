@@ -24,12 +24,12 @@ The CLI is a prebuilt Go binary shipped through npm. Puzzle needs Node 24 or lat
 
 ```bash
 npm install -g @magic-spells/puzzle
-puzzle init my-app            # --template default|static, --typescript
+puzzle init my-app
 cd my-app && npm install
-npm run dev                   # watch + hot updates
-npm test                      # the starter tests in tests/ (Vitest)
-npm run build                 # production build
+npm run dev
 ```
+
+`puzzle init` takes `--template default|static` and `--typescript`. `npm test` runs the starter tests in `tests/` (Vitest) and `npm run build` makes the production build. Commands in the docs a new user pastes carry no `#` comments: zsh, the macOS default, passes them on as arguments.
 
 `puzzle init` is the only onboarding path; there is no `npx create-*` wrapper ([[DECISION-D77-INIT-PROMPTS]]). The app depends on `@magic-spells/puzzle` locally, so collaborators only need `npm install`; `npm install -D @magic-spells/puzzle` adds runtime + CLI to an existing project.
 

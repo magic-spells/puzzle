@@ -23,11 +23,11 @@ Then scaffold and run a new app:
 puzzle init my-app
 cd my-app
 npm install
-
-npm run dev     # develop with hot updates
-npm test        # run the starter test in tests/
-npm run build   # build for production
+npm run dev
 ```
+
+`npm run dev` updates the page as you edit, `npm test` runs the starter test in
+`tests/`, and `npm run build` builds for production.
 
 Inside a project, run Puzzle through its npm scripts or `npx puzzle <command>`.
 Both use the CLI installed with the project, which always matches the
@@ -140,9 +140,11 @@ For a TypeScript app, answer yes to the TypeScript prompt or pass the flag:
 puzzle init my-app --typescript
 cd my-app
 npm install
-npm run check   # type-check with puzzle check
+npm run check
 npm run dev
 ```
+
+`npm run check` runs `puzzle check`, the type check.
 
 Every component is `<script lang="ts">` with typed `data()`, props, events and
 lifecycle hooks. A component names its props interface on the base class —
@@ -744,6 +746,22 @@ Every command above is built and verified today. `puzzle build` compiles `.pzl` 
 
 ### Build configuration
 
+Settings live in `puzzle.json`, which is strict JSON. A key Puzzle does not know
+is an error that names its line and the key you probably meant. `puzzle init` and
+`puzzle add tailwind` write a `$schema` line, so an editor that reads JSON schemas
+(VS Code does) completes the keys and marks mistakes as you type. To add it to an
+existing file:
+
+```json
+{
+  "$schema": "./node_modules/@magic-spells/puzzle/puzzle.schema.json"
+}
+```
+
+Saving `puzzle.json` while `puzzle dev` runs restarts it with the new settings, on
+the same port, and reloads the open page. A file with a mistake in it is reported
+and the old settings stay.
+
 Public values that vary by environment belong in the top-level `env` object of `puzzle.json`:
 
 ```json
@@ -771,7 +789,7 @@ the config, and `"${NAME:-default}"` falls back when it is unset or empty.
 Without a default, an unset variable is an error. Placeholders work in `env`,
 `site` and `dev.proxy` targets (an unset target leaves its prefix unproxied);
 write `$${` for a literal `${`. Puzzle adds no `.env` loading, modes or
-built-in keys. `puzzle dev` reads the config once; restart it after an edit.
+built-in keys. Changing a variable in your shell needs a new `puzzle dev`.
 
 For TypeScript, reference `@magic-spells/puzzle/puzzle-env` and augment the global
 `ImportMetaEnv` interface with exact keys, for example

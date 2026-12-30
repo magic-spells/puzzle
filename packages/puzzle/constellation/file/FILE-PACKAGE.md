@@ -36,7 +36,7 @@ owns the shape; the release mechanics live on [[FLOW-RELEASE]] and
   type-checked.
 - **`files` allowlist** — `client-runtime` (with `!client-runtime/**/*.go`
   excluding compiler sources that live under it), `types`, `puzzle-env.d.ts`,
-  `bin/puzzle.js`, and `CHANGELOG.md`; enforced both ways by
+  `puzzle.schema.json`, `bin/puzzle.js`, `bin/platform.js`, and `CHANGELOG.md`; enforced both ways by
   `scripts/verify-pack.mjs` against the real packed tarball.
 - **No tracked `optionalDependencies`** — the five platform pins (`npm/puzzle-*`)
   are injected by `prepack` and removed by `postpack`; verify-pack fails if the
@@ -44,7 +44,7 @@ owns the shape; the release mechanics live on [[FLOW-RELEASE]] and
   committed-manifest check reads `git show HEAD:./package.json` — the `./` is
   load-bearing, since a bare `HEAD:package.json` resolves from the monorepo top
   and would inspect the private root shell.
-- **`bin`** — the `puzzle` shim that resolves and execs the platform binary,
+- **`bin`** — the `puzzle` shim that execs the platform binary `bin/platform.js` finds,
   keyed by `process.platform`/`process.arch`: the Windows package is
   `puzzle-win32-x64` (not `-windows-`), its file is `bin/puzzle.exe`, and a native
   ARM64 Node on Windows maps to that x64 package.

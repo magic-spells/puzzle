@@ -63,7 +63,9 @@
 		"!client-runtime/**/*.go",
 		"types",
 		"puzzle-env.d.ts",
+		"puzzle.schema.json",
 		"bin/puzzle.js",
+		"bin/platform.js",
 		"CHANGELOG.md"
 	],
 	"keywords": [

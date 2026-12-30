@@ -286,6 +286,89 @@ func TestResolveTSCFindsAWorkspaceHoistedInstall(t *testing.T) {
 	}
 }
 
+// TypeScript 7 is a native program, so an app whose install has it is checked
+// with no Node on PATH at all.
+func TestNativeTSCIsFoundWhereEachPackageManagerPutsIt(t *testing.T) {
+	write := func(path, data string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	install := func(modules, platform, exe, version string) string {
+		dir := filepath.Join(modules, "@typescript", "typescript-"+platform)
+		write(filepath.Join(dir, "package.json"), `{"version":"`+version+`"}`)
+		path := filepath.Join(dir, "lib", exe)
+		write(path, "")
+		return path
+	}
+
+	hoisted := t.TempDir()
+	want := install(hoisted, "darwin-arm64", "tsc", "7.1.0")
+	if got := nativeTSC(filepath.Join(hoisted, "typescript"), "7.1.0", "darwin", "arm64"); got != want {
+		t.Errorf("hoisted: got %q, want %q", got, want)
+	}
+	if got := nativeTSC(filepath.Join(hoisted, "typescript"), "7.2.0", "darwin", "arm64"); got != "" {
+		t.Errorf("another version was used: %q", got)
+	}
+	if got := nativeTSC(filepath.Join(hoisted, "typescript"), "7.1.0", "linux", "amd64"); got != "" {
+		t.Errorf("another platform was used: %q", got)
+	}
+
+	nested := filepath.Join(t.TempDir(), "typescript")
+	want = install(filepath.Join(nested, "node_modules"), "linux-x64", "tsc", "7.1.0")
+	if got := nativeTSC(nested, "7.1.0", "linux", "amd64"); got != want {
+		t.Errorf("nested: got %q, want %q", got, want)
+	}
+
+	arm := t.TempDir()
+	want = install(arm, "win32-arm64", "tsc.exe", "7.1.0")
+	if got := nativeTSC(filepath.Join(arm, "typescript"), "7.1.0", "windows", "amd64"); got != want {
+		t.Errorf("Windows on ARM: got %q, want %q", got, want)
+	}
+
+	if runtime.GOOS == "windows" {
+		return // the pnpm layout needs a symlink
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := filepath.Join(root, ".pnpm", "typescript@7.1.0", "node_modules")
+	want = install(store, "linux-arm64", "tsc", "7.1.0")
+	write(filepath.Join(store, "typescript", "package.json"), "{}")
+	link := filepath.Join(root, "typescript")
+	if err := os.Symlink(filepath.Join(store, "typescript"), link); err != nil {
+		t.Fatal(err)
+	}
+	if got := nativeTSC(link, "7.1.0", "linux", "arm64"); got != want {
+		t.Errorf("pnpm: got %q, want %q", got, want)
+	}
+}
+
+func TestRunChecksWithoutNode(t *testing.T) {
+	root := liveTSCApp(t)
+	tool, err := resolveTSC(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tool.native == "" {
+		t.Fatalf("no native compiler found beside %s", tool.entry)
+	}
+	t.Setenv("PATH", "")
+	writeLiveView(t, root, plainJSComponent("value"))
+	if _, err := Run(root); err != nil {
+		t.Fatal(err)
+	}
+	writeLiveView(t, root, plainJSComponent("round('a', 1, 2)"))
+	if _, err := Run(root); err == nil || !strings.Contains(err.Error(), "app/views/Home.pzl:1:") {
+		t.Fatalf("want a positioned type error, got %v", err)
+	}
+}
+
 // An older compiler stops the run before anything is generated: the config
 // puzzle check writes is a TypeScript 7 config.
 func TestRunRefusesTypeScriptBefore7(t *testing.T) {

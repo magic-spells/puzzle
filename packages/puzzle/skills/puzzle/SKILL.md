@@ -111,7 +111,9 @@ the config, and `"${NAME:-default}"` falls back when it is unset or empty.
 Without a default, an unset variable is an error. Placeholders work in `env`,
 `site` and `dev.proxy` targets (an unset target leaves its prefix unproxied);
 write `$${` for a literal `${`. Puzzle adds no `.env` loading, modes or
-built-in keys. `puzzle dev` reads the config once; restart it after an edit.
+built-in keys. A key `puzzle.json` does not define is an error. Saving the file
+restarts a running `puzzle dev` with the new settings; a changed environment
+variable needs a new `puzzle dev`.
 
 For TypeScript, reference `@magic-spells/puzzle/puzzle-env` and augment the global
 `ImportMetaEnv` interface with exact keys, for example

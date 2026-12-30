@@ -1,11 +1,14 @@
 package check
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -78,6 +81,9 @@ func Run(appRoot string) (int, error) {
 // TypeScript 7 and later accept (no baseUrl, no node10 resolution), so an
 // older compiler is stopped before it reports that config as broken.
 func requireTypeScript7(tool tscTool) error {
+	if tool.version != "" {
+		return checkTypeScriptVersion("Version " + tool.version)
+	}
 	output, err := tool.command("--version").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("read TypeScript version: %w", err)
@@ -99,18 +105,26 @@ func checkTypeScriptVersion(output string) error {
 	return nil
 }
 
-// tscTool is the app's TypeScript compiler entry point plus the node binary that
-// runs it. tsc is a plain JavaScript file, so `node <entry> args…` is the same
-// invocation on every OS. The `.bin` shims are deliberately not used: the
-// Windows one is a `tsc.cmd` batch file that has to go through `cmd.exe /s`,
-// which strips the quotes Go put around a path containing a space and runs
-// `C:\Users\Cory` instead of the compiler (D165).
+// tscTool is the app's TypeScript compiler. TypeScript 7 is a native program in
+// a per-platform package, and its tsc is a JavaScript file that only finds and
+// starts it, so check runs the program itself and saves a Node start. An install
+// laid out in a way nativeTSC does not know runs as `node <entry>`.
+//
+// The `.bin` shims are deliberately not used: the Windows one is a `tsc.cmd`
+// batch file that has to go through `cmd.exe /s`, which strips the quotes Go put
+// around a path containing a space and runs `C:\Users\Cory` instead of the
+// compiler (D165).
 type tscTool struct {
-	node  string
-	entry string
+	native  string // the platform package's executable, or "" to use node
+	node    string
+	entry   string // typescript/bin/tsc
+	version string // from typescript/package.json, or "" when unreadable
 }
 
 func (t tscTool) command(args ...string) *exec.Cmd {
+	if t.native != "" {
+		return exec.Command(t.native, args...)
+	}
 	return exec.Command(t.node, append([]string{t.entry}, args...)...)
 }
 
@@ -125,17 +139,79 @@ func emitDiagnosticsError(result *Result) error {
 // from the app directory, so a workspace root's hoisted install is found. It
 // targets the package's own `bin/tsc` entry — what every `.bin` shim points
 // at, under npm, pnpm, and yarn layouts alike — rather than the shim, so the
-// command never depends on a platform shell.
+// command never depends on a platform shell. Node is needed only when the
+// native executable is not found beside it.
 func resolveTSC(appRoot string) (tscTool, error) {
 	entry := fsutil.FindUp(appRoot, filepath.Join("node_modules", "typescript", "bin", "tsc"))
 	if entry == "" {
 		return tscTool{}, errors.New(missingTypeScriptMessage)
 	}
+	packageDir := filepath.Dir(filepath.Dir(entry))
+	tool := tscTool{entry: entry, version: packageVersion(packageDir)}
+	if tool.native = nativeTSC(packageDir, tool.version, runtime.GOOS, runtime.GOARCH); tool.native != "" {
+		return tool, nil
+	}
 	node, err := exec.LookPath("node")
 	if err != nil {
 		return tscTool{}, errors.New(missingNodeMessage)
 	}
-	return tscTool{node: node, entry: entry}, nil
+	tool.node = node
+	return tool, nil
+}
+
+// nativeTSC returns the TypeScript executable for this machine from the platform
+// package installed with packageDir, the typescript package, or "". It looks
+// where a package manager puts a dependency of typescript: beside it (npm, yarn,
+// and pnpm once the link is resolved) or nested inside it. A copy of another
+// version is not the app's compiler.
+func nativeTSC(packageDir, version, goos, goarch string) string {
+	if version == "" {
+		return ""
+	}
+	platform, exe := goos, "tsc"
+	if goos == "windows" {
+		platform, exe = "win32", "tsc.exe"
+	}
+	archs := []string{goarch}
+	if goarch == "amd64" {
+		archs = []string{"x64"}
+		if goos == "windows" {
+			// Puzzle's x64 build also serves Windows on ARM, where npm installs the
+			// arm64 TypeScript.
+			archs = append(archs, "arm64")
+		}
+	}
+	dirs := []string{packageDir}
+	if real, err := filepath.EvalSymlinks(packageDir); err == nil && real != packageDir {
+		dirs = []string{real, packageDir}
+	}
+	for _, dir := range dirs {
+		for _, modules := range []string{filepath.Join(dir, "node_modules"), filepath.Dir(dir)} {
+			for _, arch := range archs {
+				platformDir := filepath.Join(modules, "@typescript", "typescript-"+platform+"-"+arch)
+				path := filepath.Join(platformDir, "lib", exe)
+				if packageVersion(platformDir) == version && fsutil.FileExists(path) {
+					return path
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// packageVersion reads the version in dir's package.json, or "".
+func packageVersion(dir string) string {
+	data, err := os.ReadFile(filepath.Join(dir, "package.json"))
+	if err != nil {
+		return ""
+	}
+	var manifest struct {
+		Version string `json:"version"`
+	}
+	if json.Unmarshal(data, &manifest) != nil {
+		return ""
+	}
+	return manifest.Version
 }
 
 func remapTSCOutput(appRoot, output string, tables map[string]*SegmentTable) string {

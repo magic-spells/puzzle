@@ -19,7 +19,7 @@ Puzzle needs Node 24 or later. `@magic-spells/puzzle`, `@magic-spells/puzzle-pie
 
 ## Context
 
-Node runs the `puzzle` shim (`bin/puzzle.js`), prerendering for `output: 'hybrid'` and `output: 'static'`, `puzzle check`'s `tsc` (D165), the `/vitest` plugin, every test suite, and the lint/format plugins. Puzzle is a new framework and can require a current runtime. Cory (2026-11-20): "we don't need to worry about Node 22 support. We can move up to 24 or 26. This is a new framework and we can require people to use NEW technologies".
+Node runs the `puzzle` shim (`bin/puzzle.js`), prerendering for `output: 'hybrid'` and `output: 'static'`, `puzzle check`'s `tsc` when its native program is not found (D165), the `/vitest` plugin, every test suite, and the lint/format plugins. Puzzle is a new framework and can require a current runtime. Cory (2026-11-20): "we don't need to worry about Node 22 support. We can move up to 24 or 26. This is a new framework and we can require people to use NEW technologies".
 
 ## Decision
 

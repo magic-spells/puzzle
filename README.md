@@ -24,11 +24,12 @@ npm install -g @magic-spells/puzzle
 puzzle init my-app
 cd my-app
 npm install
-
-npm run dev     # dev server with hot updates
-npm test        # run the starter tests in tests/ with Vitest
-npm run build   # production build to dist/
+npm run dev
 ```
+
+`npm run dev` starts the dev server with hot updates, `npm test` runs the starter
+tests in `tests/` with Vitest, and `npm run build` writes the production build to
+`dist/`.
 
 Inside a project, run Puzzle through its npm scripts or `npx puzzle <command>`.
 Both use the CLI installed with the project, which always matches the
@@ -367,11 +368,14 @@ Editor grammars live in their own repos:
 
 ```bash
 cd packages/puzzle
-npm install && npm test          # framework suite
-npm run build:compiler           # emits ./puzzle, the CLI the other packages build with
-(cd compiler && go test ./...)   # compiler tests
-(cd ../puzzle-lang && go test ./...)   # parser tests (a separate Go module)
+npm install && npm test
+npm run build:compiler
+(cd compiler && go test ./...)
+(cd ../puzzle-lang && go test ./...)
 ```
+
+In order: the framework suite, a build of `./puzzle` (the CLI the other packages
+build with), the compiler tests, and the parser tests (a separate Go module).
 
 ## License
 

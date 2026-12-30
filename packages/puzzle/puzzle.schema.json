@@ -1,0 +1,121 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "Puzzle configuration",
+	"description": "puzzle.json, the settings file of a Puzzle app.",
+	"type": "object",
+	"additionalProperties": false,
+	"properties": {
+		"$schema": {
+			"type": "string",
+			"description": "The schema your editor checks this file with. Puzzle ignores it."
+		},
+		"env": {
+			"type": ["object", "null"],
+			"description": "Public values the app reads as import.meta.env.NAME. They are written into the bundle, so never put a secret here. A string may hold \"${NAME}\" or \"${NAME:-default}\", filled from the environment.",
+			"propertyNames": { "not": { "pattern": "^[0-9]|[\\s.-]" } },
+			"additionalProperties": { "type": ["string", "number", "boolean"] }
+		},
+		"styles": {
+			"type": ["object", "null"],
+			"additionalProperties": false,
+			"properties": {
+				"use": {
+					"type": ["array", "null"],
+					"description": "The style pipelines to run.",
+					"items": { "enum": ["tailwindcss"] }
+				}
+			}
+		},
+		"output": {
+			"enum": ["static", "hybrid", null],
+			"description": "Leave it out for a single-page app. \"static\" writes plain HTML pages with no router. \"hybrid\" prerenders each route and the app takes over in the browser."
+		},
+		"build": {
+			"type": ["object", "null"],
+			"additionalProperties": false,
+			"properties": {
+				"dropConsole": {
+					"type": ["boolean", "null"],
+					"default": true,
+					"description": "Remove console calls from production builds."
+				},
+				"hashNames": {
+					"type": ["boolean", "null"],
+					"default": true,
+					"description": "Put a content hash in production file names (app-<hash>.js)."
+				},
+				"sourceMap": {
+					"type": ["boolean", "null"],
+					"default": false,
+					"description": "Write source maps for production builds. Development always has them."
+				},
+				"splitting": {
+					"type": ["boolean", "null"],
+					"default": false,
+					"description": "Make each dynamic import() a separate file, loaded when it is needed."
+				}
+			}
+		},
+		"dev": {
+			"type": ["object", "null"],
+			"additionalProperties": false,
+			"properties": {
+				"proxy": {
+					"type": ["object", "null"],
+					"description": "Path prefixes that puzzle dev forwards to a backend, such as \"/api\": \"http://localhost:3001\".",
+					"propertyNames": { "pattern": "^/+[^/]" },
+					"additionalProperties": {
+						"anyOf": [
+							{ "type": ["string", "null"] },
+							{
+								"type": "object",
+								"additionalProperties": false,
+								"properties": {
+									"target": {
+										"type": ["string", "null"],
+										"description": "The backend's http or https URL."
+									},
+									"changeOrigin": {
+										"type": ["boolean", "null"],
+										"default": false,
+										"description": "Send the target's host in the Host header instead of the browser's."
+									}
+								}
+							}
+						]
+					}
+				}
+			}
+		},
+		"i18n": {
+			"type": ["object", "null"],
+			"additionalProperties": false,
+			"required": ["locales", "defaultLocale"],
+			"properties": {
+				"locales": {
+					"type": "array",
+					"minItems": 1,
+					"items": { "type": "string" },
+					"description": "Every locale the app ships, such as \"en\" or \"pt-BR\". Each one has a file, app/locales/<tag>.json."
+				},
+				"defaultLocale": {
+					"type": "string",
+					"description": "The locale the others fall back to. It must be in locales."
+				},
+				"routing": {
+					"enum": ["prefix", null],
+					"description": "\"prefix\" gives every other locale its own URLs, such as /es/about."
+				},
+				"detect": {
+					"type": ["boolean", "null"],
+					"default": true,
+					"description": "With prefix routing, send a first-time visitor to their own language."
+				}
+			}
+		},
+		"site": {
+			"type": ["string", "null"],
+			"description": "The app's public origin, such as https://example.com. It makes hreflang links absolute."
+		}
+	}
+}

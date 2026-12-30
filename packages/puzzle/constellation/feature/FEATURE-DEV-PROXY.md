@@ -60,7 +60,7 @@ In `puzzle.json`:
   Puzzle's does not ([[DECISION-D201-DEV-PROXY-CHANGE-ORIGIN]]).
 - **Backend down** → one log line (`proxy /api → … refused — is the backend
   running?`) and a 502 `puzzle dev: backend unavailable`.
-- Config is read once at startup; edits need a restart, like every other key.
+- Saving an edit restarts the dev session, like every other key ([[DECISION-D27-FAST-DEV-REBUILDS]]).
 - **Dev only.** `puzzle build`, both prerender passes, and `puzzle preview`
   ignore `dev.*`.
 

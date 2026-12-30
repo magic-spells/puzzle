@@ -237,9 +237,19 @@ one is *not* a compile error; it silently builds a different product.
   `"${NAME:-default}"` work in `env` values, `site` and `dev.proxy` targets. A
   variable that is not set and has no default is an error, except in a
   `dev.proxy` target, where it leaves that prefix unproxied.
+- **BREAKING: an unknown key in `puzzle.json` is an error (D26).** A misspelled
+  `"style"` used to build the app with an empty stylesheet and report success. The
+  message names the line and the key you probably meant.
+- **`puzzle dev` restarts itself when `puzzle.json` changes (D27).** The port stays
+  and the open page reloads with its state. A file with a mistake in it is reported
+  and the old settings stay.
+- **`puzzle check` no longer needs Node (D165).** It runs TypeScript 7's native
+  program directly.
 
 ### Added
 
+- **A JSON schema for `puzzle.json`**, so editors complete its keys and mark
+  mistakes. New apps link it with `"$schema"`.
 - **`puzzle dev` puts template and style edits into the open page without a
   reload (D209).** Scroll, focus, typed text and every view's state stay. It works
   for SPA and hybrid apps, and covers `.pzl` markup, `<style>` blocks, Tailwind
@@ -256,6 +266,11 @@ one is *not* a compile error; it silently builds a different product.
   saves in Chromium on a 4-core 2.1 GHz Xeon Linux machine. The page gets the edited component before the bundle is rebuilt, a save is
   picked up after 15 ms instead of 150, and Tailwind's output is watched instead
   of polled.
+- **A first test run is more than twice as fast.** The Vitest plugin runs the
+  compiler itself instead of starting Node for each `.pzl` file: 7.7 s to 3.3 s for
+  110 components. Later runs read Vitest's cache, as before.
+- **`puzzle check` on a new TypeScript app takes 58 ms instead of 129.** Both are
+  medians on a 4-core 2.1 GHz Xeon Linux machine.
 
 ### Fixed
 

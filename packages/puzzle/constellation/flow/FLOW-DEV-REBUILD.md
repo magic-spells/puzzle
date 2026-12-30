@@ -59,8 +59,8 @@ and gotchas live on [[COMPONENT-DEV-SERVER]].
    per-file usage check's error says so ([[DECISION-D89-FEATURE-USAGE-TREESHAKE]]).
 6. **Batch** events: 15 ms for one or two paths, 150 ms for more or for a file caught
    missing or empty (every op counts, `Chmod` included); drop junk; split out
-   config paths — a config change only prints "restart" (`output`, `build.splitting`,
-   `dev.proxy` and the style pipeline are frozen for the session).
+   config paths — a changed config ends the session and starts another on the same port
+   ([[DECISION-D27-FAST-DEV-REBUILDS]]).
 7. **Echo suppression**: drop paths whose bytes match the last accepted batch, only inside
    the window a successful rebuild opens.
 8. **Classify** — the verdict is the most conservative member's. SPA: does it contain a

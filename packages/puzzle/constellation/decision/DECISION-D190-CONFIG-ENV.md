@@ -43,7 +43,7 @@ An app needs values that differ per environment: an API origin, a feature flag, 
 - **Public.** The values are written into the shipped JavaScript, so secrets do not belong in `env`. Compile-time substitution only: no runtime code.
 - **Types.** The root `puzzle-env.d.ts` (`/puzzle-env`) declares `ImportMetaEnv` (index signature `string | number | boolean | undefined`) and `ImportMeta.env`; an app augments `ImportMetaEnv` with its exact keys. It is the one file the exports map, the `puzzle check` shim and the scaffold tsconfig load.
 - **Threading.** `cfg.Env` enters where `i18n` does: `passContext.env` for a one-shot build, `WatchOptions.Env` for `puzzle dev`, `StaticWatchBuilder.cfg` for static dev; it reaches `bundleDefines` on `bundleFlags.Env`.
-- **Dev.** `puzzle dev` reads the config once; an `env` edit prints the restart advisory like any other key. A config that fails to load drops `env` with everything else, and the fallback warning names it.
+- **Dev.** An `env` edit in `puzzle.json` restarts the dev session like any other key ([[DECISION-D27-FAST-DEV-REBUILDS]]); a variable changed in the shell needs a new `puzzle dev`. A config that fails to load drops `env` with everything else, and the fallback warning names it.
 - **Not built:** modes, `.env` file loading, `DEV`/`PROD`/`MODE` built-ins, prefix filtering, a function-form config. A view test under Vitest sees Vitest's own `import.meta.env`.
 
 ## Alternatives rejected

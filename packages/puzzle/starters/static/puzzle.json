@@ -1,4 +1,5 @@
 {
+	"$schema": "./node_modules/@magic-spells/puzzle/puzzle.schema.json",
 	"styles": {
 		"use": ["tailwindcss"]
 	},
