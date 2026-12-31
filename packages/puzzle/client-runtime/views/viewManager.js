@@ -42,6 +42,7 @@ import {
 	unmountPortal,
 } from './portal.js';
 import { devperfComponentPatch, devperfMutation } from '../devperf.js';
+import { noteBoundField } from '../devfields.js';
 import { displayValue as stringify } from '../display.js';
 import { getErrorView, reportError } from '../errors.js';
 import { RENDER_REV } from '../renderRev.js';
@@ -2538,8 +2539,10 @@ function setAttr(el, name, value, owner = null) {
 		// nameless "undefined template value" and collapsed into the same '' key as
 		// every other unlabeled site — only the first of them ever warned.
 		/** @type {any} */ (el)[name] = name === 'value' ? stringify(value, name, ' ') : Boolean(value);
-		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)
+		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 			devperfMutation();
+			noteBoundField(el, name);
+		}
 		// keep boolean ATTRIBUTES coherent for CSS selectors like [disabled]
 		if (name !== 'value') {
 			if (value) el.setAttribute(name, '');

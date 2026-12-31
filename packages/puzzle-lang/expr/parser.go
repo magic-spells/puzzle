@@ -200,6 +200,12 @@ type parser struct {
 	// ambient are the reads of a browser global parseName saw, for
 	// checkAmbient.
 	ambient []*Identifier
+	// pipeColon is the index of the last `:` found straight after a pipe's
+	// function name, and pipeName that name: Liquid writes arguments this way.
+	// The `:` can also belong to an enclosing `?:`, so it is an error only when
+	// the parse stops at it.
+	pipeColon int
+	pipeName  string
 }
 
 func (p *parser) matchParens() {
@@ -251,6 +257,9 @@ func (p *parser) advance() {
 func isPunct(t *token, s string) bool { return t.kind == tPunct && t.text == s }
 
 func (p *parser) fail(at Pos, msg string) {
+	if p.pipeColon > 0 && p.toks[p.pipeColon].pos == at {
+		panic(bailout{&Error{Pos: at, Message: p.pipeColonMessage(), Code: CodePipe}})
+	}
 	panic(bailout{&Error{Pos: at, Message: msg}})
 }
 
@@ -386,10 +395,29 @@ func (p *parser) parsePipes(left Node) Node {
 		if open := p.cur(); isPunct(open, "(") {
 			p.advance()
 			args = append(args, p.parseArgs(open)...)
+		} else if isPunct(open, ":") {
+			p.pipeColon, p.pipeName = p.k, t.text
 		}
 		left = &Call{Start: left.Pos(), Callee: callee, Args: args}
 	}
 	return left
+}
+
+// pipeColonMessage steers `x | name: arg` to `x | name(arg)`. It spells the
+// argument out only when that is one plain token and the whole of the list.
+func (p *parser) pipeColonMessage() string {
+	arg := "…"
+	i := p.pipeColon + 1
+	if i+1 < len(p.toks) {
+		next := &p.toks[i+1]
+		switch p.toks[i].kind {
+		case tNumber, tString, tIdent:
+			if next.kind == tEOF || isPunct(next, "|") {
+				arg = p.toks[i].text
+			}
+		}
+	}
+	return "a pipe's arguments go in parentheses — write `| " + p.pipeName + "(" + arg + ")`"
 }
 
 // isPipeName reports whether an identifier token may name the function after

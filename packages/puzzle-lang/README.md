@@ -61,7 +61,8 @@ bitwise operators, `**`, assignment, `++`/`--`, the comma operator, `new`,
 one, what to write instead. `|` pipes are a Sites dialect switch
 (`expr.Options.Pipes`, `parser.Options.Pipes`): `x | f(a)` parses to exactly
 the tree `f(x, a)` produces, binding looser than every binary and logical
-operator and tighter than `?:`. Off — the zero Options, a Puzzle app — a `|`
+operator and tighter than `?:`. Liquid's `x | f: a` is an error that shows the
+parentheses. Off — the zero Options, a Puzzle app — a `|`
 is the steer "`| name` pipes are Sites theme syntax — in a Puzzle app write
 `name(value)`", or, after a formatter that is no longer a function
 (`| upcase`), the JavaScript that replaces it (`RemovedFormatters`), so the
