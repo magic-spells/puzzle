@@ -261,9 +261,11 @@ one is *not* a compile error; it silently builds a different product.
   classes and `public/*.css`. A `<script>` or module edit still reloads with
   state restored, as before.
 - **Static sites get the same swaps.** The open page takes a template edit at once and
-  its HTML is rebuilt behind it. Script edits rebuild and reload as before.
+  its HTML is rebuilt behind it. Script edits and `public/*.css`
+  rebuild and reload as before.
 - **Typed text survives more edits.** When a swap has to make an input again, its text
-  and focus come back, and a reload keeps the text in form fields too (never passwords).
+  and focus come back, and a reload keeps the text in form fields too (never passwords,
+  card details or one-time codes).
 - **Type errors after each save.** In a TypeScript app `puzzle dev` runs
   `puzzle check` behind every save and prints the errors in the terminal. It never holds
   up the page. `"dev": { "check": false }` turns it off, and `true` turns it on in a

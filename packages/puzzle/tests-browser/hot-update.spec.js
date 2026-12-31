@@ -187,6 +187,25 @@ test('a reload keeps typed text, choices and checks, but not a password', async 
 	await expect(page.locator('#bound')).toHaveValue('1');
 });
 
+test('text stays with its row, and a choice with its option, when an edit reorders them', async ({ page }) => {
+	await openPage(page);
+	const rows = (list) =>
+		`<h1>rows</h1>{#for row in ${list}}<p key={ row.id }><input></p>{/for}<select><option>LA</option><option>SF</option><option>NY</option></select>`;
+	const script = { members: 'data() { return { back: [...this.getState().rows].reverse() }; }' };
+	saveHome(rows('rows'), script);
+	await expect(page.locator('h1')).toHaveText('rows');
+	await page.locator('input').nth(0).fill('first');
+	await page.locator('input').nth(1).fill('second');
+	await page.selectOption('select', 'SF');
+	await page.evaluate(() => (window.__page = 1));
+	saveHome(rows('back').replace('rows<', 'moved<').replace('<option>LA</option><option>SF</option>', '<option>SF</option><option>LA</option>'), script);
+	await expect(page.locator('h1')).toHaveText('moved');
+	await page.waitForTimeout(100);
+	expect(await typed(page)).toEqual(['second', 'first']);
+	await expect(page.locator('select')).toHaveValue('SF');
+	expect(await samePage(page)).toBe(true);
+});
+
 test('a loop, its rows and their handlers follow the new template', async ({ page }) => {
 	await openPage(page);
 	const list = (tag, arg) =>

@@ -27,13 +27,15 @@ import { readFields, readStoredFields, restoreFields } from './devfields.js';
 /**
  * The one-shot sessionStorage transplant blob: its write time, the store's
  * persistence wire shape, the adapter read state, each keyed view's
- * JSON-safe local state, and the text typed into unbound form controls.
+ * JSON-safe local state, and the text typed into unbound form controls, with the
+ * URL they were on.
  * @typedef {{
  *   t: number,
  *   store: Record<string, unknown[]>,
  *   read?: ReadStateEnvelope | null,
  *   views: { key: string, data: object }[],
  *   fields?: Field[],
+ *   url?: string,
  * }} HmrBlob
  */
 
@@ -342,6 +344,7 @@ export function snapshotToStorage(app) {
 
 			try {
 				blob.fields = readStoredFields();
+				blob.url = location.href;
 			} catch {
 				// typed text is best-effort too
 			}
@@ -445,8 +448,9 @@ export function restoreViewsFromStorage(blob) {
 					// a mis-shaped or missing view just cold-starts
 				}
 			}
-			// After the views, whose state decides which controls exist.
-			if (Array.isArray(blob.fields)) restoreFields(blob.fields);
+			// After the views, whose state decides which controls exist. A guard can have
+			// redirected to another route, whose form is not the one that was filled in.
+			if (Array.isArray(blob.fields) && blob.url === location.href) restoreFields(blob.fields);
 		} catch {
 			// any restore failure → cold start (D57 fail-soft posture)
 		}

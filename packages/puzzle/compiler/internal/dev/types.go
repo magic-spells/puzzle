@@ -74,6 +74,19 @@ func (t *typeChecker) start(parent context.Context) {
 	}()
 }
 
+// interrupt ends the current run without waiting, so that it cannot report on
+// sources that have changed since.
+func (t *typeChecker) interrupt() {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.cancel != nil {
+		t.cancel()
+	}
+}
+
 // stop ends the current run and waits for it.
 func (t *typeChecker) stop() {
 	if t == nil {

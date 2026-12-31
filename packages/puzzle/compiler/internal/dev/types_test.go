@@ -39,6 +39,25 @@ func TestTypeCheckerStopsAnOlderRun(t *testing.T) {
 	c.stop()
 }
 
+// A save makes the run in progress out of date, however long its rebuild takes.
+func TestTypeCheckerInterruptedRunReportsNothing(t *testing.T) {
+	started, finish := make(chan struct{}), make(chan struct{})
+	c := &typeChecker{stdout: ui.New(os.Stdout), stderr: ui.New(os.Stderr)}
+	c.run = func(context.Context, string) (int, error) {
+		close(started)
+		<-finish
+		return 1, &check.TypeErrors{Text: "app/A.pzl:1:2: already fixed"}
+	}
+	c.start(context.Background())
+	<-started
+	c.interrupt()
+	close(finish)
+	<-c.done
+	if c.last != "" {
+		t.Fatalf("reported %q", c.last)
+	}
+}
+
 func TestTypeCheckerIsForTypeScriptApps(t *testing.T) {
 	on, off := true, false
 	app := func(entry string, typescript bool) string {

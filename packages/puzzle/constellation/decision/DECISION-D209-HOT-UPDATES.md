@@ -72,13 +72,17 @@ applied to the open page. Every other edit still reloads with state restored
 
 8. **Typed text follows its control.** Text in a control with no `value` or `checked`
    binding lives only in the DOM. The page reads those controls before a swap and refills
-   the ones it made again, focus included. A control is matched by tag, type, `id`,
-   `name`, `placeholder` and `aria-label`, then by order, and only when the page has as
-   many of that kind as before. No event is dispatched. A reload carries the same text in
-   the D57 blob, without passwords or focus.
+   the ones it made again, focus included. A control still on the page keeps its own text
+   wherever it moved. The others are matched by tag, type, `id`, `name`, `placeholder` and
+   `aria-label`, then by order, and only when as many of that kind were made as went away.
+   A select's choice is kept by option value. Content the new code set itself wins. No
+   event is dispatched. A reload carries the same text in the D57 blob, without focus, and
+   puts it back only on the same URL. That blob is in `sessionStorage`, so fields that look
+   like passwords, card details or one-time codes are left out, judged by type,
+   `autocomplete` and name.
 9. **Static pages swap too.** They mount the same compiled views, so
    `StaticWatchBuilder.HotUpdate` sends the template and the rebuild behind it renders the
-   pages for the next load. It declines a batch holding any file that is not a `.pzl`,
+   pages for the next load. It declines a batch holding (or deleting) any file that is not a `.pzl`,
    because content read in `beforeMount` is in no bundle. Until that rebuild lands, a
    request for a page waits, so a page that must reload is not handed the old HTML. If
    the rebuild fails, open pages stay under the build error until one lands. The

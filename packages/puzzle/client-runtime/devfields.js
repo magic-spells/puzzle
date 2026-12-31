@@ -10,11 +10,12 @@
  */
 
 /** @typedef {HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement} Control */
-/** @typedef {string | boolean | boolean[]} FieldValue a checkbox's state, a select's options, or text */
+/** @typedef {string | boolean | string[]} FieldValue a checkbox's state, the values a select has chosen, or text */
 
 /**
- * One control as it was. `value` is absent when nobody changed it.
- * @typedef {{ key: string, value?: FieldValue, el?: Control, selection?: [number, number] | null, focused?: boolean }} Field
+ * One control as it was. `value` is absent when nobody changed it; `held` is what
+ * it showed either way.
+ * @typedef {{ key: string, value?: FieldValue, held?: FieldValue, el?: Control, selection?: [number, number] | null, focused?: boolean }} Field
  */
 
 const SKIPPED = new Set(['hidden', 'file', 'button', 'submit', 'reset', 'image']);
@@ -25,10 +26,37 @@ const boundValue = new WeakSet();
 /** @type {WeakSet<Element>} */
 const boundChecked = new WeakSet();
 
-/** @param {Element} el @param {string} name the property the template wrote */
-export function noteBoundField(el, name) {
-	if (name === 'value') boundValue.add(el);
-	else if (name === 'checked') boundChecked.add(el);
+/** Inputs that have been a password field, even if the page shows the text now. */
+/** @type {WeakSet<Element>} */
+const passwords = new WeakSet();
+
+/** @param {Element} el @param {string} name the property the template wrote @param {boolean} [bound] */
+export function noteBoundField(el, name, bound = true) {
+	const set = name === 'value' ? boundValue : name === 'checked' ? boundChecked : null;
+	if (bound) set?.add(el);
+	else set?.delete(el);
+}
+
+/** @param {Element} el whose `type` the template wrote */
+export function noteFieldType(el) {
+	if (/** @type {Control} */ (el).type === 'password') passwords.add(el);
+}
+
+const PRIVATE_AUTOCOMPLETE = /(^|\s)(cc-\S+|one-time-code|(current|new)-password)(\s|$)/i;
+const PRIVATE_NAME =
+	/pass(word|code|phrase)|pwd|card.?(number|num|no)\b|cc.?(number|num|exp|csc|cvc)|\bcv[cv]2?\b|security.?code|one.?time|\b(otp|pin|ssn)\b|secret|token/i;
+
+/**
+ * Whether a control may hold something that must not be written to storage. A
+ * wrong yes loses a little typed text, so names count too.
+ * @param {Control} el
+ */
+function isPrivate(el) {
+	if (el.type === 'password' || passwords.has(el)) return true;
+	if (PRIVATE_AUTOCOMPLETE.test(el.getAttribute('autocomplete') ?? '')) return true;
+	return ['id', 'name', 'placeholder', 'aria-label'].some((name) =>
+		PRIVATE_NAME.test((el.getAttribute(name) ?? '').replace(/([a-z])([A-Z])|_/g, '$1 $2'))
+	);
 }
 
 /** @returns {Control[]} */
@@ -58,7 +86,7 @@ const isBound = (el) => (isToggle(el) ? boundChecked : boundValue).has(el);
 /** @param {Control} el @returns {FieldValue} */
 function read(el) {
 	if (el.localName === 'select')
-		return [.../** @type {HTMLSelectElement} */ (el).options].map((option) => option.selected);
+		return [.../** @type {HTMLSelectElement} */ (el).selectedOptions].map((option) => option.value);
 	return isToggle(el) ? /** @type {HTMLInputElement} */ (el).checked : el.value;
 }
 
@@ -66,9 +94,14 @@ function read(el) {
 function untouched(el) {
 	if (el.localName === 'select') {
 		const select = /** @type {HTMLSelectElement} */ (el);
-		const initial = [...select.options].map((option) => option.defaultSelected);
-		if (!select.multiple && initial.length > 0 && !initial.includes(true)) initial[0] = true;
-		return initial;
+		const options = [...select.options];
+		let initial = options.filter((option) => option.defaultSelected);
+		if (!select.multiple) {
+			if (initial.length === 0 && select.size <= 1)
+				initial = options.filter((option) => !option.matches(':disabled')).slice(0, 1);
+			initial = initial.slice(-1);
+		}
+		return initial.map((option) => option.value);
 	}
 	const input = /** @type {HTMLInputElement} */ (el);
 	return isToggle(el) ? input.defaultChecked : input.defaultValue;
@@ -77,9 +110,12 @@ function untouched(el) {
 /** @param {Control} el @param {FieldValue} value */
 function write(el, value) {
 	if (Array.isArray(value)) {
-		const { options } = /** @type {HTMLSelectElement} */ (el);
-		// Another list of options is another question.
-		if (options.length === value.length) value.forEach((on, i) => (options[i].selected = on));
+		// By value, since an edit can reorder the options. A choice that is gone
+		// leaves the select as it is.
+		const options = [.../** @type {HTMLSelectElement} */ (el).options];
+		const chosen = value.map((one) => options.find((option) => option.value === one));
+		if (chosen.includes(undefined)) return;
+		for (const option of options) option.selected = chosen.includes(option);
 	} else if (typeof value === 'boolean') {
 		/** @type {HTMLInputElement} */ (el).checked = value;
 	} else {
@@ -87,16 +123,16 @@ function write(el, value) {
 	}
 }
 
-/** @param {FieldValue} a @param {FieldValue} b */
-const same = (a, b) => String(a) === String(b);
+/** @param {FieldValue | undefined} a @param {FieldValue | undefined} b */
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** @returns {Field[]} every control on the page, in document order */
 export function readFields() {
 	return controls().map((el) => {
+		const held = read(el);
 		/** @type {Field} */
-		const field = { key: keyOf(el), el };
-		const value = read(el);
-		if (!isBound(el) && !same(value, untouched(el))) field.value = value;
+		const field = { key: keyOf(el), el, held };
+		if (!isBound(el) && !same(held, untouched(el))) field.value = held;
 		if (el === document.activeElement) {
 			field.focused = true;
 			const { selectionStart, selectionEnd } = /** @type {HTMLInputElement} */ (el);
@@ -106,38 +142,61 @@ export function readFields() {
 	});
 }
 
-/** @returns {Field[]} the same, for storage: no elements, and no passwords */
+/** @returns {Field[]} the same, for storage: no elements, and nothing private */
 export function readStoredFields() {
-	return readFields().map(({ key, value, el }) => (el?.type === 'password' ? { key } : { key, value }));
+	return readFields().map(({ key, value, el }) => (el && isPrivate(el) ? { key } : { key, value }));
 }
 
 /**
- * Put back what the page's controls held. A control is matched by its key, and
- * only when the page has as many of that key as before: text in the wrong field
- * is worse than none.
+ * Put back what the page's controls held. A control still on the page keeps its
+ * own content. The others are matched by key and order, and only when as many of
+ * that key were made as went away: text in the wrong field is worse than none.
+ * Content the new code has set itself stays.
  *
  * @param {Field[]} before
  */
 export function restoreFields(before) {
-	const now = controls().map((el) => ({ el, key: keyOf(el) }));
-	/** @type {Map<Control, string>} */
-	const oldKeys = new Map();
-	for (const { el, key } of before) if (el) oldKeys.set(el, key);
-	for (const key of new Set(now.map((field) => field.key))) {
-		const was = before.filter((field) => field.key === key);
-		const is = now.filter((field) => field.key === key);
-		is.forEach(({ el }, i) => {
-			const old = was.length === is.length ? was[i] : undefined;
-			if (old?.el === el) return; // the same element, still holding its text
+	/** @type {Map<Control, Field>} */
+	const old = new Map();
+	for (const field of before) if (field.el) old.set(field.el, field);
+
+	/** @type {Set<Field>} */
+	const kept = new Set();
+	/** @type {{ el: Control, key: string }[]} */
+	const made = [];
+	for (const el of controls()) {
+		const key = keyOf(el);
+		const was = old.get(el);
+		if (was?.key !== key) {
+			made.push({ el, key });
+			continue;
+		}
+		kept.add(was);
+		// The diff may have rewritten a select's options under its choice.
+		if (el.localName === 'select' && was.value !== undefined && !isBound(el)) write(el, was.value);
+		if (was.focused) focus(el, was);
+	}
+
+	const gone = before.filter((field) => !kept.has(field));
+	for (const key of new Set(made.map((field) => field.key))) {
+		const from = gone.filter((field) => field.key === key);
+		const to = made.filter((field) => field.key === key);
+		to.forEach(({ el }, i) => {
+			const was = from.length === to.length ? from[i] : undefined;
 			if (!isBound(el)) {
-				if (old?.value !== undefined) write(el, old.value);
-				// The diff reused a control that was another field's.
-				else if (oldKeys.has(el) && oldKeys.get(el) !== key) write(el, untouched(el));
+				// The diff can reuse a control that was another field's, with its text.
+				const reused = old.get(el);
+				if (reused && same(read(el), reused.held)) write(el, untouched(el));
+				if (was?.value !== undefined && same(read(el), untouched(el))) write(el, was.value);
 			}
-			if (old?.focused) {
-				el.focus({ preventScroll: true });
-				if (old.selection) /** @type {HTMLInputElement} */ (el).setSelectionRange(...old.selection);
-			}
+			if (was?.focused) focus(el, was);
 		});
 	}
+}
+
+/** @param {Control} el @param {Field} was */
+function focus(el, was) {
+	if (el === document.activeElement) return;
+	el.focus({ preventScroll: true });
+	if (was.selection) /** @type {HTMLInputElement} */ (el).setSelectionRange(...was.selection);
 }

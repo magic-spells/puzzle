@@ -54,10 +54,12 @@ func (b *StaticWatchBuilder) HotUpdate(changed []string) ([]codegen.HotModule, b
 	var templates []string
 	for _, path := range changed {
 		if !fsutil.FileExists(path) {
-			if strings.HasSuffix(path, ".pzl") {
+			// Content a page was built from may be gone, unless it was the file an
+			// editor writes before renaming it over the real one.
+			if !isSaveScratch(path, changed) {
 				return nil, false
 			}
-			continue // an editor's temporary file
+			continue
 		}
 		if !strings.HasSuffix(path, ".pzl") || b.graph.byModule[resolvePath(path)] == nil {
 			return nil, false
@@ -89,6 +91,18 @@ func (b *StaticWatchBuilder) HotUpdate(changed []string) ([]codegen.HotModule, b
 	return modules, true
 }
 
+// isSaveScratch reports whether a file that is gone is named after another file in
+// the batch, such as .Home.pzl.tmp1234 beside Home.pzl.
+func isSaveScratch(gone string, changed []string) bool {
+	for _, path := range changed {
+		if path != gone && filepath.Dir(path) == filepath.Dir(gone) &&
+			strings.Contains(filepath.Base(gone), filepath.Base(path)) && fsutil.FileExists(path) {
+			return true
+		}
+	}
+	return false
+}
+
 // Landed says what the open pages have to do for the last successful Rebuild:
 // reload, or load these stylesheets again, or nothing.
 func (b *StaticWatchBuilder) Landed() (reload bool, stylesheets []string) {
@@ -101,14 +115,6 @@ func (b *StaticWatchBuilder) Landed() (reload bool, stylesheets []string) {
 func (b *StaticWatchBuilder) commitHot(changed []string, cssChanged bool) {
 	// A module outside the watched folders can change under a hot update.
 	sizes, moved := compareInputs(b.hot.inputBytes, b.hot.metafile, b.warm, changed)
-	println("DBG sent", b.hot.sent, "moved", moved, "modules", b.hot.modules)
-	if b.hot.sent {
-		for k, v := range sizes {
-			if b.hot.inputBytes[k] != v {
-				println("DBG", k, v, b.hot.inputBytes[k])
-			}
-		}
-	}
 	b.hot.inputBytes = sizes
 	b.hot.stylesheets = nil
 	b.hot.reload = !b.hot.sent || moved || !b.hot.modules && !cssChanged

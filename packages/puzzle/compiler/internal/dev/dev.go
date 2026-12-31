@@ -761,6 +761,7 @@ func serveSession(root string, opts Options, h *host) (restart bool, err error) 
 			}
 			rebuildPaths = filter.pending(rebuildPaths)
 			if len(rebuildPaths) > 0 {
+				types.interrupt()
 				// settled both arms the echo window (measured from the moment this
 				// rebuild stopped draining events) and, on failure, drops what the
 				// filter had accepted so re-saving the same bytes retries.

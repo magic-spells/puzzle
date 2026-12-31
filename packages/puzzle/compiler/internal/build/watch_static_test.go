@@ -1386,6 +1386,21 @@ export default class About extends PuzzleView {` + member + `}
 	if !rebuild(about, content) {
 		t.Error("a batch with another file did not reload")
 	}
+	save(about, view("four", ""))
+	if err := os.Remove(content); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := builder.HotUpdate([]string{about, content}); ok {
+		t.Error("a batch that deletes another file was hot")
+	}
+	if !rebuild(about, content) {
+		t.Error("a batch that deletes another file did not reload")
+	}
+	save(about, view("three", ""))
+	if _, ok := builder.HotUpdate([]string{about, about + ".tmp.123"}); !ok {
+		t.Error("an editor's temporary file made a template edit reload")
+	}
+	rebuild(about)
 
 	save(about, view("three", "extra() {}"))
 	if _, ok := builder.HotUpdate([]string{about}); ok {
