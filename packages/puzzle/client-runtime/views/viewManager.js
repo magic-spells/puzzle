@@ -42,6 +42,7 @@ import {
 	unmountPortal,
 } from './portal.js';
 import { devperfComponentPatch, devperfMutation } from '../devperf.js';
+import { noteBoundField, noteFieldType } from '../devfields.js';
 import { displayValue as stringify } from '../display.js';
 import { getErrorView, reportError } from '../errors.js';
 import { RENDER_REV } from '../renderRev.js';
@@ -1546,6 +1547,8 @@ function syncControlValue(el, value, owner) {
 		(typeof value != 'number' || /** @type {HTMLInputElement} */ (el).valueAsNumber !== value)
 	)
 		setAttr(el, 'value', value, owner);
+	// Already equal, so not written, but the template owns it from here on.
+	else if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) noteBoundField(el, 'value');
 }
 
 /**
@@ -1554,6 +1557,7 @@ function syncControlValue(el, value, owner) {
  * @param {PuzzleView | null} owner
  */
 function syncControlChecked(el, value, owner) {
+	if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) noteBoundField(el, 'checked');
 	if (el.checked !== Boolean(value)) setAttr(el, 'checked', value, owner);
 	// The property guard above short-circuits precisely when the USER moved
 	// checkedness, which is also the only path that leaves the content
@@ -2538,8 +2542,10 @@ function setAttr(el, name, value, owner = null) {
 		// nameless "undefined template value" and collapsed into the same '' key as
 		// every other unlabeled site — only the first of them ever warned.
 		/** @type {any} */ (el)[name] = name === 'value' ? stringify(value, name, ' ') : Boolean(value);
-		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)
+		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 			devperfMutation();
+			noteBoundField(el, name);
+		}
 		// keep boolean ATTRIBUTES coherent for CSS selectors like [disabled]
 		if (name !== 'value') {
 			if (value) el.setAttribute(name, '');
@@ -2573,8 +2579,10 @@ function setAttr(el, name, value, owner = null) {
 		if (name === 'style') /** @type {HTMLElement} */ (el).style.cssText = text;
 		else el.setAttribute(name, text);
 	}
-	if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)
+	if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 		devperfMutation();
+		if (name === 'type') noteFieldType(el);
+	}
 }
 
 // The HTML parser accepts @-prefixed attribute names, but setAttribute() rejects
@@ -2629,8 +2637,10 @@ function removeAttr(el, name) {
 
 	if (PROPS.has(name)) {
 		/** @type {any} */ (el)[name] = name === 'value' ? '' : false;
-		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)
+		if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__) {
 			devperfMutation();
+			noteBoundField(el, name, false);
+		}
 	}
 	el.removeAttribute(name);
 	if (typeof __PUZZLE_DEV__ === 'undefined' || __PUZZLE_DEV__)

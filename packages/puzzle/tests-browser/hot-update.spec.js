@@ -132,6 +132,80 @@ test('a structural edit restores the state of a child it remounts', async ({ pag
 	expect(await samePage(page)).toBe(true);
 });
 
+const typed = (page) => page.locator('input').evaluateAll((all) => all.map((el) => el.value));
+
+test('typed text and focus follow an input the edit makes again', async ({ page }) => {
+	await openPage(page);
+	await page.evaluate(() => document.querySelector('#i').setSelectionRange(1, 3));
+	saveHome('<input id="new">' + BASE.replace('one', 'above'));
+	await expect(page.locator('h1')).toHaveText('above');
+	await expect.poll(() => typed(page)).toEqual(['', 'typed']);
+	await expect(page.locator('#i')).toBeFocused();
+	expect(await page.evaluate(() => document.querySelector('#i').selectionStart)).toBe(1);
+	// The diff reuses the old element for the new field: its text goes to its own.
+	await page.fill('#new', 'other');
+	saveHome('<input id="third">' + '<input id="new">' + BASE.replace('one', 'again'));
+	await expect(page.locator('h1')).toHaveText('again');
+	await expect.poll(() => typed(page)).toEqual(['', 'other', 'typed']);
+	expect(await samePage(page)).toBe(true);
+});
+
+test('text is not put in the wrong field when inputs cannot be told apart', async ({ page }) => {
+	await openPage(page);
+	const bare = '<h1>bare</h1><p><input></p><Child />';
+	saveHome(bare);
+	await expect(page.locator('h1')).toHaveText('bare');
+	await page.fill('input', 'mine');
+	saveHome(bare.replace('<p>', '<input><p>').replace('bare', 'two'));
+	await expect(page.locator('h1')).toHaveText('two');
+	await page.waitForTimeout(100);
+	expect((await typed(page))[0]).toBe('');
+	expect(await samePage(page)).toBe(true);
+});
+
+test('a reload keeps typed text, choices and checks, but not a password', async ({ page }) => {
+	await openPage(page);
+	const form =
+		'<h1>form</h1><input id="i"><input type="checkbox" id="c" value="x"><input type="radio" name="r" value="1"><input type="radio" name="r" value="2">' +
+		'<select id="s"><option>a</option><option>b</option></select><input type="password" id="p"><input id="bound" value={ n }>';
+	saveHome(form);
+	await expect(page.locator('h1')).toHaveText('form');
+	await page.fill('#i', 'typed');
+	await page.check('#c');
+	await page.locator('[name=r]').nth(1).check();
+	await page.selectOption('#s', 'b');
+	await page.fill('#p', 'secret');
+	await page.evaluate(() => (window.__page = 1));
+	saveHome(form.replace('form', 'reloaded'), { members: 'more() {}' });
+	await expect(page.locator('h1')).toHaveText('reloaded');
+	expect(await samePage(page)).toBe(false);
+	await expect(page.locator('#i')).toHaveValue('typed');
+	await expect(page.locator('#c')).toBeChecked();
+	await expect(page.locator('[name=r]').nth(1)).toBeChecked();
+	await expect(page.locator('#s')).toHaveValue('b');
+	await expect(page.locator('#p')).toHaveValue('');
+	await expect(page.locator('#bound')).toHaveValue('1');
+});
+
+test('text stays with its row, and a choice with its option, when an edit reorders them', async ({ page }) => {
+	await openPage(page);
+	const rows = (list) =>
+		`<h1>rows</h1>{#for row in ${list}}<p key={ row.id }><input></p>{/for}<select><option>LA</option><option>SF</option><option>NY</option></select>`;
+	const script = { members: 'data() { return { back: [...this.getState().rows].reverse() }; }' };
+	saveHome(rows('rows'), script);
+	await expect(page.locator('h1')).toHaveText('rows');
+	await page.locator('input').nth(0).fill('first');
+	await page.locator('input').nth(1).fill('second');
+	await page.selectOption('select', 'SF');
+	await page.evaluate(() => (window.__page = 1));
+	saveHome(rows('back').replace('rows<', 'moved<').replace('<option>LA</option><option>SF</option>', '<option>SF</option><option>LA</option>'), script);
+	await expect(page.locator('h1')).toHaveText('moved');
+	await page.waitForTimeout(100);
+	expect(await typed(page)).toEqual(['second', 'first']);
+	await expect(page.locator('select')).toHaveValue('SF');
+	expect(await samePage(page)).toBe(true);
+});
+
 test('a loop, its rows and their handlers follow the new template', async ({ page }) => {
 	await openPage(page);
 	const list = (tag, arg) =>

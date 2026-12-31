@@ -68,7 +68,7 @@ and gotchas live on [[COMPONENT-DEV-SERVER]].
    rescan), touch the bundle graph (esbuild), or is it public-only (mirror and stop)?
    Static: which routes can it reach ([[DECISION-D155-ROUTE-LEVEL-INVALIDATION]])?
    Anything unplaceable is a full rebuild; it narrows only on evidence.
-   In the SPA loop `HotUpdate` runs first: a batch of only `.pzl` files whose scripts did
+   `HotUpdate` runs first: a batch of only `.pzl` files whose scripts did
    not change is compiled alone and sent to the page before the bundle is built
    ([[DECISION-D209-HOT-UPDATES]]).
 9. **Rebuild on warm state.** esbuild owns graph invalidation; a context is replaced only

@@ -256,11 +256,20 @@ one is *not* a compile error; it silently builds a different product.
   count, not speed: loading took about as long, and a page also downloads the pages
   it is merged with. Production builds only.
 - **`puzzle dev` puts template and style edits into the open page without a
-  reload (D209).** Scroll, focus, typed text and every view's state stay. It works
-  for SPA and hybrid apps, and covers `.pzl` markup, `<style>` blocks, Tailwind
+  reload (D209).** Scroll, focus, typed text and every view's state stay. It
+  covers `.pzl` markup, `<style>` blocks, Tailwind
   classes and `public/*.css`. A `<script>` or module edit still reloads with
-  state restored, as before. On a static site a stylesheet-only change swaps in
-  place and a template edit still rebuilds and reloads.
+  state restored, as before.
+- **Static sites get the same swaps.** The open page takes a template edit at once and
+  its HTML is rebuilt behind it. Script edits and `public/*.css`
+  rebuild and reload as before.
+- **Typed text survives more edits.** When a swap has to make an input again, its text
+  and focus come back, and a reload keeps the text in form fields too (never passwords,
+  card details or one-time codes).
+- **Type errors after each save.** In a TypeScript app `puzzle dev` runs
+  `puzzle check` behind every save and prints the errors in the terminal. It never holds
+  up the page. `"dev": { "check": false }` turns it off, and `true` turns it on in a
+  JavaScript app.
 
 ### Faster
 
@@ -270,7 +279,8 @@ one is *not* a compile error; it silently builds a different product.
   script edit, which reloads, 85 ms (327) and 516 ms (734). Medians of 9 and 7
   saves in Chromium on a 4-core 2.1 GHz Xeon Linux machine. The page gets the edited component before the bundle is rebuilt, a save is
   picked up after 15 ms instead of 150, and Tailwind's output is watched instead
-  of polled.
+  of polled. On a static site a template edit takes about 33 ms, with 10 pages (253
+  before swaps) or 200 (319).
 - **A first test run is more than twice as fast.** The Vitest plugin runs the
   compiler itself instead of starting Node for each `.pzl` file: 7.7 s to 3.3 s for
   110 components. Later runs read Vitest's cache, as before.

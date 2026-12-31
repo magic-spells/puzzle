@@ -213,7 +213,16 @@ func sourceDir(root string) (string, error) {
 }
 
 // Generate rebuilds <appRoot>/.puzzle/check from the .pzl files under app/.
-func Generate(appRoot string) (*Result, error) {
+func Generate(appRoot string) (*Result, error) { return generate(appRoot, workspace) }
+
+// The folders under .puzzle/ that hold a generated workspace. `puzzle dev` has
+// its own, so a `puzzle check` beside it never deletes files the other is reading.
+const (
+	workspace    = "check"
+	devWorkspace = "check-dev"
+)
+
+func generate(appRoot, workspace string) (*Result, error) {
 	root, err := filepath.Abs(appRoot)
 	if err != nil {
 		return nil, err
@@ -226,7 +235,7 @@ func Generate(appRoot string) (*Result, error) {
 	if err := fsutil.RejectSymlink(filepath.Join(root, ".puzzle")); err != nil {
 		return nil, err
 	}
-	checkDir := filepath.Join(root, ".puzzle", "check")
+	checkDir := filepath.Join(root, ".puzzle", workspace)
 	if err := os.RemoveAll(checkDir); err != nil {
 		return nil, fmt.Errorf("clear %s: %w", checkDir, err)
 	}
@@ -252,7 +261,7 @@ func Generate(appRoot string) (*Result, error) {
 			return nil, err
 		}
 		sourcePath := filepath.ToSlash(filepath.Join("app", rel))
-		generatedBase := filepath.ToSlash(filepath.Join(".puzzle", "check", "src", rel))
+		generatedBase := filepath.ToSlash(filepath.Join(".puzzle", workspace, "src", rel))
 
 		source, err := os.ReadFile(sourceFile)
 		if err != nil {

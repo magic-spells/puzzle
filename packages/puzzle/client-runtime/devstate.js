@@ -17,20 +17,25 @@
  */
 
 import { hydrateReadState, serializeReadState } from './capabilities.js';
+import { readFields, readStoredFields, restoreFields } from './devfields.js';
 
 /** @import { PuzzleView } from './views/PuzzleView.js' */
 /** @import { PuzzleApp } from './app.js' */
 /** @import { ReadStateEnvelope } from './capabilities.js' */
+/** @import { Field } from './devfields.js' */
 
 /**
  * The one-shot sessionStorage transplant blob: its write time, the store's
- * persistence wire shape, the adapter read state, and each keyed view's
- * JSON-safe local state.
+ * persistence wire shape, the adapter read state, each keyed view's
+ * JSON-safe local state, and the text typed into unbound form controls, with the
+ * URL they were on.
  * @typedef {{
  *   t: number,
  *   store: Record<string, unknown[]>,
  *   read?: ReadStateEnvelope | null,
  *   views: { key: string, data: object }[],
+ *   fields?: Field[],
+ *   url?: string,
  * }} HmrBlob
  */
 
@@ -145,7 +150,8 @@ let heldStates = null;
 /**
  * Hold every live view's local state across a template swap (hot.js). A view
  * that the swap mounts in place of another one under the same key gets the
- * state its predecessor had, as it would after a reload.
+ * state its predecessor had, as it would after a reload, and so does a form
+ * control whose text no view owns.
  *
  * A view joins the registry a microtask after it renders, so the states go back
  * in the next task. A swap that lands before then keeps the states already held.
@@ -153,6 +159,7 @@ let heldStates = null;
 export function keepViewStates() {
 	if (DEV) {
 		if (heldStates) return;
+		const fields = readFields();
 		heldStates = keyedViews().map(({ key, view }) => ({
 			key,
 			view,
@@ -172,6 +179,7 @@ export function keepViewStates() {
 					// a mis-shaped state just leaves the new view as it mounted
 				}
 			}
+			restoreFields(fields);
 		});
 	}
 }
@@ -334,6 +342,13 @@ export function snapshotToStorage(app) {
 				}
 			}
 
+			try {
+				blob.fields = readStoredFields();
+				blob.url = location.href;
+			} catch {
+				// typed text is best-effort too
+			}
+
 			storage.setItem(HMR_KEY, JSON.stringify(blob));
 		} catch {
 			// snapshot is best-effort — the reload happens regardless (D57)
@@ -433,6 +448,9 @@ export function restoreViewsFromStorage(blob) {
 					// a mis-shaped or missing view just cold-starts
 				}
 			}
+			// After the views, whose state decides which controls exist. A guard can have
+			// redirected to another route, whose form is not the one that was filled in.
+			if (Array.isArray(blob.fields) && blob.url === location.href) restoreFields(blob.fields);
 		} catch {
 			// any restore failure → cold start (D57 fail-soft posture)
 		}

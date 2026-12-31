@@ -133,3 +133,34 @@ func TestWatcherWaitsOutAHalfWrittenSave(t *testing.T) {
 		t.Fatal("no rebuild")
 	}
 }
+
+// A static page that cannot take a hot update reloads. It must get the rebuilt page,
+// and after a failed rebuild it must not be sent the same update again.
+func TestUpdateLogHoldsPagesUntilTheBundleSettles(t *testing.T) {
+	wait := func(u *updateLog) chan struct{} {
+		done := make(chan struct{})
+		go func() { u.waitLanded(context.Background()); close(done) }()
+		return done
+	}
+	u := quietLog()
+	<-wait(u) // nothing is coming
+	for _, settle := range []func(){u.landedNow, u.reload, u.buildFailed} {
+		u.hot([]codegen.HotModule{{ID: "a"}}, nil)
+		waiting := wait(u)
+		select {
+		case <-waiting:
+			t.Fatal("a page was served before the bundle landed")
+		case <-time.After(20 * time.Millisecond):
+		}
+		settle()
+		<-waiting
+	}
+	landed := u.served()
+	if missed := u.since(landed); len(missed) != 0 {
+		t.Fatalf("a page under a failed build was sent %+v", missed)
+	}
+	u.reload()
+	if missed := u.since(landed); len(missed) != 1 || !missed[0].Reload {
+		t.Fatalf("after the fix the page missed %+v, want one reload", missed)
+	}
+}

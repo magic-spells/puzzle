@@ -17,3 +17,6 @@ connections:
 `Rebuild` of the same batch, and declines after a failed one (`refused`), since the page may
 not match the last bundle. `compareOutputs` answers for every other save from what the
 finished bundle changed.
+
+`watch_static_hot.go` is the same for `StaticWatchBuilder`: `HotUpdate` before the rebuild,
+`Landed` after it.

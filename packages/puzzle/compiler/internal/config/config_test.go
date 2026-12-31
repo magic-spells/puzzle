@@ -733,3 +733,16 @@ func TestLoadConfigPageFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadConfigDevCheck(t *testing.T) {
+	cfg, err := LoadConfig(writeConfig(t, `{ "dev": { "check": false } }`))
+	if err != nil || cfg.Dev.Check == nil || *cfg.Dev.Check {
+		t.Fatalf("dev.check: false = %v, %v", cfg.Dev.Check, err)
+	}
+	if cfg, err := LoadConfig(writeConfig(t, `{ "dev": {} }`)); err != nil || cfg.Dev.Check != nil {
+		t.Fatalf("an unset dev.check = %v, %v; want nil", cfg.Dev.Check, err)
+	}
+	if _, err := LoadConfig(writeConfig(t, `{ "dev": { "check": "yes" } }`)); err == nil || !strings.Contains(err.Error(), "dev.check must be a boolean") {
+		t.Fatalf("err = %v", err)
+	}
+}

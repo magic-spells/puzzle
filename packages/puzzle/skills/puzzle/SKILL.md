@@ -461,7 +461,9 @@ Rules that bite:
   string and array libs whatever the app's `target`, so `.at()`,
   `.replaceAll()` and `.toSorted()` type in templates — and in that file's
   `<script>` too, which can hide a method your `target` lacks from the check
-  (the build is unaffected). `puzzle check` needs TypeScript 7 or later.
+  (the build is unaffected). `puzzle check` needs TypeScript 7 or later. In an
+  `app/app.ts` app `puzzle dev` prints the same errors after each save (`dev.check`
+  in `puzzle.json` turns that on or off).
 - **Four marker tags, one meaning each.** `<Children/>` marks where a
   component's default children render; `<Slot name="x"/>` declares a named
   region (the caller routes a direct child in with a static `slot="x"`

@@ -1328,3 +1328,85 @@ func TestStaticSitemapAndPublicFile(t *testing.T) {
 		}
 	})
 }
+
+func TestStaticHotUpdateTakesTemplatesAlone(t *testing.T) {
+	root := writeSSGFixture(t, baseSSGFixture())
+	about := filepath.Join(root, "app", "views", "About.pzl")
+	content := filepath.Join(root, "app", "content.md")
+	save := func(path, text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	view := func(heading, member string) string {
+		return `<puzzle-view><h1>` + heading + `</h1></puzzle-view>
+<script>
+import { PuzzleView } from '@magic-spells/puzzle';
+export default class About extends PuzzleView {` + member + `}
+</script>
+`
+	}
+	save(about, view("one", ""))
+	builder, err := NewStaticWatchBuilder(root, StaticWatchOptions{Config: config.Config{Output: "static"}, Hot: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer builder.Dispose()
+	rebuild := func(paths ...string) bool {
+		t.Helper()
+		if err := builder.Rebuild(paths); err != nil {
+			t.Fatal(err)
+		}
+		reload, _ := builder.Landed()
+		return reload
+	}
+	if !rebuild() {
+		t.Fatal("the first build must reload")
+	}
+
+	save(about, view("two", ""))
+	if modules, ok := builder.HotUpdate([]string{about}); !ok || len(modules) != 1 {
+		t.Fatalf("a template edit was not hot: %v %v", modules, ok)
+	}
+	if rebuild(about) {
+		t.Error("the page already has the edit, and was told to reload")
+	}
+	page, _ := os.ReadFile(filepath.Join(root, "dist", "about", "index.html"))
+	if !strings.Contains(string(page), "two") {
+		t.Error("the page on disk does not have the edit")
+	}
+
+	// Content a view reads at build time is in no bundle.
+	save(about, view("three", ""))
+	save(content, "x")
+	if _, ok := builder.HotUpdate([]string{about, content}); ok {
+		t.Error("a batch with another file was hot")
+	}
+	if !rebuild(about, content) {
+		t.Error("a batch with another file did not reload")
+	}
+	save(about, view("four", ""))
+	if err := os.Remove(content); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := builder.HotUpdate([]string{about, content}); ok {
+		t.Error("a batch that deletes another file was hot")
+	}
+	if !rebuild(about, content) {
+		t.Error("a batch that deletes another file did not reload")
+	}
+	save(about, view("three", ""))
+	if _, ok := builder.HotUpdate([]string{about, about + ".tmp.123"}); !ok {
+		t.Error("an editor's temporary file made a template edit reload")
+	}
+	rebuild(about)
+
+	save(about, view("three", "extra() {}"))
+	if _, ok := builder.HotUpdate([]string{about}); ok {
+		t.Error("a script edit was hot")
+	}
+	if !rebuild(about) {
+		t.Error("a script edit did not reload")
+	}
+}

@@ -46,6 +46,8 @@ DOC-LANGUAGE-CORE in the framework plan state the grammar). `errors.go` holds th
   "expected a function name after `|`" (Code `CodePipe`). A bare global function
   (`| Number`) becomes its `Global` callee. An arrow parameter or a template
   binding fails as a written call would.
+  A `:` straight after the name is Liquid's argument syntax unless an enclosing `?:`
+  claims it, so `fail` turns a stop at that `:` into the "write `| name(arg)`" steer.
 - **Pipes off** (PuzzleKit), a `|` is the `CodePipe` steer: "`| name` pipes are
   Sites theme syntax — in a Puzzle app write `name(value)`"; "; bitwise OR is not
   available" is appended when no name follows, and a removed formatter's name gets

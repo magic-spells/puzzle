@@ -126,6 +126,9 @@ type Build struct {
 type Dev struct {
 	// Proxy maps same-origin path prefixes to the backend puzzle dev forwards them to.
 	Proxy map[string]Proxy
+	// Check turns the type check after each save on or off. nil means on in an
+	// app whose entry is app/app.ts.
+	Check *bool
 }
 
 // Proxy is one dev.proxy entry, Vite's { target, changeOrigin }; a bare URL
@@ -195,6 +198,7 @@ type rawConfig struct {
 		PageFiles   json.RawMessage `json:"pageFiles"`
 	} `json:"build"`
 	Dev struct {
+		Check json.RawMessage `json:"check"`
 		// Proxy values are a URL string or an object, told apart in validate.
 		Proxy map[string]json.RawMessage `json:"proxy"`
 	} `json:"dev"`
@@ -433,6 +437,17 @@ func validate(raw rawConfig) (Config, error) {
 			)
 		}
 		cfg.Build.Splitting = &split
+	}
+
+	if !unset(raw.Dev.Check) {
+		var check bool
+		if err := json.Unmarshal(raw.Dev.Check, &check); err != nil {
+			return Config{}, fmt.Errorf(
+				"%s: dev.check must be a boolean; got %s",
+				ConfigFileName, strings.TrimSpace(string(raw.Dev.Check)),
+			)
+		}
+		cfg.Dev.Check = &check
 	}
 
 	// build.pageFiles: a whole number of files, 1 or more. It merges what
