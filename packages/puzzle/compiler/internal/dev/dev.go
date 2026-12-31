@@ -666,7 +666,7 @@ func serveSession(root string, opts Options, h *host) (restart bool, err error) 
 	if staticMode {
 		logInfo(stdout, "static output — pages render on request, then in the background (no router, plain page loads)")
 	}
-	_ = rebuild(nil, false, startupProfile)
+	built := rebuild(nil, false, startupProfile) == nil
 
 	// Bind synchronously BEFORE the ready banner: a failed bind must surface as a
 	// clean error, with no false "ready" line printed and no browser opened on a
@@ -707,6 +707,9 @@ func serveSession(root string, opts Options, h *host) (restart bool, err error) 
 		return true
 	}
 
+	types := newTypeChecker(absRoot, cfg, stdout, stderr)
+	defer types.stop()
+
 	watchErr := make(chan error, 1)
 	configChanged := make(chan struct{})
 	work(func() {
@@ -739,6 +742,7 @@ func serveSession(root string, opts Options, h *host) (restart bool, err error) 
 				ok := rebuild(rebuildPaths, true, nil) == nil
 				filter.settled(ok)
 				if ok {
+					types.start(ctx)
 					renderRest()
 				}
 			}
@@ -756,6 +760,9 @@ func serveSession(root string, opts Options, h *host) (restart bool, err error) 
 		logRebuild(stdout, "restarted", absRoot, []string{configPath}, time.Since(serveStart))
 	} else {
 		printReady(stdout, url, network, watchLabel(absRoot, appDir), stylesStatus, outputStatus, time.Since(serveStart), h.quit != nil)
+	}
+	if built {
+		types.start(ctx)
 	}
 	renderRest()
 	if opts.OnReady != nil {

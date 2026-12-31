@@ -66,6 +66,10 @@
 			"type": ["object", "null"],
 			"additionalProperties": false,
 			"properties": {
+				"check": {
+					"type": ["boolean", "null"],
+					"description": "Show type errors in the terminal after each save. On by default when the app starts from app/app.ts; it needs TypeScript 7 in the project."
+				},
 				"proxy": {
 					"type": ["object", "null"],
 					"description": "Path prefixes that puzzle dev forwards to a backend, such as \"/api\": \"http://localhost:3001\".",

@@ -1,6 +1,7 @@
 package check
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,6 +31,36 @@ var tscDiagnosticRE = regexp.MustCompile(`^(.+)\(([0-9]+),([0-9]+)\): error TS[0
 // failure is returned as already-formatted text so the CLI's ordinary error path
 // prints it once and exits non-zero.
 func Run(appRoot string) (int, error) {
+	return run(context.Background(), appRoot, workspace)
+}
+
+// RunDev is Run for `puzzle dev`, which checks again after each save: a done ctx
+// stops the compiler.
+func RunDev(ctx context.Context, appRoot string) (int, error) {
+	return run(ctx, appRoot, devWorkspace)
+}
+
+// TypeErrors is the error of a run that finished and found mistakes in the app,
+// as opposed to one that could not run.
+type TypeErrors struct {
+	// Text is the diagnostics, one or more lines each, already positioned.
+	Text string
+}
+
+func (e *TypeErrors) Error() string { return e.Text }
+
+// Count is how many diagnostics Text holds. A diagnostic's further lines are indented.
+func (e *TypeErrors) Count() int {
+	n := 0
+	for _, line := range strings.Split(e.Text, "\n") {
+		if line != "" && line[0] != ' ' && line[0] != '\t' {
+			n++
+		}
+	}
+	return n
+}
+
+func run(ctx context.Context, appRoot, workspace string) (int, error) {
 	root, err := filepath.Abs(appRoot)
 	if err != nil {
 		return 0, err
@@ -47,15 +78,18 @@ func Run(appRoot string) (int, error) {
 	if err := requireTypeScript7(tool); err != nil {
 		return 0, err
 	}
-	result, err := Generate(root)
+	result, err := generate(root, workspace)
 	if err != nil {
 		return 0, err
 	}
 
-	args := []string{"--noEmit", "--pretty", "false", "-p", filepath.Join(".puzzle", "check")}
-	cmd := tool.command(args...)
+	args := []string{"--noEmit", "--pretty", "false", "-p", filepath.Join(".puzzle", workspace)}
+	cmd := tool.command(ctx, args...)
 	cmd.Dir = root
 	output, runErr := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		return result.Files, ctx.Err()
+	}
 	if runErr == nil {
 		return result.Files, emitDiagnosticsError(result)
 	}
@@ -74,7 +108,7 @@ func Run(appRoot string) (int, error) {
 	if strings.TrimSpace(formatted) == "" {
 		return result.Files, fmt.Errorf("TypeScript exited with status %d", exitErr.ExitCode())
 	}
-	return result.Files, errors.New(formatted)
+	return result.Files, &TypeErrors{Text: formatted}
 }
 
 // requireTypeScript7 enforces the floor: puzzle check writes a config only
@@ -84,7 +118,7 @@ func requireTypeScript7(tool tscTool) error {
 	if tool.version != "" {
 		return checkTypeScriptVersion("Version " + tool.version)
 	}
-	output, err := tool.command("--version").CombinedOutput()
+	output, err := tool.command(context.Background(), "--version").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("read TypeScript version: %w", err)
 	}
@@ -121,18 +155,18 @@ type tscTool struct {
 	version string // from typescript/package.json, or "" when unreadable
 }
 
-func (t tscTool) command(args ...string) *exec.Cmd {
+func (t tscTool) command(ctx context.Context, args ...string) *exec.Cmd {
 	if t.native != "" {
-		return exec.Command(t.native, args...)
+		return exec.CommandContext(ctx, t.native, args...)
 	}
-	return exec.Command(t.node, append([]string{t.entry}, args...)...)
+	return exec.CommandContext(ctx, t.node, append([]string{t.entry}, args...)...)
 }
 
 func emitDiagnosticsError(result *Result) error {
 	if len(result.Diagnostics) == 0 {
 		return nil
 	}
-	return errors.New(strings.Join(result.Diagnostics, "\n"))
+	return &TypeErrors{Text: strings.Join(result.Diagnostics, "\n")}
 }
 
 // resolveTSC finds the app's own TypeScript compiler, walking up lexically

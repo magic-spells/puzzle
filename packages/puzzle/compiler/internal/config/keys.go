@@ -40,6 +40,7 @@ var configKeys = &keySet{keys: map[string]*keySet{
 		"splitting":   nil,
 	}},
 	"dev": {keys: map[string]*keySet{
+		"check": nil,
 		"proxy": {each: &keySet{keys: map[string]*keySet{
 			"changeOrigin": nil,
 			"target":       nil,
