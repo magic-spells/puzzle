@@ -150,6 +150,9 @@ no chunk-loader runtime, so it adds no runtime bytes. Notes:
   the build warns once for it; an explicit `"hashNames": true` fails on a shell
   with no entry reference and rewrites the other public pages. Choose
   `"hashNames": false` when another page or a host rule needs a fixed URL.
+- `"pageFiles": 3` beside `"splitting": true` merges the lazy pages into three
+  files in production, for an app whose build has dozens of small chunks. Opening
+  a page also downloads the pages merged with it.
 - **`chunks/` becomes a reserved output name** while the flag is on: a
   root-level `public/chunks` asset fails the build (as `app.js` already does).
 - `"output": "static"` always splits its own per-page bundles and ships no app

@@ -717,3 +717,19 @@ func TestLoadConfigEnvInvalid(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadConfigPageFiles(t *testing.T) {
+	for _, tt := range []struct{ config, wantErr string }{
+		{`{ "build": { "splitting": true, "pageFiles": 3 } }`, ""},
+		{`{ "build": { "pageFiles": null } }`, ""},
+		{`{ "build": { "splitting": true, "pageFiles": 0 } }`, "1 or more"},
+		{`{ "build": { "splitting": true, "pageFiles": 1.5 } }`, "whole number"},
+		{`{ "build": { "splitting": true, "pageFiles": "3" } }`, "whole number"},
+		{`{ "build": { "pageFiles": 3 } }`, "needs build.splitting"},
+	} {
+		_, err := LoadConfig(writeConfig(t, tt.config))
+		if (err == nil) != (tt.wantErr == "") || (err != nil && !strings.Contains(err.Error(), tt.wantErr)) {
+			t.Errorf("%s: error = %v, want %q", tt.config, err, tt.wantErr)
+		}
+	}
+}

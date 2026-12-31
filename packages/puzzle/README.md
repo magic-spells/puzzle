@@ -810,6 +810,14 @@ runtime bytes. The build's size banner also names your largest dependencies
 and, in production builds, flags any single one over 200 KB (the threshold
 assumes minified bytes, so dev builds never warn).
 
+An app with many lazy pages gets many small files: one per page, one per
+on-demand import, and one for each piece of code that some of them share. Add
+`"pageFiles": 3` beside `"splitting": true` to merge the pages into three files in
+production. Startup code becomes two files, shared page code one, small
+on-demand imports one, and an on-demand import of 50 KB or more keeps its own.
+Opening a page then downloads the pages it is merged with, guarded pages
+included, so don't treat a route guard as a way to keep page code private.
+
 Production builds content-hash their output names, split or not: the entry is
 `app-<hash>.js`, the stylesheet `styles-<hash>.css`, and any CSS imported by the
 entry `app-<hash>.css`. The build rewrites the shell's references to follow

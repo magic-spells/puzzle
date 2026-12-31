@@ -324,6 +324,19 @@ func Build(root string, opts Options) error {
 		}
 	}
 
+	// build.pageFiles merges the split files in a second pass, which reads the
+	// first pass's output from memory.
+	pageFiles := 0
+	if splitting && !opts.Development {
+		pageFiles = cfg.Build.PageFiles
+	}
+	if pageFiles > 0 {
+		buildOpts.Write = false
+		if cfg.Build.SourceMap {
+			buildOpts.Sourcemap = api.SourceMapInline // the second pass links it
+		}
+	}
+
 	// The browser graph and Tailwind source scan are independent: neither reads
 	// the other's output, and both write only to private destinations (staging for
 	// esbuild, a runner-owned temporary file for Tailwind). Run them together when
@@ -349,6 +362,17 @@ func Build(root string, opts Options) error {
 	if len(result.Errors) > 0 {
 		return formatBuildErrors("puzzle build failed", result.Errors)
 	}
+	// shellMetafile describes the files in dist/; opts.Metafile above keeps the
+	// first pass's, which still names the app's own modules and packages.
+	shellMetafile := result.Metafile
+	if pageFiles > 0 {
+		endPages := prof.Phase("page files")
+		shellMetafile, err = groupPageFiles(result, buildOpts, pageFiles, cfg.Build.SourceMap)
+		endPages()
+		if err != nil {
+			return err
+		}
+	}
 	// Preserve the historical failure priority: if both concurrent lanes fail,
 	// the browser compile error above wins; Tailwind is surfaced only after the
 	// browser bundle is known good.
@@ -358,7 +382,7 @@ func Build(root string, opts Options) error {
 
 	// Static pages link their own CSS, so only the other modes need the shell to.
 	if mode != "static" {
-		warnUnlinkedCSS(result.Metafile, staging, entry, linkedCSS)
+		warnUnlinkedCSS(shellMetafile, staging, entry, linkedCSS)
 	}
 
 	// Styles → one global stylesheet (the shell follows its emitted name): the
@@ -400,7 +424,7 @@ func Build(root string, opts Options) error {
 	}
 
 	if hash || preloadShell {
-		if err := rewriteShell(staging, result.Metafile, stylesheet, entry, hashEntry, preloadShell, strictHash, publicFiles); err != nil {
+		if err := rewriteShell(staging, shellMetafile, stylesheet, entry, hashEntry, preloadShell, strictHash, publicFiles); err != nil {
 			return err
 		}
 	}

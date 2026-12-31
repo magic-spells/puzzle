@@ -50,6 +50,11 @@
 					"default": false,
 					"description": "Write source maps for production builds. Development always has them."
 				},
+				"pageFiles": {
+					"type": ["integer", "null"],
+					"minimum": 1,
+					"description": "Merge the lazy() pages into this many files in production builds. Needs splitting."
+				},
 				"splitting": {
 					"type": ["boolean", "null"],
 					"default": false,

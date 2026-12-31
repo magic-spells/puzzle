@@ -110,6 +110,10 @@ type Build struct {
 	// accessor without changing stored semantics.
 	Splitting *bool
 
+	// PageFiles is build.pageFiles: how many files the lazy pages are merged into
+	// in production. 0 means the key was absent: one file per page.
+	PageFiles int
+
 	// HashNames is the tri-state build.hashNames setting: nil means the key was
 	// absent (hashed names by default), a non-nil pointer is the explicit user
 	// value. It applies to production only. The build reads the pointer itself
@@ -188,6 +192,7 @@ type rawConfig struct {
 		SourceMap   json.RawMessage `json:"sourceMap"`
 		Splitting   json.RawMessage `json:"splitting"`
 		HashNames   json.RawMessage `json:"hashNames"`
+		PageFiles   json.RawMessage `json:"pageFiles"`
 	} `json:"build"`
 	Dev struct {
 		// Proxy values are a URL string or an object, told apart in validate.
@@ -428,6 +433,20 @@ func validate(raw rawConfig) (Config, error) {
 			)
 		}
 		cfg.Build.Splitting = &split
+	}
+
+	// build.pageFiles: a whole number of files, 1 or more. It merges what
+	// build.splitting splits, so it means nothing without it.
+	if !unset(raw.Build.PageFiles) {
+		if err := json.Unmarshal(raw.Build.PageFiles, &cfg.Build.PageFiles); err != nil || cfg.Build.PageFiles < 1 {
+			return Config{}, fmt.Errorf(
+				"%s: build.pageFiles must be a whole number, 1 or more; got %s",
+				ConfigFileName, strings.TrimSpace(string(raw.Build.PageFiles)),
+			)
+		}
+		if !cfg.Splitting() {
+			return Config{}, fmt.Errorf("%s: build.pageFiles needs build.splitting: true", ConfigFileName)
+		}
 	}
 
 	// build.hashNames: an explicit boolean overrides the hashed-names default.
