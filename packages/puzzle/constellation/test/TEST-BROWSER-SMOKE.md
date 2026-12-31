@@ -41,6 +41,8 @@ events. It complements the vitest suites; it does not replace them. Specs in
 - `dev-reload`: `puzzle dev` live reload across eight tabs on one origin. One tab (Web
   Locks) holds the only SSE stream and relays over a BroadcastChannel; without that, about
   six tabs exhaust the browser's per-host connection limit and later requests hang.
+- `hot-static` (:4177): the same for `output: 'static'`, plus a template that breaks the
+  prerender.
 - `hot-update`: template and style edits against a real `puzzle dev`
   ([[DECISION-D209-HOT-UPDATES]]): focus, typed text and state stay, a remounted child gets
   its state back, handlers and loops follow the new template, a burst of saves ends on the

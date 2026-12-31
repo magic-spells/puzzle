@@ -30,7 +30,8 @@ graphs), and a one-shot sessionStorage blob carries state across.
 mounted view's JSON-safe local state (keyed by class name + per-class mount
 order), and the adapter read state (`blob.read`, `serializeReadState` via the
 `capabilities.js` relay, fail-soft), so a code save neither refetches collections
-nor re-404s ([[DECISION-D161-AUTO-FETCHING-FINDS]]). In-flight promises never
+nor re-404s ([[DECISION-D161-AUTO-FETCHING-FINDS]]). Text typed into form controls that no
+binding owns goes along (`devfields.js`), passwords excepted. In-flight promises never
 cross. The filter keeps finite primitives, arrays and plain objects; it drops
 functions, DOM nodes, class instances, cycles, over-depth values and store-derived
 model values.
@@ -45,7 +46,7 @@ persistence (localStorage) stays records-only.
 
 **Across a template swap** ([[DECISION-D209-HOT-UPDATES]], [[FILE-HOT]]).
 `keepViewStates()` holds the same keyed local states in memory and gives them to the
-views the swap mounted in place of others. A view joins the registry a microtask after
+views the swap mounted in place of others, then refills recreated form controls. A view joins the registry a microtask after
 it renders, so that happens in the next task. A view whose `data()` is still pending then
 keeps its fresh state. `noteViewFailure()` records that a view gave way to the error view;
 after that the page reloads instead of swapping.

@@ -17,8 +17,8 @@ type preparedFile struct {
 	res pzlResult
 }
 
-// SetHot compiles every .pzl with the hot-swap registration. Only the SPA dev
-// builder sets it.
+// SetHot compiles every .pzl with the hot-swap registration. Only the dev
+// builders set it. Plugins that share a CompileCache must agree on it.
 func (p *Plugin) SetHot(hot bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -35,7 +35,10 @@ func (p *Plugin) PrepareHot(path string) (module *codegen.HotModule, ok bool) {
 	if err != nil {
 		return nil, false
 	}
-	res := p.transformPZL(path, src)
+	p.mu.Lock()
+	cache := p.cache
+	p.mu.Unlock()
+	res := cache.load(p.appRoot, path, src, func() pzlResult { return p.transformPZL(path, src) })
 	p.mu.Lock()
 	page := p.hotPage[path]
 	p.prepared[path] = preparedFile{src: src, res: res}

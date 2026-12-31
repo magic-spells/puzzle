@@ -48,6 +48,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/magic-spells/puzzle/compiler/internal/build"
+	"github.com/magic-spells/puzzle/compiler/internal/codegen"
 	"github.com/magic-spells/puzzle/compiler/internal/config"
 	"github.com/magic-spells/puzzle/compiler/internal/fsutil"
 	"github.com/magic-spells/puzzle/compiler/internal/serve"
@@ -287,7 +288,7 @@ func serveSession(root string, opts Options, h *host) (restart bool, err error) 
 		// arrives through the atomic swap, alongside the pages it was composed
 		// with; the builder rewrites the served copy on its own only for a
 		// styles-only change, which touches no page (RecomposeStyles).
-		staticBuilder, builderErr = build.NewStaticWatchBuilder(absRoot, build.StaticWatchOptions{Config: cfg, Profile: opts.Profile, RenderLater: true})
+		staticBuilder, builderErr = build.NewStaticWatchBuilder(absRoot, build.StaticWatchOptions{Config: cfg, Profile: opts.Profile, RenderLater: true, Hot: true})
 		if builderErr != nil {
 			// No persistent contexts: degrade to the one-shot build.Build per change
 			// (slower, but identical output — including its own Tailwind run).
@@ -407,12 +408,27 @@ func serveSession(root string, opts Options, h *host) (restart bool, err error) 
 	}
 	endTailwindStart()
 
+	// hotUpdate is the builder's answer to which edits need no reload.
+	hotUpdate := func(changed []string) ([]codegen.HotModule, bool) {
+		if staticBuilder != nil {
+			return staticBuilder.HotUpdate(changed)
+		}
+		return builder.HotUpdate(changed)
+	}
+
 	// sendHot sends the open pages whatever part of a batch they can take
 	// without a reload, before the bundle is rebuilt.
 	sendHot := func(changed []string) (bool, error) {
-		modules, ok := builder.HotUpdate(changed)
+		modules, ok := hotUpdate(changed)
 		if !ok {
 			return false, nil
+		}
+		if staticBuilder != nil {
+			// Its stylesheet arrives with the pages it is composed for.
+			if len(modules) > 0 {
+				srv.updates.hot(modules, nil)
+			}
+			return len(modules) > 0, nil
 		}
 		composed, err := pl.recompose()
 		if err != nil {
@@ -461,7 +477,15 @@ func serveSession(root string, opts Options, h *host) (restart bool, err error) 
 			// staging dir that is atomically swapped in. A failed compile OR a failed
 			// prerender discards staging, so the last good pages keep serving and the
 			// browser gets the diagnostic through the D92 channel below.
-			err = staticBuilder.RebuildProfile(changed, prof)
+			//
+			// The open pages get their templates first here too (D209).
+			if hot, _ := sendHot(changed); hot {
+				logRebuild(stdout, "updated", absRoot, changed, time.Since(start))
+				logSuccess = false
+			}
+			if err = staticBuilder.RebuildProfile(changed, prof); err == nil {
+				reload, stylesheets = staticBuilder.Landed()
+			}
 		case staticMode:
 			// No persistent contexts (construction failed): the cold one-shot build,
 			// which produces the same output more slowly and runs Tailwind itself.
@@ -502,6 +526,7 @@ func serveSession(root string, opts Options, h *host) (restart bool, err error) 
 			logBuildFailure(stderr, err)
 			message := err.Error()
 			srv.rememberBuildError(message)
+			srv.updates.buildFailed()
 			srv.hub.broadcast(hubMessage{event: buildErrorEvent, payload: message})
 			if opts.onRebuild != nil {
 				opts.onRebuild(err)
@@ -948,6 +973,14 @@ const devCacheControl = "no-store"
 // ".../index.html" request to ".../" (its documented index-page special case).
 func (s *server) serveStatic(w http.ResponseWriter, r *http.Request) {
 	res := serve.Resolve(s.dist, s.mode, r.URL.Path)
+	if s.mode == serve.ModeStatic && (res.HTML || res.File == "") {
+		ctx, cancel := context.WithCancel(r.Context())
+		detach := context.AfterFunc(s.ctx, cancel)
+		s.updates.waitLanded(ctx)
+		detach()
+		cancel()
+		res = serve.Resolve(s.dist, s.mode, r.URL.Path)
+	}
 	if res.Status == http.StatusNotFound && s.ensurePage != nil {
 		// The session's end stops the render this waits for.
 		ctx, cancel := context.WithCancel(r.Context())

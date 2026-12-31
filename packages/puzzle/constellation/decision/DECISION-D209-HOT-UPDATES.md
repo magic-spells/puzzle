@@ -17,6 +17,8 @@ code_refs:
   - compiler/internal/plugin/hot.go
   - compiler/internal/plugin/source.go
   - compiler/internal/build/watch_hot.go
+  - compiler/internal/build/watch_static_hot.go
+  - client-runtime/devfields.js
   - compiler/internal/dev/updates.go
   - compiler/internal/dev/client.js
 ---
@@ -33,7 +35,7 @@ compilation was a few milliseconds in both: esbuild already kept the unchanged f
 
 ## Decision
 
-In the SPA loop (SPA and hybrid), an edit that changes only templates or styles is
+In every output mode, an edit that changes only templates or styles is
 applied to the open page. Every other edit still reloads with state restored
 ([[DECISION-D57-HMR-STATE-RELOAD]]).
 
@@ -68,8 +70,20 @@ applied to the open page. Every other edit still reloads with state restored
    then writing it. An empty `.pzl` looks like a script edit, so `readSource` retries for up
    to 50 ms before it believes one.
 
-Static dev swaps a stylesheet-only change. Its template edits still rebuild the pages
-and reload.
+8. **Typed text follows its control.** Text in a control with no `value` or `checked`
+   binding lives only in the DOM. The page reads those controls before a swap and refills
+   the ones it made again, focus included. A control is matched by tag, type, `id`,
+   `name`, `placeholder` and `aria-label`, then by order, and only when the page has as
+   many of that kind as before. No event is dispatched. A reload carries the same text in
+   the D57 blob, without passwords or focus.
+9. **Static pages swap too.** They mount the same compiled views, so
+   `StaticWatchBuilder.HotUpdate` sends the template and the rebuild behind it renders the
+   pages for the next load. It declines a batch holding any file that is not a `.pzl`,
+   because content read in `beforeMount` is in no bundle. Until that rebuild lands, a
+   request for a page waits, so a page that must reload is not handed the old HTML. If
+   the rebuild fails, open pages stay under the build error until one lands. The
+   previous page bundles stay in `dist/` until the next reload, since an open page may
+   still load one of their lazy chunks.
 
 ## Consequences
 
@@ -80,11 +94,15 @@ and reload.
 - The bundle behind a hot update runs in the watcher's callback, so a save made during
   it waits for it to finish.
 - Unkeyed siblings follow the ordinary diff: markup inserted above an unkeyed input
-  recreates the input, and its typed text is lost.
+  recreates the input. Inputs that nothing tells apart lose their text when their number
+  changes.
+- A static page's stylesheet arrives with its rebuild, so a new class shows unstyled for
+  that long. A static reload keeps no state: such a page has no app to snapshot.
 - A page whose CSP forbids `eval` reloads instead: patches are run with `new Function`.
 
 ## Alternatives rejected
 
+- **Reloading when a swap would recreate an input** — a reload loses the same text.
 - **Full module replacement**, with script edits swapped too — live instances keep old
   closures, fields and subscriptions, so correctness would depend on each view.
 - **Unbundled dev modules served one by one** — a second module graph beside the

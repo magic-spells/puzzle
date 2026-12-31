@@ -134,27 +134,38 @@ func changedStylesheets(changed []string, publicDir string) (sheets []string, on
 // otherInputsChanged reports whether an input outside this batch has a different
 // size than at the last pass, and records the new sizes.
 func (b *WatchBuilder) otherInputsChanged(metafile string, changed []string) bool {
+	next, moved := compareInputs(b.inputBytes, metafile, "", changed)
+	if next != nil {
+		b.inputBytes = next
+	}
+	return moved
+}
+
+// compareInputs reads the input sizes out of a metafile, whose keys are relative
+// to base, and reports whether one outside the batch differs from before.
+func compareInputs(before map[string]int, metafile, base string, changed []string) (sizes map[string]int, moved bool) {
 	var mf struct {
 		Inputs map[string]struct {
 			Bytes int `json:"bytes"`
 		} `json:"inputs"`
 	}
 	if json.Unmarshal([]byte(metafile), &mf) != nil {
-		return true
+		return nil, true
 	}
 	batch := make(map[string]bool, len(changed))
 	for _, path := range changed {
 		batch[resolvePath(path)] = true
 	}
-	next := make(map[string]int, len(mf.Inputs))
-	moved := false
+	sizes = make(map[string]int, len(mf.Inputs))
 	for key, input := range mf.Inputs {
+		if base != "" && !filepath.IsAbs(key) {
+			key = filepath.Join(base, key)
+		}
 		path := resolvePath(key)
-		next[path] = input.Bytes
-		if b.inputBytes[path] != input.Bytes && !batch[path] {
+		sizes[path] = input.Bytes
+		if before[path] != input.Bytes && !batch[path] {
 			moved = true
 		}
 	}
-	b.inputBytes = next
-	return moved
+	return sizes, moved
 }

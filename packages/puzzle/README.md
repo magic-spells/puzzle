@@ -955,6 +955,10 @@ function called with the wrong number of arguments or an argument of a known typ
 that does not fit — not a misspelled data field such as `{ user.nmae }`. A plain-JavaScript component
 gets its template expressions checked and its script body left alone.
 
+In a TypeScript app `puzzle dev` runs the same check after each save and prints the
+errors in the terminal. Set `"dev": { "check": false }` in `puzzle.json` to turn that
+off, or `true` to have it in a JavaScript app.
+
 Before it type-checks, `puzzle check` looks for spellings Puzzle has renamed:
 `this.setData(` (now `setState(`), `data(params, props)` (now
 `data({ params, props })`), an unnamed `<Slot/>` (now `<Outlet/>` in a

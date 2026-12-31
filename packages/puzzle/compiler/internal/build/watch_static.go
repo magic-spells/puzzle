@@ -163,6 +163,9 @@ type StaticWatchBuilder struct {
 	deferred  *deferredPages
 	nextPages *pageSet
 
+	// hot compiles for template swaps (watch_static_hot.go).
+	hot staticHot
+
 	// warnedCSS: the unloaded-CSS warning prints once per session, as WatchBuilder's does.
 	warnedCSS bool
 }
@@ -185,6 +188,10 @@ type StaticWatchOptions struct {
 	// The caller must then serve pages through EnsurePage and run RenderRest
 	// after every successful rebuild.
 	RenderLater bool
+
+	// Hot lets HotUpdate send template edits to the open pages (D209). The page
+	// bundles then differ from a one-shot build's.
+	Hot bool
 }
 
 // NewStaticWatchBuilder prepares the warm output tree and the two esbuild
@@ -236,6 +243,7 @@ func NewStaticWatchBuilder(root string, opts StaticWatchOptions) (*StaticWatchBu
 		pending:  map[string]bool{},
 		lazy:     opts.RenderLater,
 	}
+	b.hot.enabled = opts.Hot
 	b.deferred = newDeferredPages(warm, tmpDir, b.outdir)
 	if err := b.buildContexts(); err != nil {
 		return nil, err
@@ -317,6 +325,7 @@ func (b *StaticWatchBuilder) buildContexts() error {
 	// collector — and only its app.css can ship (rebuildInto). Outdir is the warm
 	// root, at staging depth, so that file's source map matches a one-shot build's.
 	appOpts := newBundleOptions(b.root, b.entry, b.warm, b.appPl, bundleFlags{Env: b.cfg.Env, Dev: true, Takeover: false})
+	b.setHot(b.appPl)
 	appOpts.Write = false
 	appOpts.Metafile = true
 	appCtx, ctxErr := api.Context(appOpts)
@@ -336,6 +345,7 @@ func (b *StaticWatchBuilder) buildContexts() error {
 	// The prerender bundle's module graph is what tells a change apart from a
 	// render-wide one (route_deps.go): app.js, routes.js, the models registry and
 	// the functions module live here and nowhere else.
+	b.setHot(b.prePl)
 	preOpts.Metafile = true
 	preCtx, ctxErr := api.Context(preOpts)
 	if ctxErr != nil {
@@ -401,6 +411,7 @@ func (b *StaticWatchBuilder) rebuild(changed []string, prof *PhaseProfile) error
 
 	waiting := b.deferred.pause()
 	b.nextPages = nil
+	defer func() { b.hot.sent = false }()
 	err := b.rebuildPaused(changed, prof, waiting.files)
 	if err != nil {
 		b.nextPages = nil
@@ -440,7 +451,9 @@ func (b *StaticWatchBuilder) rebuildPaused(changed []string, prof *PhaseProfile,
 	// change but whose inlined {#svg} asset did (and it keeps the map from
 	// growing per save).
 	endEvict := prof.Phase("cache evict")
-	b.cache.Evict(changed)
+	if !b.hot.sent { // HotUpdate did, and compiled the files again since
+		b.cache.Evict(changed)
+	}
 	endEvict()
 
 	// The entry check comes only now, after the batch is recorded in b.pending
@@ -520,6 +533,8 @@ func (b *StaticWatchBuilder) rebuildPaused(changed []string, prof *PhaseProfile,
 		}
 	}
 
+	stylesheet := filepath.Join(b.outdir, "styles.css")
+	oldCSS, _ := os.ReadFile(stylesheet)
 	endSwap := prof.Phase("staging swap")
 	swapErr := swapOutputWith(staging, b.outdir, b.workTmp, true)
 	endSwap()
@@ -537,6 +552,8 @@ func (b *StaticWatchBuilder) rebuildPaused(changed []string, prof *PhaseProfile,
 		b.haveNextCSS = false
 	}
 	b.commitGraph()
+	newCSS, _ := os.ReadFile(stylesheet)
+	b.commitHot(changed, !bytes.Equal(oldCSS, newCSS))
 	return nil
 }
 
@@ -777,6 +794,12 @@ func (b *StaticWatchBuilder) rebuildInto(staging string, prof *PhaseProfile, pla
 			return pagesErr
 		}
 		if err := linkStaticPages(staging, b.warm, pagesMetafile, summary.Written, false); err != nil {
+			return err
+		}
+	}
+	b.hot.metafile = pagesMetafile
+	if b.hot.sent {
+		if err := b.keepPageFiles(staging); err != nil {
 			return err
 		}
 	}
@@ -1036,6 +1059,7 @@ func (b *StaticWatchBuilder) newPagesContext(entryFiles []string) (api.BuildCont
 	}
 	b.pagesPl = b.newPlugin(b.usage)
 	opts := staticPagesBundleOptions(b.root, entryFiles, filepath.Join(b.warm, staticPagesDir), b.cfg, true, b.pagesPl)
+	b.setHot(b.pagesPl)
 	opts.Write = false
 	ctx, err := api.Context(opts)
 	if err != nil {

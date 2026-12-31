@@ -1,6 +1,7 @@
 package dev
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"net/http"
@@ -85,14 +86,19 @@ type updateLog struct {
 	// still receives the update.
 	landed int64
 	behind bool
-	log    []pageUpdate
+	// failed: that bundle did not build. dist/ stays at landed until a later one
+	// does, and that one reloads.
+	failed bool
+	// settled is closed when behind or failed changes, for waitLanded.
+	settled chan struct{}
+	log     []pageUpdate
 }
 
 // newUpdateLog starts at the clock, so a page left open by an earlier session
 // is behind and reloads.
 func newUpdateLog(send func(hubMessage)) *updateLog {
 	start := time.Now().UnixMilli()
-	return &updateLog{send: send, head: start, landed: start}
+	return &updateLog{send: send, head: start, landed: start, settled: make(chan struct{})}
 }
 
 func (u *updateLog) push(up pageUpdate, event string) {
@@ -116,6 +122,7 @@ func (u *updateLog) hot(modules []codegen.HotModule, css []string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.behind = u.behind || len(modules) > 0
+	u.failed = false
 	u.push(pageUpdate{CSS: css, Modules: modules}, hotEvent)
 }
 
@@ -130,15 +137,48 @@ func (u *updateLog) stylesheets(css []string) {
 func (u *updateLog) reload() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.behind = false
+	u.settle(false)
 	u.push(pageUpdate{Reload: true}, reloadEvent)
+}
+
+// settle ends the wait for a bundle. Callers hold u.mu.
+func (u *updateLog) settle(failed bool) {
+	u.behind, u.failed = u.behind && failed, failed
+	close(u.settled)
+	u.settled = make(chan struct{})
+}
+
+// buildFailed records that the bundle behind a hot update did not build.
+func (u *updateLog) buildFailed() {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.settle(true)
+}
+
+// waitLanded returns once dist/ is not about to be replaced by the bundle behind a
+// hot update. A static page that cannot take the update reloads, and would only
+// get the old page again.
+func (u *updateLog) waitLanded(ctx context.Context) {
+	for {
+		u.mu.Lock()
+		wait, settled := u.behind && !u.failed, u.settled
+		u.mu.Unlock()
+		if !wait {
+			return
+		}
+		select {
+		case <-settled:
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // landedNow records that dist/ matches everything sent so far.
 func (u *updateLog) landedNow() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.behind = false
+	u.settle(false)
 	u.landed = u.head
 }
 
@@ -154,7 +194,9 @@ func (u *updateLog) served() int64 {
 func (u *updateLog) since(rev int64) []pageUpdate {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if rev == u.head {
+	// An update that broke the build may not run in the page either: the last good
+	// page stays, under the build error, until a reload brings the fix.
+	if rev == u.head || u.behind && u.failed && rev == u.landed {
 		return []pageUpdate{}
 	}
 	for i, up := range u.log {

@@ -72,14 +72,14 @@ Commands live in `compiler/cmd/puzzle`: `init`, `generate`, `add`, `dev`, `build
 
 `puzzle dev` puts a template or style edit into the open page without a reload (D209), and reloads with app state restored for every other edit (D57). Zero production cost.
 
-- **What swaps** (SPA and hybrid): saves that change only `.pzl` templates and `<style>` blocks, Tailwind output, and `public/*.css`. The page, scroll, focus, typed text and every view's state stay. Markup follows the ordinary diff, so an unkeyed element whose position changes is recreated; a child view recreated that way gets its local state back.
+- **What swaps:** saves that change only `.pzl` templates and `<style>` blocks, Tailwind output, and `public/*.css`. The page, scroll, focus, typed text and every view's state stay. Markup follows the ordinary diff, so an unkeyed element whose position changes is recreated; a child view recreated that way gets its local state back, and an unbound form control its text and focus (matched by tag, type, `id`, `name`, `placeholder`, `aria-label` and order).
 - **What reloads:** a `<script>` edit, any `.js`/`.ts` edit, a changed `<puzzle-view>` skeleton attribute, a newly used library function or template feature, a `<Component is>` over a reassigned variable, a new or removed file, locales, other public files, and any page where a view has already failed or whose CSP forbids `eval`.
-- **Static sites** swap a stylesheet-only change. A template edit rebuilds the affected pages and reloads.
+- **Static sites** swap the same edits, and rebuild the affected pages behind them; a page requested meanwhile waits for that rebuild. A save that also touches any other file reloads, and a static reload keeps no state.
 
 The rest of this section is the reload.
 
 - **Reload + transplant.** The page runs the fresh bundle via `location.reload()`. Just before, the injected SSE client calls `window.__PUZZLE_APP__.__devSnapshot()`, which writes a one-shot `sessionStorage` blob (`__puzzleHMR`). The rebooted app restores in two phases (§35): the store transplants after `beforeMount` and **before navigation #0** (so the first `data()` sees restored records), then view-local state restores once the chain has mounted.
-- **What survives:** store contents (the `_persist()` wire shape, hydrated validation-exempt in identity-preserving replace mode, so the snapshot beats configured `storage` on pk conflicts), §61 read state, each mounted view's **state layer only** (`setState` + `created()` state, through a JSON-safe walk that drops functions and DOM nodes — `data()`-derived values are recomputed, never snapshotted), the URL, and scroll (§14).
+- **What survives:** store contents (the `_persist()` wire shape, hydrated validation-exempt in identity-preserving replace mode, so the snapshot beats configured `storage` on pk conflicts), §61 read state, each mounted view's **state layer only** (`setState` + `created()` state, through a JSON-safe walk that drops functions and DOM nodes — `data()`-derived values are recomputed, never snapshotted), text typed into unbound form controls (never passwords), the URL, and scroll (§14).
 - **View identity** is `${class name}:${per-class mount index}` — deterministic because the same URL mounts the same chain in order. A mismatch cold-starts that view. The edited component's own state is restored too; a shape mismatch self-heals on the next edit.
 - **Bounds:** one-shot (deleted on read), expires after 10 s so a manual F5 cold-starts; memory mode is exempt; focus/selection are lost; DOM islands (§17) re-seed. Every restore step is fail-soft — never a crash.
 
@@ -243,7 +243,7 @@ Development builds instrument render/data/Store through one collector, `client-r
 
 ## 63. `puzzle check`: type-checking `.pzl` with the app's own tsc
 
-`puzzle check [dir]` type-checks `.pzl` script bodies **and** template expressions and reports each diagnostic at its authored `.pzl` line:column ([[DECISION-D165-PUZZLE-CHECK]]). Opt-in: `build`/`dev` stay transpile-only.
+`puzzle check [dir]` type-checks `.pzl` script bodies **and** template expressions and reports each diagnostic at its authored `.pzl` line:column ([[DECISION-D165-PUZZLE-CHECK]]). `build` stays transpile-only. `puzzle dev` runs the same check in the background after each save that builds, and prints what changed in the terminal; it never delays or blocks a page. That is on when the app starts from `app/app.ts` and has TypeScript installed; `dev.check` in `puzzle.json` turns it on or off.
 
 ```
 $ puzzle check
